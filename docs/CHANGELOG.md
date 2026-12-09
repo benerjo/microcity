@@ -3,6 +3,32 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M4 — Look & feel (2026-12-09)
+- `render/buildings.js`: fake-3D buildings drawn above vehicles, true perspective from a
+  virtual camera 180 m up (roof scaled about the screen center by H / (H − h)), walls
+  shaded by orientation in 4 batched buckets, 8 roof colors by id; ground tiles keep
+  only the cast shadows
+- Ground (`render/ground.js`): roads drawn layer by layer; sidewalks (tag `sidewalk` or
+  urban classes), dashed lane markings from `lanes` (offset polylines,
+  `core/geometry.js`), bridges with parapets and a shadow over what they cross, tunnels
+  faint with dashed walls
+- Sprites: `tools/make_sprites.py` builds `assets/sprites/atlas.png` + `atlas.json` from
+  pixel art written as text (stdlib PNG writer): compact, sedan, sports, van, taxi,
+  police, 2 trees; `render/atlas.js` loads it, procedural car as fallback. Vehicle types
+  with their own tuning; `?vehicle=<type>` picks the player's car
+- `render/effects.js`: skid marks (ring buffer of 2000 fading segments, rear wheels when
+  sliding, all four when braking hard), tire smoke, impact sparks along the wall, screen
+  shake; `core/rng.js` (seeded); `collision.js` exposes the impact point (`IMPACT`)
+- `render/minimap.js`: north-up round minimap, cached low-res map re-centered near its
+  edge, redrawn at most once per second when chunks change
+- `audio/engine-audio.js`: procedural engine (5-gear RPM model), tire screech, crash with
+  cooldown; starts on the first key press, `N` mutes, paused while the page is hidden
+- Verified: 109 tests; playtests in the Paris fixture (drift: marks and smoke; crash at
+  12 m/s: 27 sparks, shake) and Lyon (bridges, minimap); Lyon perf with everything on:
+  steady at the 50 Hz display rate at rest, zoomed out to 250 m and panning at 25 m/s,
+  no long task; buildings cost 0.8 ms of main-thread time for 81 buildings in view.
+  Sound checked for errors only (the test browser gets synthetic key presses), not by ear
+
 ## M3 — Streaming world (2026-12-09)
 - Faster cold start: fastest Overpass endpoint first and remembered (`localStorage`),
   `out geom` query (no recursion, `QUERY_VERSION` 2), one request per 2×2 chunk block

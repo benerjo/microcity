@@ -10,30 +10,40 @@
  * Steering input +1 = right.
  */
 
+const COMPACT = {
+  length: 4.3,
+  width: 1.85,
+  wheelBase: 2.6,
+  maxSpeed: 42,          // m/s, engine stops pushing here (~150 km/h)
+  maxReverse: 9,         // m/s
+  accel: 9,              // m/s² at standstill
+  brake: 16,             // m/s²
+  reverseAccel: 5,       // m/s²
+  rolling: 0.6,          // m/s², rolling resistance
+  airDrag: 0.0028,       // 1/m, deceleration = airDrag * v²
+  grip: 10,              // 1/s, lateral velocity damping
+  handbrakeGrip: 1.1,    // 1/s while handbraking
+  handbrakeDecel: 5,     // m/s² while handbraking
+  maxSteer: 0.6,         // rad at standstill
+  steerFalloff: 16,      // m/s at which steering is halved
+  steerRate: 4,          // rad/s, how fast the wheels turn
+  yawResponse: 12,       // 1/s, how fast the yaw rate follows the steering
+  handbrakeYaw: 1.6,     // yaw multiplier while handbraking
+  restitution: 0.25,     // bounce on walls
+  wallFriction: 0.35,    // tangential speed lost per unit of impact
+  impactSpin: 0.08,      // spin added by off-center impacts
+};
+
+const SEDAN = { ...COMPACT, length: 4.7, width: 1.9, wheelBase: 2.8, maxSpeed: 46, accel: 8.5, grip: 9.5 };
+
+/** Per vehicle type; types other than compact override the compact values. */
 export const VEHICLE_TUNING = {
-  compact: {
-    length: 4.3,
-    width: 1.85,
-    wheelBase: 2.6,
-    maxSpeed: 42,          // m/s, engine stops pushing here (~150 km/h)
-    maxReverse: 9,         // m/s
-    accel: 9,              // m/s² at standstill
-    brake: 16,             // m/s²
-    reverseAccel: 5,       // m/s²
-    rolling: 0.6,          // m/s², rolling resistance
-    airDrag: 0.0028,       // 1/m, deceleration = airDrag * v²
-    grip: 10,              // 1/s, lateral velocity damping
-    handbrakeGrip: 1.1,    // 1/s while handbraking
-    handbrakeDecel: 5,     // m/s² while handbraking
-    maxSteer: 0.6,         // rad at standstill
-    steerFalloff: 16,      // m/s at which steering is halved
-    steerRate: 4,          // rad/s, how fast the wheels turn
-    yawResponse: 12,       // 1/s, how fast the yaw rate follows the steering
-    handbrakeYaw: 1.6,     // yaw multiplier while handbraking
-    restitution: 0.25,     // bounce on walls
-    wallFriction: 0.35,    // tangential speed lost per unit of impact
-    impactSpin: 0.08,      // spin added by off-center impacts
-  },
+  compact: COMPACT,
+  sedan: SEDAN,
+  sports: { ...COMPACT, length: 4.4, width: 1.9, wheelBase: 2.6, maxSpeed: 58, accel: 12, brake: 19, grip: 12, steerFalloff: 20 },
+  van: { ...COMPACT, length: 5.2, width: 2.1, wheelBase: 3.2, maxSpeed: 36, accel: 6, brake: 12, grip: 8, maxSteer: 0.55, restitution: 0.15, impactSpin: 0.05 },
+  taxi: SEDAN,
+  police: { ...SEDAN, maxSpeed: 52, accel: 10.5, grip: 10.5 },
 };
 
 /**

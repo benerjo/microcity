@@ -1,7 +1,7 @@
 /**
  * Bootstrap: URL params, start menu, chunk loading, player car, camera, render loop.
  *
- * URL params: lat, lon (skip menu), fixture=<name> (offline data), debug=1.
+ * URL params: lat, lon (skip menu), fixture=<name> (offline data), vehicle=<type>, debug=1.
  * Debug: C toggles a free camera (arrows/WASD to pan, wheel or +/- to zoom).
  */
 import { createLoop } from './core/loop.js';
@@ -13,14 +13,19 @@ import { createLiveSource, createFixtureSource, loadFixture } from './osm/source
 import { createParser } from './osm/parser-client.js';
 import { createWorld } from './world/world.js';
 import { createStreamer, STREAM_CONFIG } from './world/streamer.js';
-import { boxHitsGrid, resolveVehicleCollisions } from './world/collision.js';
+import { boxHitsGrid, resolveVehicleCollisions, IMPACT } from './world/collision.js';
 import { findRoadSpawn } from './world/spawn.js';
 import { createVehicle, stepVehicle, lerpTransform, VEHICLE_TUNING } from './entities/vehicle-physics.js';
 import { createCamera } from './render/camera.js';
 import { drawGround, STYLE } from './render/ground.js';
 import { createGroundTiles } from './render/ground-tiles.js';
+import { drawBuildings } from './render/buildings.js';
+import { createEffects } from './render/effects.js';
+import { createMinimap } from './render/minimap.js';
+import { createCarAudio } from './audio/engine-audio.js';
 import { chunkBBox } from './geo/chunks.js';
-import { drawCar, CAR_COLORS } from './render/sprites.js';
+import { drawVehicle } from './render/sprites.js';
+import { loadAtlas } from './render/atlas.js';
 import { drawChunkGrid, drawDebugText, drawCollisionDebug } from './render/debug.js';
 import { createGeocoder } from './ui/nominatim.js';
 import { createMenu } from './ui/menu.js';
@@ -39,12 +44,16 @@ export const CONFIG = {
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const fixtureName = params.get('fixture');
+/** ?vehicle=<type> picks the player's vehicle (until garages exist). */
+const playerVehicle = VEHICLE_TUNING[params.get('vehicle')] ? params.get('vehicle') : CONFIG.playerVehicle;
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
 const ctx = canvas.getContext('2d');
 const hud = document.getElementById('hud');
 const speedo = document.getElementById('speedo');
 const streaming = document.getElementById('streaming');
+const minimapCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById('minimap'));
+minimapCanvas.width = minimapCanvas.height = Math.round(180 * (window.devicePixelRatio || 1));
 
 let viewW = 0;
 let viewH = 0;
@@ -60,9 +69,15 @@ resize();
 
 const input = createInput();
 const camera = createCamera();
+const effects = createEffects();
+const minimap = createMinimap(minimapCanvas);
+const audio = createCarAudio();
+// Browsers only allow audio after a user gesture: start on the first key press.
+window.addEventListener('keydown', () => audio.start(), { once: true });
+document.addEventListener('visibilitychange', () => audio.setPaused(document.hidden));
 const groundTiles = createGroundTiles({
   background: STYLE.background,
-  drawWorld: (c, r) => { state.drawn = drawGround(c, state.world, r, { showPois: debug }); },
+  drawWorld: (c, r) => { state.drawn = drawGround(c, state.world, r, { showPois: debug, atlas: state.atlas }); },
 });
 
 /** Map data changed in a chunk: re-render the ground tiles over it. */
@@ -72,6 +87,7 @@ function invalidateChunk(key) {
   const se = state.projection.toWorld(b.south, b.east);
   const m = 30; // line widths and round caps spill over the chunk edge
   groundTiles.invalidate({ minX: nw.x - m, minY: nw.y - m, maxX: se.x + m, maxY: se.y + m });
+  minimap.invalidate();
 }
 
 const state = {
@@ -88,6 +104,8 @@ const state = {
   /** @type {ReturnType<typeof createVehicle> | null} */
   player: null,
   freeCamera: false,
+  /** Sprite atlas once loaded (procedural fallback until then or if it fails). */
+  atlas: null,
   lastImpact: 0,
   drawn: 0,
   session: 0,
@@ -115,12 +133,12 @@ function getSource() {
 function trySpawnPlayer() {
   if (state.player) return;
   state.world.flushObstacles();
-  const t = VEHICLE_TUNING[CONFIG.playerVehicle];
+  const t = VEHICLE_TUNING[playerVehicle];
   const obstacles = state.world.obstacles;
   const spot = findRoadSpawn(state.world.list('roads'), 0, 0,
     (x, y, a) => !boxHitsGrid(obstacles, x, y, a, t.length / 2 + 0.3, t.width / 2 + 0.3));
   if (!spot) return;
-  state.player = createVehicle(CONFIG.playerVehicle, spot.x, spot.y, spot.angle);
+  state.player = createVehicle(playerVehicle, spot.x, spot.y, spot.angle);
   camera.snapTo(spot.x, spot.y, viewH);
 }
 
@@ -136,6 +154,9 @@ async function startAt(lat, lon) {
   state.parser?.dispose();
   state.parser = null;
   groundTiles.clear();
+  effects.clear();
+  minimap.reset();
+  minimapCanvas.hidden = true;
   camera.snapTo(0, 0, viewH);
 
   const source = await getSource();
@@ -246,6 +267,8 @@ function updatePlayer(car, dt) {
   stepVehicle(car, dt);
   const impact = resolveVehicleCollisions(car, state.world.obstacles);
   if (impact > 0) state.lastImpact = impact;
+  effects.update(car, dt, impact, IMPACT);
+  audio.update(car, impact);
 }
 
 const rect = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
@@ -257,6 +280,8 @@ const loop = createLoop({
     if (state.phase !== 'menu') {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
       if (state.player) updatePlayer(state.player, dt);
+      else { effects.update(null, dt); audio.update(null); }
+      if (input.actionPressed('mute')) audio.toggleMute();
       if (state.freeCamera || !state.player) updateFreeCamera(dt);
       updateStreaming(dt);
       state.world.flushObstacles(CONFIG.obstacleBudgetMs);
@@ -277,17 +302,27 @@ const loop = createLoop({
     }
 
     ctx.save();
+    // Screen shake: offset the view, not the camera state (it keeps following smoothly).
+    ctx.translate(-effects.shake.x * camera.zoom, -effects.shake.y * camera.zoom);
     camera.apply(ctx, viewW, viewH);
     camera.visibleRect(viewW, viewH, 10, rect);
     groundTiles.draw(ctx, rect, camera.zoom * dpr);
+    effects.drawSkids(ctx, rect);
     if (car) {
-      drawCar(ctx, pose, car.tuning, CAR_COLORS.player, { braking: car.controls.brake > 0 && car.speed > 0.5 });
+      drawVehicle(ctx, pose, car, state.atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });
     }
+    effects.drawParticles(ctx);
+    state.buildingsDrawn = drawBuildings(ctx, state.world.list('buildings'), rect, camera.x, camera.y);
     if (debug) {
       drawChunkGrid(ctx, state.chunkStates, state.projection, camera.zoom);
       if (car) drawCollisionDebug(ctx, state.world.obstacles, car, camera.zoom);
     }
     ctx.restore();
+
+    if (car) {
+      minimapCanvas.hidden = false;
+      minimap.draw(state.world, pose.x, pose.y, pose.angle, performance.now() / 1000);
+    }
 
     const kmh = car ? Math.round(Math.abs(car.speed) * 3.6) : -1;
     if (kmh !== shownSpeed) {
@@ -299,7 +334,7 @@ const loop = createLoop({
     if (debug) {
       const geo = state.projection.toGeo(camera.x, camera.y);
       const lines = [
-        `FPS ${loop.stats.fps}   tiles ${groundTiles.stats.tiles}${groundTiles.stats.fallback ? ` (vectors: ${state.drawn} drawn)` : ''}`,
+        `FPS ${loop.stats.fps}   buildings ${state.buildingsDrawn}   tiles ${groundTiles.stats.tiles}${groundTiles.stats.fallback ? ` (vectors: ${state.drawn} drawn)` : ''}`,
         `cam ${camera.x.toFixed(0)}, ${camera.y.toFixed(0)} m   zoom ${camera.zoom.toFixed(2)} px/m${state.freeCamera ? '  FREE (C)' : ''}`,
         `geo ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)}`,
         `features ${state.world.byId.size}   chunks ${state.world.chunks.size}/${state.chunkStates.size}   walls ${state.world.obstacles.size}`,
@@ -313,6 +348,11 @@ const loop = createLoop({
 });
 loop.start();
 
+loadAtlas().then((atlas) => {
+  state.atlas = atlas;
+  groundTiles.clear(); // re-render trees as sprites
+}, (err) => console.warn('Sprite atlas unavailable, using procedural sprites:', err));
+
 if (debug) {
   window.__game = {
     state,
@@ -320,6 +360,9 @@ if (debug) {
     loop,
     input,
     groundTiles,
+    effects,
+    minimap,
+    audio,
     config: CONFIG,
     get world() { return state.world; },
     get player() { return state.player; },

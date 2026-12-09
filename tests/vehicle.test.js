@@ -1,5 +1,5 @@
 import { test, assert, assertClose, assertEqual } from './runner.js';
-import { createVehicle, stepVehicle, lerpTransform } from '../src/entities/vehicle-physics.js';
+import { createVehicle, stepVehicle, lerpTransform, VEHICLE_TUNING } from '../src/entities/vehicle-physics.js';
 
 const DT = 1 / 60;
 
@@ -91,4 +91,16 @@ test('vehicle: lerpTransform interpolates between steps', () => {
   const car = run(createVehicle('compact', 0, 0, 0), 1, { throttle: 1 });
   const mid = lerpTransform(car, 0.5);
   assertClose(mid.x, (car.prevX + car.x) / 2, 1e-9);
+});
+
+test('vehicle: every type is drivable and the sports car is faster than the van', () => {
+  const top = {};
+  for (const type of Object.keys(VEHICLE_TUNING)) {
+    const car = createVehicle(type, 0, 0, 0);
+    car.controls.throttle = 1;
+    for (let i = 0; i < 60 * 20; i++) stepVehicle(car, 1 / 60);
+    assert(car.speed > 20, `${type} reaches speed`);
+    top[type] = car.speed;
+  }
+  assert(top.sports > top.sedan && top.sedan > top.van, JSON.stringify(top));
 });

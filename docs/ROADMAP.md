@@ -4,15 +4,7 @@ What is left to do. Each milestone ends with a runnable, playtested game. When a
 is implemented **and** verified (tests pass, playtest OK), move its items to
 `CHANGELOG.md` and remove it from here. Estimates assume part-time work with Claude Code.
 
-## M4 — Look & feel (≈ 5 days)  ← next
-- [ ] Fake-3D buildings with parallax roofs drawn above vehicles
-- [ ] Road markings, sidewalks, bridges/tunnels by `layer`
-- [ ] Sprite atlas loader; vehicle sprites (several types); trees
-- [ ] Skid marks, smoke and spark particles, screen shake on impact
-- [ ] Minimap
-- [ ] Web Audio: engine pitch by speed, tire screech, crash
-
-## M5 — Traffic (≈ 5 days)
+## M5 — Traffic (≈ 5 days)  ← next
 - [ ] Road graph built and merged across chunks (tested on fixture)
 - [ ] AI cars follow lanes on the correct side, respect oneway
 - [ ] Car-following, intersection yielding, spawn/despawn around player

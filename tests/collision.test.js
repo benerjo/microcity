@@ -142,3 +142,17 @@ test('spawn: Paris fixture gives a free spot near the origin', async () => {
   assert(s, 'found');
   assert(Math.hypot(s.x, s.y) < 100, `distance ${Math.hypot(s.x, s.y).toFixed(0)} m`);
 });
+
+test('collision: IMPACT holds the corner that hit and the wall normal', async () => {
+  const { IMPACT } = await import('../src/world/collision.js');
+  const { createSegmentGrid } = await import('../src/world/spatial-hash.js');
+  const { createVehicle } = await import('../src/entities/vehicle-physics.js');
+  const grid = createSegmentGrid();
+  grid.addSegment('wall', 3, -10, 3, 10); // wall east of the car
+  const car = createVehicle('compact', 1, 0, 0);
+  car.vx = 10;
+  const impact = resolveVehicleCollisions(car, grid);
+  assert(impact > 5, `impact ${impact}`);
+  assert(Math.abs(IMPACT.x - 3) < 0.1, `at the wall: ${IMPACT.x}`);
+  assertClose(IMPACT.nx, -1, 1e-6);
+});

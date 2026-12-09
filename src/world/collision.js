@@ -72,8 +72,12 @@ export function boxHitsGrid(grid, x, y, angle, hl, hw) {
  * Iterates on the deepest contact a few times (corners touch two walls).
  * @param {ReturnType<import('../entities/vehicle-physics.js').createVehicle>} car
  * @param {ReturnType<import('./spatial-hash.js').createSegmentGrid>} grid
- * @returns {number} impact strength: largest normal speed removed (m/s), 0 if none
+ * @returns {number} impact strength: largest normal speed removed (m/s), 0 if none;
+ *   the point and normal of that impact are left in IMPACT
  */
+/** Last impact found by resolveVehicleCollisions (reused, not allocated per call). */
+export const IMPACT = { x: 0, y: 0, nx: 0, ny: 0 };
+
 export function resolveVehicleCollisions(car, grid, maxIterations = 4) {
   const t = car.tuning;
   const hl = car.halfLength;
@@ -129,7 +133,13 @@ export function resolveVehicleCollisions(car, grid, maxIterations = 4) {
       if (d < deepest) { deepest = d; rx = ox; ry = oy; }
     }
     car.yawRate += (rx * jy - ry * jx) * t.impactSpin;
-    impact = Math.max(impact, -vn);
+    if (-vn > impact) {
+      impact = -vn;
+      IMPACT.x = car.x + rx;
+      IMPACT.y = car.y + ry;
+      IMPACT.nx = nx;
+      IMPACT.ny = ny;
+    }
   }
   return impact;
 }

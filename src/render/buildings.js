@@ -1,0 +1,159 @@
+/**
+ * Fake-3D buildings, drawn above vehicles. A perspective camera at `cameraHeight` meters
+ * above the screen center sees a roof at height h scaled about the camera point by
+ * k = H / (H - h): roofs lean away from the center of the screen, GTA style. Walls are
+ * the quads between the footprint and the roof, shaded by their orientation to the light;
+ * walls facing away end up under the roof, which is drawn last.
+ * Must be called with the camera transform applied (units = meters).
+ */
+
+export const BUILDING_STYLE = {
+  /** Height of the virtual camera above the ground, meters. Lower = stronger effect. */
+  cameraHeight: 180,
+  /** Buildings are clamped to this fraction of the camera height. */
+  maxHeightRatio: 0.6,
+  /** Direction the light comes from (unit vector, world axes: x east, y south). */
+  light: { x: -0.6, y: -0.8 },
+  roofs: ['#b3a690', '#a89c88', '#bcae96', '#9d968a', '#b8a58c', '#a59a8e', '#c2b49c', '#968d80'],
+  roofEdge: 'rgba(40, 34, 28, 0.55)',
+  /** Wall color = roof color darkened by this factor, then lit 0..1 by orientation. */
+  wallDark: 0.45,
+  wallLight: 0.8,
+  /** Number of wall shade buckets (walls are batched per bucket). */
+  shades: 4,
+  /** Ground shadow offset per meter of height (drawn in the ground tiles). */
+  shadowPerM: 0.22,
+  maxShadowM: 8,
+  shadow: 'rgba(30, 28, 26, 0.32)',
+};
+
+/**
+ * Perspective factor for a point at height h.
+ * @param {number} h meters @returns {number}
+ */
+export function roofScale(h, style = BUILDING_STYLE) {
+  const H = style.cameraHeight;
+  return H / (H - Math.min(Math.max(h, 0), H * style.maxHeightRatio));
+}
+
+/** Small stable hash of a feature id, for per-building color variety. */
+export function idHash(id) {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+/** Signed area of a closed flat ring (> 0 = clockwise on screen, y down). */
+export function ringArea(ring) {
+  let a = 0;
+  for (let i = 0; i + 3 < ring.length; i += 2) a += ring[i] * ring[i + 3] - ring[i + 2] * ring[i + 1];
+  return a / 2;
+}
+
+function shadeColors(hex, style) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const out = [];
+  for (let i = 0; i < style.shades; i++) {
+    const t = style.wallDark + ((style.wallLight - style.wallDark) * i) / (style.shades - 1);
+    out.push(`rgb(${Math.round(r * t)}, ${Math.round(g * t)}, ${Math.round(b * t)})`);
+  }
+  return out;
+}
+
+/** @type {WeakMap<object, { roof: string, walls: string[], signs: number[] }>} */
+const meta = new WeakMap();
+const palette = new Map();
+
+function metaOf(f, style) {
+  let m = meta.get(f);
+  if (!m) {
+    const roof = style.roofs[idHash(f.id) % style.roofs.length];
+    if (!palette.has(roof)) palette.set(roof, shadeColors(roof, style));
+    m = { roof, walls: palette.get(roof), signs: f.rings.map((r) => Math.sign(ringArea(r)) || 1) };
+    meta.set(f, m);
+  }
+  return m;
+}
+
+/** Buildings sorted by height (low first: tall roofs cover low ones), cached per list. */
+let sortedFor = null;
+let sorted = [];
+function byHeight(list) {
+  if (list !== sortedFor) {
+    sortedFor = list;
+    sorted = list.filter((f) => (f.layer || 0) >= 0).sort((a, b) => a.height - b.height);
+  }
+  return sorted;
+}
+
+/**
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {any[]} buildings world.list('buildings')
+ * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect visible world rect
+ * @param {number} camX @param {number} camY perspective center (screen center in world)
+ * @returns {number} buildings drawn
+ */
+export function drawBuildings(ctx, buildings, rect, camX, camY, style = BUILDING_STYLE) {
+  const lx = style.light.x, ly = style.light.y;
+  const shades = style.shades;
+  let drawn = 0;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 0.3;
+  ctx.strokeStyle = style.roofEdge;
+  for (const f of byHeight(buildings)) {
+    const b = f.bbox;
+    const k = roofScale(f.height, style);
+    // Roof bbox: footprint bbox scaled about the camera point.
+    const rx0 = camX + (b.minX - camX) * k, rx1 = camX + (b.maxX - camX) * k;
+    const ry0 = camY + (b.minY - camY) * k, ry1 = camY + (b.maxY - camY) * k;
+    if (Math.max(b.maxX, rx1) < rect.minX || Math.min(b.minX, rx0) > rect.maxX ||
+        Math.max(b.maxY, ry1) < rect.minY || Math.min(b.minY, ry0) > rect.maxY) continue;
+    const m = metaOf(f, style);
+    const ox = camX * (1 - k), oy = camY * (1 - k); // roof point = p * k + o
+
+    // Walls, one path per shade bucket.
+    for (let s = 0; s < shades; s++) {
+      let any = false;
+      ctx.beginPath();
+      for (let r = 0; r < f.rings.length; r++) {
+        const ring = f.rings[r];
+        // Outward normal of the solid: away from the outer ring, into each hole.
+        const sign = r === 0 ? m.signs[r] : -m.signs[r];
+        for (let i = 0; i + 3 < ring.length; i += 2) {
+          const ax = ring[i], ay = ring[i + 1], bx = ring[i + 2], by = ring[i + 3];
+          const ex = bx - ax, ey = by - ay;
+          const len = Math.hypot(ex, ey);
+          if (len < 1e-6) continue;
+          // Outward normal for a clockwise ring (y down) is (ey, -ex) / len.
+          const lit = ((ey * lx - ex * ly) * sign) / len; // 1 = facing the light
+          const bucket = Math.min(shades - 1, Math.max(0, Math.floor(((lit + 1) / 2) * shades)));
+          if (bucket !== s) continue;
+          any = true;
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+          ctx.lineTo(bx * k + ox, by * k + oy);
+          ctx.lineTo(ax * k + ox, ay * k + oy);
+          ctx.closePath();
+        }
+      }
+      if (any) {
+        ctx.fillStyle = m.walls[s];
+        ctx.fill();
+      }
+    }
+
+    // Roof.
+    ctx.beginPath();
+    for (const ring of f.rings) {
+      ctx.moveTo(ring[0] * k + ox, ring[1] * k + oy);
+      for (let i = 2; i < ring.length; i += 2) ctx.lineTo(ring[i] * k + ox, ring[i + 1] * k + oy);
+      ctx.closePath();
+    }
+    ctx.fillStyle = m.roof;
+    ctx.fill('evenodd');
+    ctx.stroke();
+    drawn++;
+  }
+  return drawn;
+}

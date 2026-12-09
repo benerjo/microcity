@@ -73,9 +73,10 @@ src/ai/               traffic, pedestrians, police, pathfinding
 src/gameplay/         missions, wanted level, economy, save
 src/ui/               hud, menus, nominatim address search
 src/audio/            procedural engine / sfx with Web Audio
-assets/sprites/       hand-made PNG sprites (vehicles, characters) + atlas json
+assets/sprites/       pixel-art atlas (png + json), built by tools/make_sprites.py
 tests/                in-browser test runner, *.test.js, fixtures/
-tools/                dev scripts (python, stdlib only): serve.py, run_tests.py
+tools/                dev scripts (python, stdlib only): serve.py, run_tests.py,
+                      build_site.py, make_sprites.py
 docs/                 design, architecture, roadmap, changelog
 ```
 

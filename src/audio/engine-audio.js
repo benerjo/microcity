@@ -1,0 +1,174 @@
+/**
+ * Procedural car sounds with Web Audio (no audio files): engine (two detuned oscillators
+ * through a low-pass, pitch from a simple gearbox model), tire screech (band-passed
+ * noise, by sideways slip), crash (noise burst + low thump, by impact strength).
+ * The AudioContext starts on the first key press (browser autoplay rules).
+ */
+import { createRng } from '../core/rng.js';
+
+export const AUDIO_CONFIG = {
+  volume: 0.45,
+  engine: { idleRpm: 900, redlineRpm: 6500, gears: 5, baseHz: 28, volume: 0.22 },
+  screech: { slip: 3, fullSlip: 9, volume: 0.18, hz: 1900 },
+  crash: { minImpact: 2.5, fullImpact: 14, volume: 0.9, cooldownS: 0.18 },
+};
+
+/**
+ * Engine RPM and gear for a forward speed, with evenly spread gears.
+ * @param {number} speed m/s (sign ignored)
+ * @param {number} maxSpeed m/s, top of the last gear
+ * @param {typeof AUDIO_CONFIG.engine} [cfg]
+ * @returns {{ rpm: number, gear: number }} gear 1..cfg.gears
+ */
+export function engineRpm(speed, maxSpeed, cfg = AUDIO_CONFIG.engine) {
+  const v = Math.min(Math.abs(speed), maxSpeed);
+  const span = maxSpeed / cfg.gears;
+  const gear = Math.min(cfg.gears, Math.floor(v / span) + 1);
+  // Within a gear, RPM climbs from ~55% to 100% of the redline; first gear from idle.
+  const t = (v - (gear - 1) * span) / span;
+  const low = gear === 1 ? cfg.idleRpm : cfg.redlineRpm * 0.55;
+  return { rpm: low + (cfg.redlineRpm - low) * t, gear };
+}
+
+export function createCarAudio(config = AUDIO_CONFIG) {
+  /** @type {AudioContext | null} */
+  let ctx = null;
+  let nodes = null;
+  let muted = false;
+  let noise = null;
+  let lastCrash = -Infinity;
+  const rng = createRng(99);
+
+  function noiseBuffer(seconds) {
+    const buf = ctx.createBuffer(1, Math.round(ctx.sampleRate * seconds), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let s = 12345;
+    for (let i = 0; i < d.length; i++) {
+      s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+      d[i] = (s / 4294967296) * 2 - 1;
+    }
+    return buf;
+  }
+
+  function build() {
+    const master = ctx.createGain();
+    master.gain.value = muted ? 0 : config.volume;
+    master.connect(ctx.destination);
+
+    const engineGain = ctx.createGain();
+    engineGain.gain.value = 0;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 600;
+    filter.Q.value = 2;
+    const osc1 = ctx.createOscillator();
+    osc1.type = 'sawtooth';
+    const osc2 = ctx.createOscillator();
+    osc2.type = 'square';
+    osc2.detune.value = -1200 + 8; // one octave down, slightly off: rougher
+    const mix2 = ctx.createGain();
+    mix2.gain.value = 0.5;
+    osc1.connect(filter);
+    osc2.connect(mix2).connect(filter);
+    filter.connect(engineGain).connect(master);
+    osc1.start();
+    osc2.start();
+
+    noise = noiseBuffer(2);
+    const screechSrc = ctx.createBufferSource();
+    screechSrc.buffer = noise;
+    screechSrc.loop = true;
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = config.screech.hz;
+    band.Q.value = 6;
+    const screechGain = ctx.createGain();
+    screechGain.gain.value = 0;
+    screechSrc.connect(band).connect(screechGain).connect(master);
+    screechSrc.start();
+
+    nodes = { master, engineGain, filter, osc1, osc2, band, screechGain };
+  }
+
+  function crash(strength) {
+    const C = config.crash;
+    const k = Math.min(1, (strength - C.minImpact) / (C.fullImpact - C.minImpact));
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.value = 900 + 2500 * k;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(C.volume * (0.25 + 0.75 * k), now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.25 + 0.35 * k);
+    src.connect(low).connect(g).connect(nodes.master);
+    src.start(now, rng.next() * 1.5, 0.7);
+    const thump = ctx.createOscillator();
+    thump.frequency.setValueAtTime(110, now);
+    thump.frequency.exponentialRampToValueAtTime(40, now + 0.2);
+    const tg = ctx.createGain();
+    tg.gain.setValueAtTime(C.volume * 0.8 * (0.3 + 0.7 * k), now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    thump.connect(tg).connect(nodes.master);
+    thump.start(now);
+    thump.stop(now + 0.35);
+  }
+
+  return {
+    get started() { return ctx !== null; },
+    get muted() { return muted; },
+
+    /** Create the AudioContext: call from a user gesture (key press). */
+    start() {
+      if (ctx || typeof AudioContext === 'undefined') return;
+      ctx = new AudioContext();
+      build();
+    },
+
+    toggleMute() {
+      muted = !muted;
+      if (nodes) nodes.master.gain.setTargetAtTime(muted ? 0 : config.volume, ctx.currentTime, 0.05);
+    },
+
+    /** Pause sound while the page is hidden. */
+    setPaused(paused) {
+      if (!ctx) return;
+      if (paused) ctx.suspend(); else ctx.resume();
+    },
+
+    /**
+     * @param {any} car player vehicle or null
+     * @param {number} impact impact strength this step (m/s)
+     */
+    update(car, impact = 0) {
+      if (!ctx || !nodes) return;
+      const now = ctx.currentTime;
+      const E = config.engine;
+      if (!car) {
+        nodes.engineGain.gain.setTargetAtTime(0, now, 0.1);
+        nodes.screechGain.gain.setTargetAtTime(0, now, 0.05);
+        return;
+      }
+      const { rpm } = engineRpm(car.speed, car.tuning.maxSpeed, E);
+      const throttle = car.controls.throttle;
+      const hz = E.baseHz * (rpm / 1000);
+      nodes.osc1.frequency.setTargetAtTime(hz, now, 0.04);
+      nodes.osc2.frequency.setTargetAtTime(hz, now, 0.04);
+      nodes.filter.frequency.setTargetAtTime(350 + 900 * throttle + rpm * 0.12, now, 0.05);
+      nodes.engineGain.gain.setTargetAtTime(E.volume * (0.55 + 0.45 * throttle), now, 0.05);
+
+      const S = config.screech;
+      const slip = Math.abs(car.slip);
+      const skid = Math.max(0, Math.min(1, (slip - S.slip) / (S.fullSlip - S.slip)));
+      nodes.screechGain.gain.setTargetAtTime(S.volume * skid, now, 0.04);
+      nodes.band.frequency.setTargetAtTime(S.hz * (0.85 + 0.3 * skid), now, 0.05);
+
+      // Scraping along a wall reports an impact every step: one crash sound per cooldown.
+      if (impact >= config.crash.minImpact && now - lastCrash > config.crash.cooldownS) {
+        lastCrash = now;
+        crash(impact);
+      }
+    },
+  };
+}

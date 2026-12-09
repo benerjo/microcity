@@ -15,3 +15,8 @@ import './source.test.js';
 import './streamer.test.js';
 import './obstacles.test.js';
 import './ground-tiles.test.js';
+import './buildings.test.js';
+import './geometry.test.js';
+import './effects.test.js';
+import './minimap.test.js';
+import './audio.test.js';

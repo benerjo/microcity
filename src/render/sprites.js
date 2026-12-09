@@ -1,7 +1,9 @@
 /**
- * Procedural placeholder sprites, drawn in world units (meters) with the camera
- * transform applied. The sprite atlas (M4) will replace these behind the same API.
+ * Vehicles, drawn in world units (meters) with the camera transform applied: atlas
+ * sprite (car.<type>) when the atlas is loaded, procedural car otherwise. Brake lights
+ * and the shadow are drawn procedurally on top of / under the sprite.
  */
+import { drawSprite } from './atlas.js';
 
 export const CAR_COLORS = {
   player: { body: '#d23b2f', roof: '#b02a22', glass: '#24323f' },
@@ -60,4 +62,44 @@ export function drawCar(ctx, pose, size, colors, state = {}) {
   ctx.fillRect(-hl + 0.02, hw - 0.55, 0.16, 0.4);
 
   ctx.restore();
+}
+
+/**
+ * Draw a vehicle (shadow, body, brake lights).
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ x: number, y: number, angle: number }} pose interpolated pose
+ * @param {{ type: string, tuning: { length: number, width: number } }} vehicle
+ * @param {any} atlas loaded atlas or null
+ * @param {{ braking?: boolean }} [state]
+ */
+export function drawVehicle(ctx, pose, vehicle, atlas, state = {}) {
+  const L = vehicle.tuning.length;
+  const W = vehicle.tuning.width;
+  if (!atlas || !atlas.frames[`car.${vehicle.type}`]) {
+    drawCar(ctx, pose, vehicle.tuning, CAR_COLORS[vehicle.type] || CAR_COLORS.player, state);
+    return;
+  }
+  ctx.save();
+  ctx.translate(pose.x + 0.35, pose.y + 0.45);
+  ctx.rotate(pose.angle);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.beginPath();
+  ctx.roundRect(-L / 2, -W / 2 + 0.15, L, W - 0.3, 0.5);
+  ctx.fill();
+  ctx.restore();
+
+  drawSprite(ctx, atlas, `car.${vehicle.type}`, pose.x, pose.y, pose.angle, L, W);
+
+  if (state.braking) {
+    ctx.save();
+    ctx.translate(pose.x, pose.y);
+    ctx.rotate(pose.angle);
+    ctx.fillStyle = '#ff3020';
+    ctx.shadowColor = 'rgba(255, 40, 20, 0.9)';
+    ctx.shadowBlur = 6;
+    const y = W / 2 - W / 8 - 0.45;
+    ctx.fillRect(-L / 2, -y - 0.35, 0.3, 0.35);
+    ctx.fillRect(-L / 2, y, 0.3, 0.35);
+    ctx.restore();
+  }
 }

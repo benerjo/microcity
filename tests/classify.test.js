@@ -99,3 +99,16 @@ test('parseMeters', () => {
   assert(Number.isNaN(parseMeters('12 ft')));
   assert(Number.isNaN(parseMeters(undefined)));
 });
+
+test('classify: lanes from tag or width, sidewalks by tag or class', async () => {
+  const { roadLanes, hasSidewalk } = await import('../src/osm/classify.js');
+  assertEqual(roadLanes({ highway: 'primary', lanes: '4' }), 4);
+  assertEqual(roadLanes({ highway: 'residential' }), 2);
+  assertEqual(roadLanes({ highway: 'service' }), 1);
+  assertEqual(roadLanes({ highway: 'footway' }), 0);
+  assertEqual(hasSidewalk({ highway: 'residential' }), true);
+  assertEqual(hasSidewalk({ highway: 'residential', sidewalk: 'separate' }), false);
+  assertEqual(hasSidewalk({ highway: 'service' }), false);
+  assertEqual(hasSidewalk({ highway: 'service', sidewalk: 'both' }), true);
+  assertEqual(hasSidewalk({ highway: 'motorway' }), false);
+});

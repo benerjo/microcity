@@ -82,6 +82,7 @@ earn money → unlock/buy vehicles → causing chaos raises the wanted level →
 | Enter / exit vehicle | `F` or `Enter` |
 | Horn | `H` |
 | Map / pause | `M` / `Esc` |
+| Mute sound | `N` |
 
 Key bindings use `KeyboardEvent.code` (physical keys) so they work on QWERTY and AZERTY.
 

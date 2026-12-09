@@ -5,7 +5,7 @@
  * can move to a Web Worker in M3.
  *
  * Output groups:
- *   roads:     { id, cls, width, drivable, oneway, layer, bridge, tunnel, passage, name, points, nodes, bbox }
+ *   roads:     { id, cls, width, drivable, oneway, layer, bridge, tunnel, passage, lanes, sidewalk, name, points, nodes, bbox }
  *   buildings: { id, height, layer, rings, bbox }       rings[0] = outer, rest = holes
  *   areas:     { id, cls, layer, rings, bbox }
  *   lines:     { id, cls, width, points, bbox, ... }

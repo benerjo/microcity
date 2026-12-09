@@ -88,6 +88,38 @@ export function roadWidth(tags) {
   return ROAD_WIDTHS[tags.highway] ?? 3;
 }
 
+/** Classes that get a drawn sidewalk unless tagged otherwise (urban streets). */
+const SIDEWALK_DEFAULT = new Set([
+  'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'road',
+  'primary_link', 'secondary_link', 'tertiary_link', 'living_street',
+]);
+
+/**
+ * Number of lanes for markings: the `lanes` tag, else from the width. 0 for
+ * non-drivable ways.
+ * @param {Record<string,string>} tags @returns {number}
+ */
+export function roadLanes(tags) {
+  if (!DRIVABLE.has(tags.highway)) return 0;
+  const lanes = parseInt(tags.lanes, 10);
+  if (lanes >= 1 && lanes <= 10) return lanes;
+  const fit = Math.floor(roadWidth(tags) / TUNING.laneWidth);
+  return Math.max(1, Math.min(fit, 6));
+}
+
+/**
+ * Draw a sidewalk along this road? `sidewalk=separate` means it is mapped as its own
+ * footway (drawn as such), `no`/`none` means none.
+ * @param {Record<string,string>} tags @returns {boolean}
+ */
+export function hasSidewalk(tags) {
+  const s = tags.sidewalk ?? tags['sidewalk:both'];
+  if (s === 'both' || s === 'left' || s === 'right' || s === 'yes') return true;
+  if (s === 'no' || s === 'none' || s === 'separate') return false;
+  if (tags['sidewalk:left'] === 'yes' || tags['sidewalk:right'] === 'yes') return true;
+  return SIDEWALK_DEFAULT.has(tags.highway) && tags.bridge !== 'yes' && !tags.tunnel;
+}
+
 /** @param {Record<string,string>} tags @returns {number} meters */
 export function buildingHeight(tags) {
   const h = parseMeters(tags.height);
@@ -140,6 +172,8 @@ export function classify(tags, type) {
       tunnel: !!tags.tunnel && tags.tunnel !== 'no',
       /** Goes through a building at ground level: opens the building's walls. */
       passage: tags.tunnel === 'building_passage' || tags.covered === 'yes',
+      lanes: roadLanes(tags),
+      sidewalk: hasSidewalk(tags),
       name: tags.name || '',
     };
   }
