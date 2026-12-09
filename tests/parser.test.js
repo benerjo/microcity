@@ -69,6 +69,39 @@ test('parser: road props and points', () => {
   assertEqual(poi.id, 'n31');
 });
 
+const g = (lat, lon) => ({ lat, lon });
+const geomSample = {
+  elements: [
+    { type: 'node', id: 31, lat: 0, lon: 0, tags: { shop: 'bakery', name: 'Boulangerie' } },
+    {
+      type: 'way', id: 100, nodes: [1, 2, 3, 4, 1], tags: { building: 'yes' },
+      geometry: [g(0, 0), g(0, D), g(D, D), g(D, 0), g(0, 0)],
+    },
+    { type: 'way', id: 101, nodes: [5, 6], tags: { highway: 'residential' }, geometry: [g(0, 2 * D), g(0, 3 * D)] },
+    {
+      type: 'relation', id: 200, tags: { type: 'multipolygon', building: 'yes' },
+      members: [
+        { type: 'way', ref: 103, role: 'outer', geometry: [g(0, 10 * D), g(0, 20 * D), g(10 * D, 20 * D)] },
+        { type: 'way', ref: 104, role: 'outer', geometry: [g(0, 10 * D), g(10 * D, 10 * D), g(10 * D, 20 * D)] },
+        { type: 'way', ref: 105, role: 'inner', geometry: [g(4 * D, 14 * D), g(4 * D, 16 * D), g(6 * D, 16 * D), g(6 * D, 14 * D), g(4 * D, 14 * D)] },
+      ],
+    },
+  ],
+};
+
+test('parser: out geom format (inline coordinates)', () => {
+  const r = parseOsm(geomSample, proj);
+  assertEqual(r.roads.length, 1);
+  assertEqual(r.roads[0].nodes.length, 2, 'way keeps its node ids');
+  assertEqual(r.points.length, 1, 'way geometry nodes are not points');
+  const rel = r.buildings.find((f) => f.id === 'r200');
+  assert(rel, 'relation assembled from member geometries');
+  assertEqual(rel.rings.length, 2, 'outer + inner');
+  assertEqual(rel.rings[0].length, 10, 'stitched outer ring is closed with 5 points');
+  const w = r.buildings.find((f) => f.id === 'w100');
+  assertClose(w.bbox.maxX - w.bbox.minX, D * 111319.49, 0.01);
+});
+
 test('assembleRings: joins, reverses, drops open fragments', () => {
   const rings = assembleRings([[1, 2, 3], [3, 4, 1], [7, 8]]);
   assertEqual(rings.length, 1);

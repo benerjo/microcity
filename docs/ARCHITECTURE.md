@@ -7,7 +7,7 @@ Static site, native ES modules, no build. Everything below runs in the browser.
 ```
 address ──Nominatim──▶ lat/lon (origin)
                           │
-             chunk grid around player (src/geo/chunks.js)
+             chunk grid around player + ahead (src/world/streamer.js, src/geo/chunks.js)
                           │ missing chunk?
           IndexedDB cache ◀──hit── src/osm/cache.js
                           │ miss
@@ -18,9 +18,9 @@ address ──Nominatim──▶ lat/lon (origin)
                           │ transferable typed arrays
                     World (src/world/world.js)
      ┌──────────────┬──────────────┼───────────────┬───────────────┐
- spatial hash   road graph   ground layer bitmaps   POIs      collision shapes
-     │              │              │                 │               │
- collision.js    ai/*        render/ground-layer   missions     entities/*
+ obstacle grid  road graph   ground tiles          POIs      collision shapes
+ (obstacles.js)     │        (render/ground-tiles)   │               │
+ collision.js    ai/*                            missions     entities/*
 ```
 
 ## Coordinate system (`src/geo/projection.js`)
@@ -44,20 +44,23 @@ address ──Nominatim──▶ lat/lon (origin)
 
 ## Overpass client (`src/osm/overpass.js`)
 
-- Endpoints (`ENDPOINTS`), starting from the last one that worked; after a full failed
-  pass, exponential backoff, 3 passes max:
-  `https://overpass-api.de/api/interpreter`,
-  `https://maps.mail.ru/osm/tools/overpass/api/interpreter`,
-  `https://overpass.private.coffee/api/interpreter`.
-  Checked in M1 (2026-12): kumi.systems and private.coffee answered **HTTP 200 with an HTML
-  error page**, so bodies are validated (`parseResponse`: must be JSON with `elements`,
-  and a `remark` mentioning an error/timeout is a failure).
-- Measured latency: 35–60 s and ~1–1.2 MB per chunk in central Paris.
-- One request in flight at a time (global queue). Requests are `POST` with `data=<query>`.
-- Query per chunk (bbox is `south,west,north,east`):
+- Endpoints (`ENDPOINTS`): `maps.mail.ru`, `overpass-api.de`, `overpass.private.coffee`.
+  Each request starts from the last endpoint that worked, remembered across sessions in
+  `localStorage` (`microcity.overpass.endpoint`). After a full failed pass: backoff
+  2, 4, 8, 16 s (5 passes, ~30 s), because the public servers often all fail at once for
+  a few seconds (504/502 within 0.1–0.6 s).
+- Bodies are validated (`parseResponse`: must be JSON with `elements`, a `remark`
+  mentioning an error/timeout is a failure): kumi.systems and private.coffee answered
+  **HTTP 200 with an HTML error page**.
+- Measured 2026-12-09 for one Paris chunk: mail.ru 9 s, overpass-api.de 28–46 s (its status
+  page reported the developer's IP as banned); one request for 4 chunks: 44 s. ~180 KB
+  gzipped per chunk: the wait is server time, not transfer.
+- Up to 2 requests in flight (the per-IP slot limit), FIFO; a finished request hands its
+  slot to the next waiting one. Requests are `POST` with `data=<query>`.
+- Query per request (bbox is `south,west,north,east`, usually a 2×2 chunk block):
 
 ```
-[out:json][timeout:25];
+[out:json][timeout:60];
 (
   way["highway"]({{bbox}});
   way["building"]({{bbox}});      relation["building"]({{bbox}});
@@ -68,10 +71,11 @@ address ──Nominatim──▶ lat/lon (origin)
   node["natural"="tree"]({{bbox}});
   node["amenity"]({{bbox}});      node["shop"]({{bbox}});
 );
-out body;
->;
-out skel qt;
+out geom qt;
 ```
+
+`out geom` puts coordinates and `bounds` on every way and relation member, so no
+recursion (`>`) is needed and a response can be split per chunk by bounds.
 
 - `QUERY_VERSION` constant is stored with every cached chunk; a mismatch means refetch.
 
@@ -84,20 +88,42 @@ out skel qt;
 
 ## Chunk sources (`src/osm/source.js`)
 
-`loadChunk(key) -> raw Overpass JSON`, two implementations:
-- live: cache first (fresh → use; stale → use and refresh in background; missing or other
-  `QUERY_VERSION` → download), works without IndexedDB.
+`loadChunks(keys, onChunk, onError)`: delivers each chunk as soon as it is available.
+- live: cache first (fresh → deliver now; stale → deliver and refresh in background;
+  missing or other `QUERY_VERSION` → download), works without IndexedDB. Missing chunks
+  are grouped by `planBatches` into one request per 2×2 block of the chunk grid
+  (nearest block first); `splitByChunks` cuts each response back into per-chunk records
+  (nodes by position, ways/relations by `bounds`, so border features go to both chunks).
 - fixture (`?fixture=<name>`): `tests/fixtures/<name>.json` =
   `{ name, description, center: {lat, lon}, chunks: { "<key>": <raw Overpass JSON> } }`.
   Chunks missing from the fixture are empty. `paris-small` = chunks `9771_472` and
-  `9771_473` (Le Marais, Place des Vosges).
+  `9771_473` (Le Marais, Place des Vosges), in `out geom` format.
 
-## Parser (`src/osm/parser.js`, worker in M3)
+## Streaming (`src/world/streamer.js`)
 
-Pure function `parseOsm(raw, projection)`; runs on the main thread until M3 moves it to
-`parser.worker.js` (11–18 ms per dense Paris chunk, measured in M1). Output, per chunk:
+- `wantedChunks`: chunks overlapping a 400 m square half-size around the player, nearest
+  first, then chunks within 250 m of a prefetch point (position + 6 s of velocity, at most
+  300 m ahead). Checked every 0.5 s (`CONFIG.streamIntervalS` in `main.js`); with the free
+  camera, around the camera.
+- Unload when the square distance to the chunk edge exceeds 800 m (hysteresis against
+  load/unload flapping at a border). Each load carries a token: a chunk unloaded while
+  downloading or parsing is dropped when it arrives. Failed chunks retry after 30 s.
+- Pipeline: `source.loadChunks` → `parser.parse` (worker) → `world.addChunk` →
+  `onLoaded` (spawn, ground tile invalidation). Indicator "Loading map (n)…" top-right.
+- Limit (measured 2026-12-09): a new area costs 10–50 s per 2×2 block from public
+  Overpass servers, so driving at 90 km/h into never-visited streets outruns the
+  download; cached areas stream instantly.
 
-- `roads`: `{ id, cls, width, drivable, oneway, layer, bridge, tunnel, name, points, nodes, bbox }`
+## Parser (`src/osm/parser.js`, `parser.worker.js`, `parser-client.js`)
+
+Pure function `parseOsm(raw, projection)`. Reads both `out geom` (coordinates inline;
+relation members get synthetic negative node ids per distinct coordinate so rings can be
+stitched) and the older `out body; >; out skel` format. Runs in a module worker
+(`parser.worker.js`, 11–18 ms per dense chunk) through `createParser(origin)`
+(`parser-client.js`), which falls back to the main thread if workers fail. Output, per chunk:
+
+- `roads`: `{ id, cls, width, drivable, oneway, layer, bridge, tunnel, passage, name, points, nodes, bbox }`
+  (`passage` = `tunnel=building_passage` or `covered=yes`)
   (`nodes` = OSM node ids, kept for the road graph).
 - `buildings`: `{ id, height, layer, rings, bbox }`. Multipolygon relations are assembled
   from member ways (ring stitching); several outers give several features `r123`, `r123#1`.
@@ -107,7 +133,7 @@ Pure function `parseOsm(raw, projection)`; runs on the main thread until M3 move
 - `points`: `{ id, cls, x, y }` — trees, POIs (`kind`, `name`) used by missions.
 - `points`/`rings` are `Float32Array [x0, y0, x1, y1, …]` in world meters; rings are
   closed (first point repeated). Features with missing nodes or unclosable rings are dropped.
-- In the worker (M3), results are posted with transferable buffers.
+- The worker posts results with every `Float32Array` buffer transferred (no copy).
 
 Tag → feature class mapping is centralized in `src/osm/classify.js` (pure, unit tested),
 including default road widths per `highway` value.
@@ -115,9 +141,17 @@ including default road widths per `highway` value.
 ## World (`src/world/`)
 
 - `world.js` owns loaded chunks, de-duplicates features, and exposes queries. It also
-  owns `world.obstacles`, the static segment grid: a building's ring edges are added when
-  the building first appears and removed when its last chunk goes (owner = feature id).
-  M3 adds solid barriers/walls and water outlines to the same grid.
+  owns `world.obstacles`, the static segment grid (owner = feature id, removed when the
+  feature's last chunk goes). Segments are built by a work queue: the game creates the
+  world with `deferObstacles` and drains it with `flushObstacles(3 ms)` per step, so
+  `addChunk` costs ~0.5 ms instead of 7–17 ms (Lyon). A solid is rebuilt when a road
+  arriving later really crosses it.
+- `obstacles.js` (pure): what is solid and what opens it. Buildings (layer ≥ 0) are
+  opened by drivable building passages and by roads at another layer ≥ 0; water areas by
+  bridges; barriers (walls, fences, hedges…) by drivable non-tunnel roads (gates sit on
+  the road). Underground ramps keep the building wall (entrance blocked). `carve` cuts
+  openings of road width + 1 m per side (wider for oblique crossings, max 30 m), with road
+  ends extended 3 m because bridge ways often stop exactly on the bank.
 - `spatial-hash.js`: `createSegmentGrid(cellSize = 16 m)`. Flat `coords` array
   (x1, y1, x2, y2 per segment), cells in a `Map` keyed by integer cell coords, free-slot
   reuse, `query(rect)` returns each segment once (stamp-based de-dup). Dynamic entities
@@ -144,13 +178,14 @@ including default road widths per `highway` value.
 ## Rendering (`src/render/`)
 
 - Canvas 2D, single visible canvas, device-pixel-ratio aware.
-- **M1 state**: `ground.js` draws every visible feature each frame from a cached `Path2D`
-  per feature (0.5 ms at 2 px/m, 1.9 ms at 0.5 px/m for 2 Paris chunks), `debug.js` draws
-  the chunk grid. Fine for a few chunks; replaced by the pre-rendered layer below in M3.
-- **Ground layer**: each chunk is pre-rendered once into an offscreen canvas (in the parser
-  worker with OffscreenCanvas when available, otherwise on the main thread in idle time):
-  areas, water, roads, markings, sidewalks. Drawn per frame as bitmaps → cheap.
-  Re-rendered when zoom crosses a level-of-detail threshold.
+- **Ground layer** (`ground-tiles.js`): `ground.js` (vector drawing with a cached `Path2D`
+  per feature) is rendered into 512 px world tiles at a power-of-two scale ≥ the screen
+  scale (LOD), 3 tiles per frame, LRU of 48 tiles (~1 MB each); a 1 px border overlaps
+  neighbors so no seams show. While a visible tile is missing the frame draws vectors.
+  Tiles over a chunk that loads or unloads (+30 m) are invalidated. Measured: 0.1 ms of
+  main-thread time per frame vs 0.3–0.5 ms for vectors (Paris fixture).
+  Tiles are not rendered in a worker: canvas drawing is main-thread here, and the
+  gain did not justify it.
 - **Dynamic layer**: skid marks (ring buffer canvas), vehicles, pedestrians, particles,
   using the sprite atlas (`assets/sprites/atlas.png` + `atlas.json`). Until sprites exist,
   `sprites.js` draws procedural placeholders with the same API.
@@ -196,8 +231,17 @@ kept for render interpolation (`lerpTransform`).
 - `?fixture=<name>`: replaces the Overpass client with `tests/fixtures/<name>.json` so the
   game and tests run offline and deterministically.
 
+## Deployment (`tools/build_site.py`, `.github/workflows/pages.yml`)
+
+Push to `main` → headless tests (`tools/run_tests.py`) → `build_site.py _site <version>`
+→ GitHub Pages. Layout: `index.html` (loader) + `version.json` at the root, every game
+file under `v/<version>/`, `tests/index.html` redirecting to `v/<version>/tests/`. The
+loader fetches `version.json` with `cache: 'no-store'`, so even a stale cached
+`index.html` loads the current release, and a new release never shares a URL with an old
+one. Relative imports between modules keep working inside the versioned folder.
+
 ## Performance budget
 
 60 FPS on a mid-range laptop: < 4 ms update, < 8 ms render. Parsing never on the main
-thread. Cull everything outside the camera rect + margin. No per-frame allocations in
+thread; collision geometry built in ≤ 3 ms slices. Cull everything outside the camera rect + margin. No per-frame allocations in
 physics, collision and rendering loops.

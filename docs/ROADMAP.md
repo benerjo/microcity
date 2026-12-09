@@ -4,20 +4,7 @@ What is left to do. Each milestone ends with a runnable, playtested game. When a
 is implemented **and** verified (tests pass, playtest OK), move its items to
 `CHANGELOG.md` and remove it from here. Estimates assume part-time work with Claude Code.
 
-## M3 — Streaming world (≈ 4 days)  ← next
-- [ ] Parser moved to a Web Worker with transferable buffers
-- [ ] Chunks load/unload around the player, nearest first, loading indicator
-- [ ] Faster cold start: Overpass took 35–60 s per chunk when measured in M1, so a fresh
-      city takes minutes. Options: playable as soon as the first chunk is in, 2 request
-      slots (Overpass allows 2 per IP), merging the first chunks into one request.
-- [ ] Ground layer pre-rendered per chunk (offscreen canvas), LOD by zoom
-- [ ] Water/barriers/walls as obstacles (add their segments to `world.obstacles`), culling
-- [ ] Roads with `layer < 0` / tunnels (parking ramps, passages) lead into building walls:
-      draw them as tunnels and stop treating the building edge above them as solid, or
-      block their entrance
-- [ ] Perf check: 60 FPS while streaming in a dense city center
-
-## M4 — Look & feel (≈ 5 days)
+## M4 — Look & feel (≈ 5 days)  ← next
 - [ ] Fake-3D buildings with parallax roofs drawn above vehicles
 - [ ] Road markings, sidewalks, bridges/tunnels by `layer`
 - [ ] Sprite atlas loader; vehicle sprites (several types); trees
@@ -54,3 +41,9 @@ is implemented **and** verified (tests pass, playtest OK), move its items to
 - [ ] Edge cases: no data / ocean / desert locations, API down, offline from cache
 - [ ] Performance pass, memory pass (long drives), browser compatibility check
 - [ ] README with screenshots; static hosting (e.g. GitHub Pages)
+- [ ] Deploy while a page is open: that page keeps the old version, and files it loads
+      later from the removed `v/<old>/` folder 404 (the parser worker falls back to the
+      main thread; future lazy assets would not). E.g. keep the previous release folder
+- [ ] If loading is still too slow or Overpass quotas become an issue with many players:
+      vector tiles (OpenFreeMap: 0.2 s per z14 tile) for display/collisions, with
+      Overpass in the background for details (decision needed: not raw data)

@@ -11,3 +11,7 @@ import './camera.test.js';
 import './input.test.js';
 import './vehicle.test.js';
 import './collision.test.js';
+import './source.test.js';
+import './streamer.test.js';
+import './obstacles.test.js';
+import './ground-tiles.test.js';

@@ -7,24 +7,29 @@
 import { createLoop } from './core/loop.js';
 import { createInput } from './core/input.js';
 import { createProjection } from './geo/projection.js';
-import { chunksAround } from './geo/chunks.js';
 import { createOverpassClient } from './osm/overpass.js';
 import { openCache } from './osm/cache.js';
 import { createLiveSource, createFixtureSource, loadFixture } from './osm/source.js';
-import { parseOsm } from './osm/parser.js';
+import { createParser } from './osm/parser-client.js';
 import { createWorld } from './world/world.js';
+import { createStreamer, STREAM_CONFIG } from './world/streamer.js';
 import { boxHitsGrid, resolveVehicleCollisions } from './world/collision.js';
 import { findRoadSpawn } from './world/spawn.js';
 import { createVehicle, stepVehicle, lerpTransform, VEHICLE_TUNING } from './entities/vehicle-physics.js';
 import { createCamera } from './render/camera.js';
 import { drawGround, STYLE } from './render/ground.js';
+import { createGroundTiles } from './render/ground-tiles.js';
+import { chunkBBox } from './geo/chunks.js';
 import { drawCar, CAR_COLORS } from './render/sprites.js';
 import { drawChunkGrid, drawDebugText, drawCollisionDebug } from './render/debug.js';
 import { createGeocoder } from './ui/nominatim.js';
 import { createMenu } from './ui/menu.js';
 
 export const CONFIG = {
-  loadRadiusM: 400,
+  /** Seconds between two streaming checks (chunks to load/unload). */
+  streamIntervalS: 0.5,
+  /** Max milliseconds of collision-geometry work per simulation step. */
+  obstacleBudgetMs: 3,
   playerVehicle: 'compact',
   /** Free camera pan speed in screen pixels per second. */
   panSpeed: 700,
@@ -39,6 +44,7 @@ const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game')
 const ctx = canvas.getContext('2d');
 const hud = document.getElementById('hud');
 const speedo = document.getElementById('speedo');
+const streaming = document.getElementById('streaming');
 
 let viewW = 0;
 let viewH = 0;
@@ -54,15 +60,31 @@ resize();
 
 const input = createInput();
 const camera = createCamera();
+const groundTiles = createGroundTiles({
+  background: STYLE.background,
+  drawWorld: (c, r) => { state.drawn = drawGround(c, state.world, r, { showPois: debug }); },
+});
+
+/** Map data changed in a chunk: re-render the ground tiles over it. */
+function invalidateChunk(key) {
+  const b = chunkBBox(key);
+  const nw = state.projection.toWorld(b.north, b.west);
+  const se = state.projection.toWorld(b.south, b.east);
+  const m = 30; // line widths and round caps spill over the chunk edge
+  groundTiles.invalidate({ minX: nw.x - m, minY: nw.y - m, maxX: se.x + m, maxY: se.y + m });
+}
 
 const state = {
   /** @type {'menu'|'loading'|'ready'} */
   phase: 'menu',
   projection: null,
   world: createWorld(),
-  /** @type {Map<string, string>} chunk key -> queued | loading | loaded | error */
+  /** @type {ReadonlyMap<string, string>} chunk key -> loading | loaded | error */
   chunkStates: new Map(),
-  source: null,
+  /** @type {ReturnType<typeof createStreamer> | null} */
+  streamer: null,
+  parser: null,
+  streamTimer: 0,
   /** @type {ReturnType<typeof createVehicle> | null} */
   player: null,
   freeCamera: false,
@@ -92,6 +114,7 @@ function getSource() {
 /** Put the player's car on the nearest free road to the origin. */
 function trySpawnPlayer() {
   if (state.player) return;
+  state.world.flushObstacles();
   const t = VEHICLE_TUNING[CONFIG.playerVehicle];
   const obstacles = state.world.obstacles;
   const spot = findRoadSpawn(state.world.list('roads'), 0, 0,
@@ -104,41 +127,86 @@ function trySpawnPlayer() {
 async function startAt(lat, lon) {
   const session = ++state.session;
   menu.hide();
+  setStatus('Loading map…');
   state.phase = 'loading';
   state.projection = createProjection({ lat, lon });
-  state.world = createWorld();
-  state.chunkStates = new Map();
+  state.world = createWorld({ deferObstacles: true });
   state.player = null;
+  state.streamer = null;
+  state.parser?.dispose();
+  state.parser = null;
+  groundTiles.clear();
   camera.snapTo(0, 0, viewH);
 
-  const source = (state.source = await getSource());
-  const keys = chunksAround(lat, lon, CONFIG.loadRadiusM);
-  for (const key of keys) state.chunkStates.set(key, 'queued');
-
-  let failed = 0;
+  const source = await getSource();
+  if (session !== state.session) return;
+  const parser = (state.parser = createParser({ lat, lon }));
   let lastError = '';
-  for (let i = 0; i < keys.length; i++) {
-    if (session !== state.session) return;
-    const key = keys[i];
-    state.chunkStates.set(key, 'loading');
-    setStatus(`Loading map ${i + 1}/${keys.length}…`);
-    try {
-      const raw = await source.loadChunk(key);
-      if (session !== state.session) return;
-      state.world.addChunk(key, parseOsm(raw, state.projection));
-      state.chunkStates.set(key, 'loaded');
-      trySpawnPlayer();
-    } catch (err) {
+  let startKey = '';
+  const spawnWhenReady = () => {
+    if (state.player) return;
+    trySpawnPlayer();
+    if (!state.player) return;
+    state.firstPlayableMs = Math.round(performance.now() - state.loadStartedAt);
+    state.phase = 'ready';
+    setStatus('');
+  };
+  const streamer = createStreamer({
+    source,
+    parse: (raw) => parser.parse(raw),
+    world: state.world,
+    // Spawn only once the chunk around the start point is in, otherwise the nearest
+    // road in another chunk could be hundreds of meters away.
+    onLoaded: (key) => {
+      invalidateChunk(key);
+      if (key === startKey) spawnWhenReady();
+    },
+    onUnloaded: invalidateChunk,
+    onFailed: (key, err) => {
       console.error(`Chunk ${key} failed:`, err);
-      state.chunkStates.set(key, 'error');
-      failed++;
       lastError = err.message;
+    },
+  });
+  state.streamer = streamer;
+  state.chunkStates = streamer.states;
+  state.loadStartedAt = performance.now();
+  const initial = streamer.update(lat, lon, lat, lon);
+  startKey = streamer.states.keys().next().value;
+  await initial;
+  if (session !== state.session) return;
+  state.loadedMs = Math.round(performance.now() - state.loadStartedAt);
+  spawnWhenReady(); // start chunk failed or had no road: use whatever loaded
+  state.phase = 'ready';
+  const failed = [...streamer.states.values()].filter((s) => s === 'error').length;
+  if (failed) setStatus(`${failed}/${streamer.states.size} map areas failed to load (${lastError})`);
+  else if (!state.player) setStatus('No drivable road found here. Try another place.');
+}
+
+/** Load chunks around the player (or the camera) and ahead of it, unload far ones. */
+function updateStreaming(dt) {
+  const s = state.streamer;
+  if (!s || (state.streamTimer -= dt) > 0) return;
+  state.streamTimer = CONFIG.streamIntervalS;
+  const car = state.player;
+  const x = car && !state.freeCamera ? car.x : camera.x;
+  const y = car && !state.freeCamera ? car.y : camera.y;
+  let ax = x;
+  let ay = y;
+  if (car && !state.freeCamera) {
+    ax += car.vx * STREAM_CONFIG.aheadS;
+    ay += car.vy * STREAM_CONFIG.aheadS;
+    const d = Math.hypot(ax - x, ay - y);
+    if (d > STREAM_CONFIG.maxAheadM) {
+      ax = x + ((ax - x) * STREAM_CONFIG.maxAheadM) / d;
+      ay = y + ((ay - y) * STREAM_CONFIG.maxAheadM) / d;
     }
   }
-  state.phase = 'ready';
-  if (failed) setStatus(`${failed}/${keys.length} map areas failed to load (${lastError})`);
-  else if (!state.player) setStatus('No drivable road found here. Try another place.');
-  else setStatus('');
+  const here = state.projection.toGeo(x, y);
+  const ahead = state.projection.toGeo(ax, ay);
+  s.update(here.lat, here.lon, ahead.lat, ahead.lon);
+  const pending = s.pending;
+  streaming.hidden = !state.player || pending === 0;
+  if (!streaming.hidden) streaming.textContent = `Loading map (${pending})…`;
 }
 
 const menu = createMenu({
@@ -190,6 +258,8 @@ const loop = createLoop({
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
       if (state.player) updatePlayer(state.player, dt);
       if (state.freeCamera || !state.player) updateFreeCamera(dt);
+      updateStreaming(dt);
+      state.world.flushObstacles(CONFIG.obstacleBudgetMs);
     }
     input.endStep();
   },
@@ -209,7 +279,7 @@ const loop = createLoop({
     ctx.save();
     camera.apply(ctx, viewW, viewH);
     camera.visibleRect(viewW, viewH, 10, rect);
-    state.drawn = drawGround(ctx, state.world, rect, { showPois: debug });
+    groundTiles.draw(ctx, rect, camera.zoom * dpr);
     if (car) {
       drawCar(ctx, pose, car.tuning, CAR_COLORS.player, { braking: car.controls.brake > 0 && car.speed > 0.5 });
     }
@@ -229,7 +299,7 @@ const loop = createLoop({
     if (debug) {
       const geo = state.projection.toGeo(camera.x, camera.y);
       const lines = [
-        `FPS ${loop.stats.fps}   drawn ${state.drawn}`,
+        `FPS ${loop.stats.fps}   tiles ${groundTiles.stats.tiles}${groundTiles.stats.fallback ? ` (vectors: ${state.drawn} drawn)` : ''}`,
         `cam ${camera.x.toFixed(0)}, ${camera.y.toFixed(0)} m   zoom ${camera.zoom.toFixed(2)} px/m${state.freeCamera ? '  FREE (C)' : ''}`,
         `geo ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)}`,
         `features ${state.world.byId.size}   chunks ${state.world.chunks.size}/${state.chunkStates.size}   walls ${state.world.obstacles.size}`,
@@ -249,6 +319,7 @@ if (debug) {
     camera,
     loop,
     input,
+    groundTiles,
     config: CONFIG,
     get world() { return state.world; },
     get player() { return state.player; },

@@ -83,3 +83,16 @@ html, body {
 }
 
 #attribution a { color: inherit; }
+
+/* Chunk streaming indicator (map areas still downloading while driving). */
+#streaming {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  padding: 3px 10px;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 4px;
+  font: 13px monospace;
+  color: #f0d070;
+  pointer-events: none;
+}

@@ -138,6 +138,8 @@ export function classify(tags, type) {
       layer: layerOf(tags),
       bridge: !!tags.bridge && tags.bridge !== 'no',
       tunnel: !!tags.tunnel && tags.tunnel !== 'no',
+      /** Goes through a building at ground level: opens the building's walls. */
+      passage: tags.tunnel === 'building_passage' || tags.covered === 'yes',
       name: tags.name || '',
     };
   }

@@ -4,8 +4,14 @@
     {
       "name": "microcity",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8000"],
+      "runtimeArgs": ["tools/serve.py", "8000"],
       "port": 8000
+    },
+    {
+      "name": "microcity-site",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/serve.py", "8001", "_site"],
+      "port": 8001
     }
   ]
 }

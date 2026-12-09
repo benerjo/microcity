@@ -1,0 +1,144 @@
+/**
+ * Chunk streaming around the player: decides which chunks to load (nearest first, plus a
+ * prefetch area ahead in the driving direction) and which to unload (hysteresis), and
+ * runs the load -> parse -> world.addChunk pipeline. No DOM.
+ */
+import { chunksAround, chunkBBox } from '../geo/chunks.js';
+import { METERS_PER_DEGREE } from '../geo/projection.js';
+
+export const STREAM_CONFIG = {
+  /** Chunks overlapping this square half-size around the player are loaded. */
+  loadRadiusM: 400,
+  /** Chunks farther than this (square distance to the chunk edge) are unloaded. */
+  unloadRadiusM: 800,
+  /** Prefetch point: position + velocity * aheadS, at most maxAheadM away. */
+  aheadS: 6,
+  maxAheadM: 300,
+  aheadRadiusM: 250,
+  /** A chunk that failed is retried after this delay. */
+  retryS: 30,
+};
+
+/**
+ * Keys to have loaded: around the player (nearest first), then around the prefetch point.
+ * @param {number} lat @param {number} lon player position
+ * @param {number} aheadLat @param {number} aheadLon prefetch point
+ * @param {typeof STREAM_CONFIG} [cfg]
+ * @returns {string[]}
+ */
+export function wantedChunks(lat, lon, aheadLat, aheadLon, cfg = STREAM_CONFIG) {
+  const keys = chunksAround(lat, lon, cfg.loadRadiusM);
+  const seen = new Set(keys);
+  for (const k of chunksAround(aheadLat, aheadLon, cfg.aheadRadiusM)) {
+    if (!seen.has(k)) { seen.add(k); keys.push(k); }
+  }
+  return keys;
+}
+
+/**
+ * Square (Chebyshev) distance in meters from a point to a chunk's rectangle, 0 inside.
+ * @param {string} key @param {number} lat @param {number} lon
+ */
+export function chunkDistanceM(key, lat, lon) {
+  const b = chunkBBox(key);
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+  const dLat = Math.max(b.south - lat, 0, lat - b.north) * METERS_PER_DEGREE;
+  const dLon = Math.max(b.west - lon, 0, lon - b.east) * METERS_PER_DEGREE * cosLat;
+  return Math.max(dLat, dLon);
+}
+
+/**
+ * @param {Iterable<string>} keys @param {number} lat @param {number} lon @param {number} radiusM
+ * @returns {string[]} keys farther than radiusM
+ */
+export function chunksToUnload(keys, lat, lon, radiusM) {
+  const out = [];
+  for (const k of keys) if (chunkDistanceM(k, lat, lon) > radiusM) out.push(k);
+  return out;
+}
+
+/**
+ * @param {{
+ *   source: { loadChunks: (keys: string[], onChunk: Function, onError: Function) => Promise<void> },
+ *   parse: (raw: any) => Promise<any>,
+ *   world: { addChunk: Function, removeChunk: Function },
+ *   config?: typeof STREAM_CONFIG,
+ *   onLoaded?: (key: string) => void,
+ *   onFailed?: (key: string, err: Error) => void,
+ *   onUnloaded?: (key: string) => void,
+ *   clock?: () => number,
+ * }} deps
+ */
+export function createStreamer({ source, parse, world, config = STREAM_CONFIG, onLoaded, onFailed, onUnloaded, clock = () => performance.now() }) {
+  /** @type {Map<string, 'loading'|'loaded'|'error'>} */
+  const states = new Map();
+  /** key -> token of the current load, so a load finishing after an unload is dropped */
+  const tokens = new Map();
+  const failedAt = new Map();
+  let nextToken = 1;
+
+  function fail(key, token, err) {
+    if (tokens.get(key) !== token) return;
+    states.set(key, 'error');
+    failedAt.set(key, clock());
+    onFailed?.(key, err);
+  }
+
+  function load(keys) {
+    const mine = new Map();
+    for (const key of keys) {
+      const token = nextToken++;
+      tokens.set(key, token);
+      mine.set(key, token);
+      states.set(key, 'loading');
+    }
+    return source.loadChunks(
+      keys,
+      (key, raw) => {
+        const token = mine.get(key);
+        if (tokens.get(key) !== token) return;
+        parse(raw).then((parsed) => {
+          if (tokens.get(key) !== token) return;
+          world.addChunk(key, parsed);
+          states.set(key, 'loaded');
+          onLoaded?.(key);
+        }, (err) => fail(key, token, err));
+      },
+      (key, err) => fail(key, mine.get(key), err),
+    ).catch((err) => { for (const key of keys) fail(key, mine.get(key), err); });
+  }
+
+  return {
+    /** @type {ReadonlyMap<string, string>} */
+    states,
+
+    /** Number of chunks still loading. */
+    get pending() {
+      let n = 0;
+      for (const s of states.values()) if (s === 'loading') n++;
+      return n;
+    },
+
+    /**
+     * Start loads for missing chunks, unload far ones. Call a few times per second.
+     * @returns {Promise<void> | null} settles when the loads started now are done
+     */
+    update(lat, lon, aheadLat, aheadLon) {
+      const now = clock();
+      const fresh = [];
+      for (const key of wantedChunks(lat, lon, aheadLat, aheadLon, config)) {
+        const s = states.get(key);
+        if (!s || (s === 'error' && now - failedAt.get(key) > config.retryS * 1000)) fresh.push(key);
+      }
+      for (const key of chunksToUnload(states.keys(), lat, lon, config.unloadRadiusM)) {
+        const wasLoaded = states.get(key) === 'loaded';
+        world.removeChunk(key);
+        states.delete(key);
+        if (wasLoaded) onUnloaded?.(key);
+        tokens.delete(key);
+        failedAt.delete(key);
+      }
+      return fresh.length ? load(fresh) : null;
+    },
+  };
+}

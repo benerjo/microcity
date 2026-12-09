@@ -3,6 +3,36 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M3 — Streaming world (2026-12-09)
+- Faster cold start: fastest Overpass endpoint first and remembered (`localStorage`),
+  `out geom` query (no recursion, `QUERY_VERSION` 2), one request per 2×2 chunk block
+  split back per chunk for the cache, 2 requests in flight, ~30 s of retries (public
+  servers often fail all at once for a few seconds); the car spawns once the start chunk
+  is in. Lyon, cold cache: playable after 16 s and 39 s (was ~45–60 s for the first
+  chunk, minutes for the area)
+- `world/streamer.js`: chunks load around the player and 6 s ahead (max 300 m), unload
+  beyond 800 m, late loads of unloaded chunks dropped, failed chunks retried after 30 s;
+  "Loading map (n)…" indicator
+- Parser in a module worker (`osm/parser.worker.js`, `osm/parser-client.js`) with
+  transferred buffers, main-thread fallback
+- `world/obstacles.js`: water edges and barriers (walls, fences, hedges, city walls) are
+  solid; openings cut where bridges cross water, drivable roads cross barriers, and
+  building passages / roads at another layer cross buildings; underground ramps stay
+  blocked. Lyon: 0 collisions on 832 points sampled along the 21 bridges
+- Collision geometry built by a queue in ≤ 3 ms slices: `addChunk` 0.5 ms instead of
+  7–17 ms (rebuilding the 1772-vertex Rhône outline after a bridge arrives costs ~9 ms,
+  the worst slice)
+- `render/ground-tiles.js`: ground pre-rendered in 512 px tiles at power-of-two LOD scales,
+  LRU 48, invalidated per chunk; 0.1 ms per frame vs 0.3–0.5 ms for vectors
+- Versioned deployment: `tools/build_site.py` puts game files under `v/<run>-<commit>/`,
+  `index.html` is a loader reading `version.json` without cache, so browsers never mix two
+  releases. `tools/serve.py`: dev server with `Cache-Control: no-store`
+- Verified: 93 tests; Lyon free-camera run at 25 m/s for 40 s while streaming: 2000
+  frames at the 50 Hz display rate, 1 frame > 30 ms, no long task; teleport 1.5 km away
+  and back: everything unloaded (0 walls) and reloaded identically (3235 features)
+- Known limit: new areas download at 10–50 s per 2×2 block, so driving fast into
+  never-visited streets outruns Overpass (cached areas are instant)
+
 ## M2 — Drivable prototype (2026-12-09)
 - `core/input.js`: action bindings on physical keys (`KeyboardEvent.code`), so WASD is ZQSD
   on AZERTY; `action()` held / `actionPressed()` edge; arrow keys and space don't scroll

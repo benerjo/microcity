@@ -6,7 +6,7 @@ Vanilla JavaScript, no build step, no dependencies.
 ## Run
 
 ```
-python -m http.server 8000
+python tools/serve.py 8000
 ```
 
 Open http://localhost:8000/ — tests at http://localhost:8000/tests/, or headless with

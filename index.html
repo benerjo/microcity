@@ -4,13 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>MicroCity</title>
-  <link rel="stylesheet" href="styles.css">
+  <!-- Avoid a white flash until the versioned stylesheet is in. -->
+  <style>html, body { margin: 0; background: #1b1d22; }</style>
 </head>
 <body>
   <canvas id="game"></canvas>
 
   <div id="hud" hidden></div>
   <div id="speedo" hidden></div>
+  <div id="streaming" hidden></div>
 
   <form id="menu" class="menu" hidden>
     <h1>MicroCity</h1>
@@ -22,6 +24,30 @@
 
   <div id="attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></div>
 
-  <script type="module" src="src/main.js"></script>
+  <!--
+    Loader. The deployed site keeps every game file under v/<version>/ (see
+    tools/build_site.py), so a new release has new URLs and no stale cached module can
+    be mixed in. This page itself is the only unversioned file: it reads version.json
+    bypassing the HTTP cache, then loads the stylesheet and main.js from that folder.
+    In the repository, version.json has "version": null and files load from the root.
+  -->
+  <script>
+    (async () => {
+      let base = '';
+      try {
+        const res = await fetch('version.json', { cache: 'no-store' });
+        const { version } = await res.json();
+        if (typeof version === 'string' && /^[\w.-]+$/.test(version)) base = `v/${version}/`;
+      } catch { /* no version file: development layout */ }
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = `${base}styles.css`;
+      document.head.append(css);
+      const main = document.createElement('script');
+      main.type = 'module';
+      main.src = `${base}src/main.js`;
+      document.body.append(main);
+    })();
+  </script>
 </body>
 </html>

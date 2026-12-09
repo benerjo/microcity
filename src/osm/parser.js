@@ -1,9 +1,11 @@
 /**
- * Raw Overpass JSON -> MicroCity features in world meters. Pure (no DOM) so it
+ * Raw Overpass JSON -> MicroCity features in world meters. Accepts both output
+ * styles: `out body; >; out skel` (ways reference separate node elements) and
+ * `out geom` (ways and relation members carry their own coordinates). Pure (no DOM) so it
  * can move to a Web Worker in M3.
  *
  * Output groups:
- *   roads:     { id, cls, width, drivable, oneway, layer, bridge, tunnel, name, points, nodes, bbox }
+ *   roads:     { id, cls, width, drivable, oneway, layer, bridge, tunnel, passage, name, points, nodes, bbox }
  *   buildings: { id, height, layer, rings, bbox }       rings[0] = outer, rest = holes
  *   areas:     { id, cls, layer, rings, bbox }
  *   lines:     { id, cls, width, points, bbox, ... }
@@ -19,22 +21,50 @@ import { classify } from './classify.js';
  */
 export function parseOsm(raw, projection) {
   const out = { roads: [], buildings: [], areas: [], lines: [], points: [] };
+  /** Node elements (tagged nodes become points). */
   const nodes = new Map();
+  /** Node id -> { lat, lon } from node elements and from way geometries. */
+  const coords = new Map();
   const ways = new Map();
   const relations = [];
   const tmp = { x: 0, y: 0 };
 
   for (const e of raw.elements || []) {
-    if (e.type === 'node') nodes.set(e.id, e);
-    else if (e.type === 'way') ways.set(e.id, e);
-    else if (e.type === 'relation') relations.push(e);
+    if (e.type === 'node') {
+      nodes.set(e.id, e);
+      coords.set(e.id, e);
+    } else if (e.type === 'way') {
+      ways.set(e.id, e);
+      if (e.geometry && e.nodes) {
+        for (let i = 0; i < e.nodes.length; i++) if (e.geometry[i]) coords.set(e.nodes[i], e.geometry[i]);
+      }
+    } else if (e.type === 'relation') relations.push(e);
+  }
+
+  // `out geom` relation members have coordinates but no node ids: give each distinct
+  // coordinate a synthetic negative id so rings can be stitched by shared endpoints.
+  const synthetic = new Map();
+  function geometryIds(geometry) {
+    const ids = [];
+    for (const g of geometry) {
+      if (!g) return null;
+      const key = `${g.lat},${g.lon}`;
+      let id = synthetic.get(key);
+      if (id === undefined) {
+        id = -(synthetic.size + 1);
+        synthetic.set(key, id);
+        coords.set(id, g);
+      }
+      ids.push(id);
+    }
+    return ids;
   }
 
   /** node ids -> Float32Array, or null if any node is missing */
   function project(ids) {
     const arr = new Float32Array(ids.length * 2);
     for (let i = 0; i < ids.length; i++) {
-      const n = nodes.get(ids[i]);
+      const n = coords.get(ids[i]);
       if (!n) return null;
       projection.toWorld(n.lat, n.lon, tmp);
       arr[i * 2] = tmp.x;
@@ -74,8 +104,9 @@ export function parseOsm(raw, projection) {
     for (const m of r.members || []) {
       if (m.type !== 'way') continue;
       const w = ways.get(m.ref);
-      if (!w || !w.nodes) continue;
-      (m.role === 'inner' ? innerLists : outerLists).push(w.nodes);
+      const ids = w && w.nodes && !w.geometry ? w.nodes : m.geometry ? geometryIds(m.geometry) : w && w.nodes;
+      if (!ids) continue;
+      (m.role === 'inner' ? innerLists : outerLists).push(ids);
     }
     const polygons = buildPolygons(assembleRings(outerLists), assembleRings(innerLists), project);
     const target = c.group === 'building' ? out.buildings : out.areas;

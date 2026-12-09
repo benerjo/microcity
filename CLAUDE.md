@@ -23,8 +23,11 @@ See `docs/GAME_DESIGN.md` (what), `docs/ARCHITECTURE.md` (how), `docs/ROADMAP.md
 ## Running
 
 ```
-python -m http.server 8000
+python tools/serve.py 8000
 ```
+
+(`tools/serve.py` = static server with `Cache-Control: no-store`; plain
+`python -m http.server` lets the browser mix cached old modules with new ones.)
 
 - Game: http://localhost:8000/
 - Tests: http://localhost:8000/tests/ (page title becomes `PASS n` or `FAIL n`)
@@ -41,7 +44,19 @@ In the Claude desktop app, use `preview_start` with the `microcity` config from
 Every push to `main` runs `.github/workflows/pages.yml`: headless tests, then publication
 to GitHub Pages at https://benerjo.github.io/microcity/ (game) and `/microcity/tests/`.
 The site is served from a sub-path, so **all URLs must stay relative** (no leading `/`).
-Only `index.html`, `styles.css`, `src/`, `assets/` and `tests/` are published.
+
+**Versioned files**: `tools/build_site.py` puts every game file under
+`v/<run number>-<commit>/` (`styles.css`, `src/`, `assets/`, `tests/`), so each release
+has new URLs and browsers never mix cached files of two releases. Only `index.html` (a
+small loader) and `version.json` sit at the root: the loader reads `version.json` with
+`cache: 'no-store'` and loads `styles.css` and `src/main.js` from that folder. In the
+repository `version.json` is `{ "version": null }` and everything loads from the root.
+Consequences for code:
+- Never load game files from `index.html` directly; add them to the modules.
+- Load assets relative to the module (`new URL('../../assets/x.png', import.meta.url)`),
+  never relative to the page, or they would miss the versioned folder.
+- Try a build locally: `python tools/build_site.py _site test-1`, then the
+  `microcity-site` launch config (port 8001).
 
 ## Project layout
 
@@ -60,7 +75,7 @@ src/ui/               hud, menus, nominatim address search
 src/audio/            procedural engine / sfx with Web Audio
 assets/sprites/       hand-made PNG sprites (vehicles, characters) + atlas json
 tests/                in-browser test runner, *.test.js, fixtures/
-tools/                dev scripts (python, stdlib only): run_tests.py
+tools/                dev scripts (python, stdlib only): serve.py, run_tests.py
 docs/                 design, architecture, roadmap, changelog
 ```
 
