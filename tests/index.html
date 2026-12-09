@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Running…</title>
+  <style>
+    body { font: 14px monospace; background: #111; color: #ddd; padding: 16px; }
+    .ok { color: #6c6; }
+    .ko { color: #f66; }
+    ul { list-style: none; padding: 0; }
+    pre { white-space: pre-wrap; color: #faa; }
+  </style>
+</head>
+<body>
+  <h1>MicroCity tests</h1>
+  <ul id="results"></ul>
+  <script type="module">
+    import { run } from './runner.js';
+    import './all.js';
+    run();
+  </script>
+</body>
+</html>

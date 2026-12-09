@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MicroCity</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" hidden></div>
+
+  <form id="menu" class="menu" hidden>
+    <h1>MicroCity</h1>
+    <p>Drive anywhere on Earth.</p>
+    <input id="address" type="search" placeholder="Search an address or a city…" autocomplete="off" required>
+    <button type="submit">Drive</button>
+    <ul id="results"></ul>
+  </form>
+
+  <div id="attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

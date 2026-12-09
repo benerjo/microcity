@@ -1,0 +1,55 @@
+/**
+ * Nominatim geocoding. Usage policy: at most 1 request per second, search on
+ * explicit submit only (no autocomplete).
+ */
+
+export const NOMINATIM_CONFIG = {
+  url: 'https://nominatim.openstreetmap.org/search',
+  minIntervalMs: 1000,
+  limit: 8,
+  /** Results with the same label closer than this (degrees, ~300 m) are merged. */
+  dedupeDeg: 0.003,
+};
+
+/**
+ * @param {any[]} json raw jsonv2 results
+ * @returns {{ lat: number, lon: number, label: string }[]}
+ */
+export function parseResults(json) {
+  if (!Array.isArray(json)) return [];
+  const out = [];
+  for (const r of json) {
+    const place = { lat: parseFloat(r.lat), lon: parseFloat(r.lon), label: String(r.display_name || '') };
+    if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) continue;
+    // Same name for several OSM objects at one place (square, park, street): keep one.
+    const dup = out.some((o) => o.label === place.label
+      && Math.abs(o.lat - place.lat) < NOMINATIM_CONFIG.dedupeDeg
+      && Math.abs(o.lon - place.lon) < NOMINATIM_CONFIG.dedupeDeg);
+    if (!dup) out.push(place);
+  }
+  return out;
+}
+
+/**
+ * @param {object} [opts]
+ * @param {typeof fetch} [opts.fetchFn]
+ * @param {number} [opts.minIntervalMs]
+ */
+export function createGeocoder({ fetchFn = fetch.bind(globalThis), minIntervalMs = NOMINATIM_CONFIG.minIntervalMs } = {}) {
+  let nextAllowed = 0;
+
+  return {
+    /** @param {string} query @returns {Promise<{ lat: number, lon: number, label: string }[]>} */
+    async search(query) {
+      const q = query.trim();
+      if (!q) return [];
+      const wait = nextAllowed - Date.now();
+      nextAllowed = Math.max(Date.now(), nextAllowed) + minIntervalMs;
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      const params = new URLSearchParams({ q, format: 'jsonv2', limit: String(NOMINATIM_CONFIG.limit) });
+      const res = await fetchFn(`${NOMINATIM_CONFIG.url}?${params}`, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error(`Address search failed (HTTP ${res.status})`);
+      return parseResults(await res.json());
+    },
+  };
+}

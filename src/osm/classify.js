@@ -1,0 +1,163 @@
+/**
+ * OSM tags -> MicroCity feature class. Pure and centralized: every rule about
+ * which tags mean what lives here.
+ *
+ * Result: null (ignored) or { group, cls, ...props } where group is one of
+ * 'road' | 'building' | 'area' | 'line' | 'point'.
+ */
+
+/** Default total carriageway width in meters per highway value. */
+export const ROAD_WIDTHS = {
+  motorway: 14, trunk: 12, primary: 11, secondary: 10, tertiary: 9,
+  motorway_link: 7, trunk_link: 7, primary_link: 7, secondary_link: 7, tertiary_link: 7,
+  unclassified: 7, residential: 7, road: 7, living_street: 6, service: 4.5,
+  pedestrian: 6, track: 3.5,
+  footway: 2, cycleway: 2, path: 1.5, steps: 2, bridleway: 2, corridor: 2,
+};
+
+/** Highway values cars can drive on. */
+const DRIVABLE = new Set([
+  'motorway', 'trunk', 'primary', 'secondary', 'tertiary',
+  'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link',
+  'unclassified', 'residential', 'road', 'living_street', 'service', 'pedestrian', 'track',
+]);
+
+/** Higher rank draws on top and is preferred by AI routing. */
+export const ROAD_RANK = {
+  motorway: 9, trunk: 8, primary: 7, secondary: 6, tertiary: 5, motorway_link: 5,
+  trunk_link: 5, primary_link: 5, secondary_link: 4, tertiary_link: 4,
+  unclassified: 3, residential: 3, road: 3, living_street: 2, pedestrian: 2,
+  service: 1, track: 1,
+};
+
+export const TUNING = {
+  laneWidth: 3.2,
+  levelHeight: 3.2,
+  defaultBuildingHeight: 9,
+  minRoadWidth: 1,
+  maxRoadWidth: 40,
+};
+
+const AREA_RULES = [
+  // [key, values, cls] — first match wins
+  ['natural', ['water'], 'water'],
+  ['waterway', ['riverbank', 'dock'], 'water'],
+  ['landuse', ['reservoir', 'basin'], 'water'],
+  ['leisure', ['swimming_pool'], 'water'],
+  ['leisure', ['pitch', 'track'], 'pitch'],
+  ['leisure', ['park', 'garden', 'playground', 'dog_park'], 'park'],
+  ['landuse', ['grass', 'meadow', 'village_green', 'recreation_ground', 'cemetery', 'allotments', 'farmland', 'orchard', 'vineyard'], 'grass'],
+  ['natural', ['grassland', 'heath', 'scrub'], 'grass'],
+  ['natural', ['wood'], 'forest'],
+  ['landuse', ['forest'], 'forest'],
+  ['natural', ['sand', 'beach'], 'sand'],
+  ['amenity', ['parking'], 'parking'],
+  ['landuse', ['residential', 'commercial', 'retail', 'industrial', 'railway', 'construction'], 'landuse'],
+];
+
+const WATERWAY_WIDTHS = { river: 12, canal: 8, stream: 2, ditch: 1, drain: 1 };
+const BARRIERS = new Set(['wall', 'fence', 'city_wall', 'retaining_wall', 'hedge', 'guard_rail']);
+const RAILWAYS = new Set(['rail', 'tram', 'light_rail', 'subway', 'narrow_gauge']);
+
+/** @param {string|undefined} v @returns {number} NaN when not a plain number */
+export function parseMeters(v) {
+  if (v === undefined) return NaN;
+  const m = /^\s*([0-9]+(?:[.,][0-9]+)?)\s*(m)?\s*$/.exec(v);
+  return m ? parseFloat(m[1].replace(',', '.')) : NaN;
+}
+
+/** @param {Record<string,string>} tags @returns {1|0|-1} */
+export function parseOneway(tags) {
+  const v = tags.oneway;
+  if (v === 'yes' || v === '1' || v === 'true') return 1;
+  if (v === '-1' || v === 'reverse') return -1;
+  if (v === 'no') return 0;
+  if (tags.junction === 'roundabout' || tags.junction === 'circular') return 1;
+  if (tags.highway === 'motorway' || tags.highway === 'motorway_link') return 1;
+  return 0;
+}
+
+/** @param {Record<string,string>} tags @returns {number} meters */
+export function roadWidth(tags) {
+  const explicit = parseMeters(tags.width);
+  if (explicit >= TUNING.minRoadWidth && explicit <= TUNING.maxRoadWidth) return explicit;
+  const lanes = parseInt(tags.lanes, 10);
+  if (DRIVABLE.has(tags.highway) && lanes >= 1 && lanes <= 10) {
+    return Math.max(lanes * TUNING.laneWidth, ROAD_WIDTHS[tags.highway] * 0.6);
+  }
+  return ROAD_WIDTHS[tags.highway] ?? 3;
+}
+
+/** @param {Record<string,string>} tags @returns {number} meters */
+export function buildingHeight(tags) {
+  const h = parseMeters(tags.height);
+  if (h > 0 && h < 1000) return h;
+  const levels = parseFloat(tags['building:levels']);
+  if (levels > 0 && levels < 300) {
+    const roof = parseFloat(tags['roof:levels']) > 0 ? parseFloat(tags['roof:levels']) * 0.5 : 0;
+    return (levels + roof) * TUNING.levelHeight;
+  }
+  return TUNING.defaultBuildingHeight;
+}
+
+function layerOf(tags) {
+  const l = parseInt(tags.layer, 10);
+  return Number.isFinite(l) ? Math.max(-5, Math.min(5, l)) : 0;
+}
+
+/**
+ * @param {Record<string,string>|undefined} tags
+ * @param {'node'|'way'|'relation'} type
+ * @returns {null | { group: string, cls: string, [k: string]: any }}
+ */
+export function classify(tags, type) {
+  if (!tags) return null;
+
+  if (type === 'node') {
+    if (tags.natural === 'tree') return { group: 'point', cls: 'tree' };
+    const kind = tags.amenity || tags.shop;
+    if (kind) return { group: 'point', cls: 'poi', kind, name: tags.name || '' };
+    return null;
+  }
+
+  if (type === 'relation' && tags.type !== 'multipolygon') return null;
+
+  if (tags.building && tags.building !== 'no' && !tags['building:part']) {
+    return { group: 'building', cls: 'building', height: buildingHeight(tags), layer: layerOf(tags) };
+  }
+
+  const hw = tags.highway;
+  if (hw && type === 'way' && ROAD_WIDTHS[hw] !== undefined) {
+    if (tags.area === 'yes') return { group: 'area', cls: 'pedestrian', layer: layerOf(tags) };
+    return {
+      group: 'road',
+      cls: hw,
+      width: roadWidth(tags),
+      drivable: DRIVABLE.has(hw) && tags.access !== 'no' && tags.motor_vehicle !== 'no',
+      oneway: parseOneway(tags),
+      layer: layerOf(tags),
+      bridge: !!tags.bridge && tags.bridge !== 'no',
+      tunnel: !!tags.tunnel && tags.tunnel !== 'no',
+      name: tags.name || '',
+    };
+  }
+
+  for (const [key, values, cls] of AREA_RULES) {
+    if (values.includes(tags[key])) return { group: 'area', cls, layer: layerOf(tags) };
+  }
+
+  if (type !== 'way') return null;
+
+  if (WATERWAY_WIDTHS[tags.waterway] && tags.tunnel !== 'culvert') {
+    return { group: 'line', cls: 'waterway', width: parseMeters(tags.width) || WATERWAY_WIDTHS[tags.waterway] };
+  }
+  if (RAILWAYS.has(tags.railway) && !tags.tunnel) {
+    return { group: 'line', cls: 'rail', width: 1.5 };
+  }
+  if (BARRIERS.has(tags.barrier)) {
+    return { group: 'line', cls: 'barrier', kind: tags.barrier, width: tags.barrier === 'hedge' ? 1 : 0.3, solid: true };
+  }
+  if (tags.natural === 'tree_row') return { group: 'line', cls: 'tree_row', width: 4 };
+
+  return null;
+}
