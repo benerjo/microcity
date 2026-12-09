@@ -3,6 +3,26 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M2 — Drivable prototype (2026-12-09)
+- `core/input.js`: action bindings on physical keys (`KeyboardEvent.code`), so WASD is ZQSD
+  on AZERTY; `action()` held / `actionPressed()` edge; arrow keys and space don't scroll
+- `entities/vehicle-physics.js`: arcade bicycle model with lateral grip, handbrake drift,
+  speed-dependent steering, reverse, drag that really stops the car; render interpolation
+- `world/spatial-hash.js`: segment grid (16 m cells) with per-feature removal;
+  building outlines added/removed with their chunks in `world.obstacles`
+- `world/collision.js`: box vs segment SAT without allocation, push-out, bounce,
+  wall friction, impact spin, impact strength
+- `world/spawn.js`: the car starts on the nearest free drivable road, aligned with it
+- `render/camera.js`: follow with look-ahead and speed zoom, defined in meters of view
+- `render/sprites.js`: placeholder car with brake lights; speedometer in km/h
+- Debug: collision box + nearby walls, physics readout, free camera on `C`
+- Fixed: Nominatim throttle could send two requests < 1 s apart under timer jitter;
+  requests are now chained
+- Verified: 71 tests (incl. full-throttle runs into a building from 4 angles); in the
+  browser 0→56 km/h in 2.5 s, drift and wall impacts; 12 random full-throttle runs in the
+  Paris fixture: no car corner entered a building, except one run where the test itself
+  teleported the car onto a parking ramp (`layer=-1`) that starts under a building
+
 ## M1 — Map from OSM (2026-12-09)
 - Nominatim address search in the start menu (submit only, 1 req/s, results list,
   duplicate results at the same place merged); chosen lat/lon written to the URL

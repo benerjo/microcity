@@ -1,15 +1,31 @@
 /**
- * Keyboard state by physical key (KeyboardEvent.code), so WASD bindings are
+ * Keyboard state by physical key (KeyboardEvent.code), so the WASD bindings are
  * ZQSD on AZERTY automatically. Keys typed into form fields are ignored.
- * Action bindings come in M2.
  */
+
+/** Action -> physical keys. */
+export const BINDINGS = {
+  accelerate: ['ArrowUp', 'KeyW'],
+  brake: ['ArrowDown', 'KeyS'],
+  left: ['ArrowLeft', 'KeyA'],
+  right: ['ArrowRight', 'KeyD'],
+  handbrake: ['Space'],
+  freeCamera: ['KeyC'],
+  zoomIn: ['Equal', 'NumpadAdd'],
+  zoomOut: ['Minus', 'Digit6', 'NumpadSubtract'],
+  fast: ['ShiftLeft', 'ShiftRight'],
+};
 
 /** Keys whose default browser behavior (scrolling) is blocked while playing. */
 const BLOCKED_DEFAULTS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
 
-const isFormField = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+const isFormField = (el) => !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
 
-export function createInput(target = window) {
+/**
+ * @param {EventTarget} [target]
+ * @param {Record<string, string[]>} [bindings]
+ */
+export function createInput(target = window, bindings = BINDINGS) {
   const down = new Set();
   const pressed = new Set();
 
@@ -30,13 +46,19 @@ export function createInput(target = window) {
   target.addEventListener('keyup', onUp);
   target.addEventListener('blur', onBlur);
 
+  const keysOf = (action) => {
+    const keys = bindings[action];
+    if (!keys) throw new Error(`Unknown input action "${action}"`);
+    return keys;
+  };
+
   return {
     /** @param {string} code */
     isDown: (code) => down.has(code),
-    /** @param {string[]} codes */
-    anyDown: (codes) => codes.some((c) => down.has(c)),
-    /** True once after the key went down; cleared by endStep(). @param {string} code */
-    wasPressed: (code) => pressed.has(code),
+    /** True while any key bound to the action is held. @param {string} action */
+    action: (action) => keysOf(action).some((c) => down.has(c)),
+    /** True once after a key bound to the action went down; cleared by endStep(). @param {string} action */
+    actionPressed: (action) => keysOf(action).some((c) => pressed.has(c)),
     /** Call after each simulation step. */
     endStep: () => pressed.clear(),
     dispose() {

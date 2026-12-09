@@ -6,6 +6,16 @@ export const CAMERA_CONFIG = {
   minZoom: 0.4,
   maxZoom: 24,
   defaultZoom: 2,
+  // Follow mode: visible height in meters goes from restView (standing) to fastView
+  // (at fastSpeed), so the view is the same on any screen size.
+  restView: 85,
+  fastView: 170,
+  fastSpeed: 35,
+  /** Seconds of look-ahead in the direction of travel, capped at maxLookAhead meters. */
+  lookAhead: 0.7,
+  maxLookAhead: 35,
+  followRate: 6,   // 1/s
+  zoomRate: 1.5,   // 1/s
 };
 
 export function createCamera() {
@@ -34,6 +44,38 @@ export function createCamera() {
 
     screenToWorld(sx, sy, viewW, viewH) {
       return { x: this.x + (sx - viewW / 2) / this.zoom, y: this.y + (sy - viewH / 2) / this.zoom };
+    },
+
+    /**
+     * Smoothly follow a moving target, looking ahead and zooming out with speed.
+     * @param {number} x @param {number} y target position
+     * @param {number} vx @param {number} vy target velocity (m/s)
+     * @param {number} viewH viewport height in CSS pixels
+     * @param {number} dt seconds since last call
+     */
+    follow(x, y, vx, vy, viewH, dt) {
+      const C = CAMERA_CONFIG;
+      const speed = Math.hypot(vx, vy);
+      let lx = vx * C.lookAhead;
+      let ly = vy * C.lookAhead;
+      const look = Math.hypot(lx, ly);
+      if (look > C.maxLookAhead) {
+        lx *= C.maxLookAhead / look;
+        ly *= C.maxLookAhead / look;
+      }
+      const f = 1 - Math.exp(-C.followRate * dt);
+      this.x += (x + lx - this.x) * f;
+      this.y += (y + ly - this.y) * f;
+      const view = C.restView + (C.fastView - C.restView) * Math.min(1, speed / C.fastSpeed);
+      const targetZoom = viewH / view;
+      this.zoom += (targetZoom - this.zoom) * (1 - Math.exp(-C.zoomRate * dt));
+    },
+
+    /** Jump to a position and the resting zoom (no smoothing). */
+    snapTo(x, y, viewH) {
+      this.x = x;
+      this.y = y;
+      this.zoom = viewH / CAMERA_CONFIG.restView;
     },
 
     /** Multiply zoom by factor, clamped. */

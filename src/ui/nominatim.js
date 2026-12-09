@@ -36,20 +36,29 @@ export function parseResults(json) {
  * @param {number} [opts.minIntervalMs]
  */
 export function createGeocoder({ fetchFn = fetch.bind(globalThis), minIntervalMs = NOMINATIM_CONFIG.minIntervalMs } = {}) {
-  let nextAllowed = 0;
+  // Requests are chained: each one is sent at least minIntervalMs after the previous
+  // one was actually sent, whatever the timer jitter.
+  let chain = Promise.resolve();
+  let lastSent = -Infinity;
+
+  async function send(q) {
+    const wait = lastSent + minIntervalMs - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    lastSent = Date.now();
+    const params = new URLSearchParams({ q, format: 'jsonv2', limit: String(NOMINATIM_CONFIG.limit) });
+    const res = await fetchFn(`${NOMINATIM_CONFIG.url}?${params}`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`Address search failed (HTTP ${res.status})`);
+    return parseResults(await res.json());
+  }
 
   return {
     /** @param {string} query @returns {Promise<{ lat: number, lon: number, label: string }[]>} */
-    async search(query) {
+    search(query) {
       const q = query.trim();
-      if (!q) return [];
-      const wait = nextAllowed - Date.now();
-      nextAllowed = Math.max(Date.now(), nextAllowed) + minIntervalMs;
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      const params = new URLSearchParams({ q, format: 'jsonv2', limit: String(NOMINATIM_CONFIG.limit) });
-      const res = await fetchFn(`${NOMINATIM_CONFIG.url}?${params}`, { headers: { Accept: 'application/json' } });
-      if (!res.ok) throw new Error(`Address search failed (HTTP ${res.status})`);
-      return parseResults(await res.json());
+      if (!q) return Promise.resolve([]);
+      const run = chain.then(() => send(q));
+      chain = run.catch(() => {});
+      return run;
     },
   };
 }

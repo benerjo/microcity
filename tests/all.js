@@ -8,3 +8,6 @@ import './overpass.test.js';
 import './cache.test.js';
 import './nominatim.test.js';
 import './camera.test.js';
+import './input.test.js';
+import './vehicle.test.js';
+import './collision.test.js';

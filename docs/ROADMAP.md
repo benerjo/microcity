@@ -4,22 +4,17 @@ What is left to do. Each milestone ends with a runnable, playtested game. When a
 is implemented **and** verified (tests pass, playtest OK), move its items to
 `CHANGELOG.md` and remove it from here. Estimates assume part-time work with Claude Code.
 
-## M2 — Drivable prototype (≈ 4 days)  ← first playable
-- [ ] `core/input.js` with `KeyboardEvent.code` bindings (QWERTY + AZERTY)
-- [ ] Arcade vehicle physics with drift (tested: straight-line accel, stops, turns)
-- [ ] Spatial hash + OBB vs segment collision against buildings (tested)
-- [ ] Collision response: push out, bounce, speed loss
-- [ ] Camera follow with speed zoom and look-ahead
-- [ ] Placeholder car sprite, basic HUD (speed)
-
-## M3 — Streaming world (≈ 4 days)
+## M3 — Streaming world (≈ 4 days)  ← next
 - [ ] Parser moved to a Web Worker with transferable buffers
 - [ ] Chunks load/unload around the player, nearest first, loading indicator
 - [ ] Faster cold start: Overpass took 35–60 s per chunk when measured in M1, so a fresh
       city takes minutes. Options: playable as soon as the first chunk is in, 2 request
       slots (Overpass allows 2 per IP), merging the first chunks into one request.
 - [ ] Ground layer pre-rendered per chunk (offscreen canvas), LOD by zoom
-- [ ] Water/barriers/walls as obstacles, culling, debug overlay (`?debug=1`)
+- [ ] Water/barriers/walls as obstacles (add their segments to `world.obstacles`), culling
+- [ ] Roads with `layer < 0` / tunnels (parking ramps, passages) lead into building walls:
+      draw them as tunnels and stop treating the building edge above them as solid, or
+      block their entrance
 - [ ] Perf check: 60 FPS while streaming in a dense city center
 
 ## M4 — Look & feel (≈ 5 days)

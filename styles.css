@@ -59,6 +59,19 @@ html, body {
   pointer-events: none;
 }
 
+#speedo {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  padding: 4px 12px;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 4px;
+  font: bold 26px monospace;
+  color: #fff;
+  text-shadow: 1px 1px 2px #000;
+  pointer-events: none;
+}
+
 #attribution {
   position: absolute;
   right: 0;

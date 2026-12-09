@@ -114,13 +114,25 @@ including default road widths per `highway` value.
 
 ## World (`src/world/`)
 
-- `world.js` owns loaded chunks, de-duplicates features, and exposes queries.
-- `spatial-hash.js`: uniform grid (cell ≈ 32 m) of building edges, obstacle lines, water
-  polygons and dynamic entities. Used by collision, AI perception and rendering culling.
-- `collision.js`: vehicles are oriented boxes, pedestrians circles. Static obstacles are
-  edge segments. Narrow phase: OBB vs segment (SAT) giving penetration normal + depth;
-  response pushes out and reflects velocity with restitution and friction, reports impact
-  strength for damage/sound. Dynamic vs dynamic: OBB vs OBB (SAT) with impulse exchange.
+- `world.js` owns loaded chunks, de-duplicates features, and exposes queries. It also
+  owns `world.obstacles`, the static segment grid: a building's ring edges are added when
+  the building first appears and removed when its last chunk goes (owner = feature id).
+  M3 adds solid barriers/walls and water outlines to the same grid.
+- `spatial-hash.js`: `createSegmentGrid(cellSize = 16 m)`. Flat `coords` array
+  (x1, y1, x2, y2 per segment), cells in a `Map` keyed by integer cell coords, free-slot
+  reuse, `query(rect)` returns each segment once (stamp-based de-dup). Dynamic entities
+  will get their own grid (M5).
+- `collision.js`: vehicles are oriented boxes. Narrow phase `boxSegmentPenetration`: SAT on
+  the box's two axes and the segment normal, giving push-out normal + depth, no
+  allocation. `resolveVehicleCollisions`: up to 4 iterations on the deepest contact; pushes
+  out, removes the normal velocity with `restitution`, Coulomb-like tangential friction
+  (`wallFriction`), adds spin from the impacting corner (`impactSpin`), returns impact
+  strength (m/s) for damage/sound/shake. At 42 m/s a step moves 0.7 m, less than the
+  car's width, so walls cannot be tunnelled through. Dynamic vs dynamic (OBB vs OBB with
+  impulse exchange) comes with traffic in M5.
+- `spawn.js`: `findRoadSpawn` puts a vehicle on the closest drivable road to a point
+  (excluding tunnels and negative layers, which often run under buildings), aligned with
+  the road (reversed for `oneway=-1`), at the first candidate where the box is free.
 
 ## Road graph (`src/osm/roadgraph.js`)
 
@@ -145,8 +157,11 @@ including default road widths per `highway` value.
 - **Buildings layer** drawn on top of entities: walls extruded from footprint toward the
   roof, roof offset = (building center − camera center) × height × `PERSPECTIVE`, giving
   the classic GTA-like parallax. Sorted by height, culled by the spatial hash.
-- `camera.js`: follows the target with smoothing and look-ahead in the driving direction;
-  zoom from ~10 px/m at rest to ~4 px/m at top speed.
+- `camera.js`: `follow()` runs in the render step (it is presentation, and it uses the
+  interpolated car pose so it does not jitter). It looks ahead `0.7 s` of velocity (max
+  35 m) and zooms from 85 m of visible height at rest to 170 m at 35 m/s: the zoom is set
+  in meters of view, so every screen size sees the same area. Free camera in debug (`C`).
+- `sprites.js`: procedural placeholder car (body, glass, lights, brake lights, shadow).
 - `minimap.js`: low-res roads render + markers.
 
 ## Simulation (`src/core/loop.js`)
@@ -154,19 +169,30 @@ including default road widths per `highway` value.
 - Fixed timestep 1/60 s with accumulator; max 5 steps per frame; render interpolates
   between previous and current entity transforms.
 - Update order: input → player → AI → physics integrate → collisions → gameplay rules →
-  camera → audio.
+  audio. The camera follows in the render step (interpolated poses).
+- Input (`core/input.js`): `BINDINGS` maps actions to `KeyboardEvent.code` (physical keys:
+  `KeyW` is Z on AZERTY). `action(name)` = held, `actionPressed(name)` = went down since
+  the last step.
 
 ## Vehicle physics (`src/entities/vehicle-physics.js`)
 
-Arcade "bicycle" model: velocity split into forward and lateral components in the car
-frame; engine force and drag along forward; lateral velocity reduced by grip each step
-(grip lowered when handbraking → drift); steering angle reduced with speed; yaw rate from
-speed and steering. All tuning per vehicle type in a `TUNING` table.
+Arcade "bicycle" model: velocity split into forward (`vf`) and lateral (`vr`) components
+in the car frame. Throttle accelerates (`accel × (1 − vf/maxSpeed)`) or brakes when rolling
+backwards; the brake key brakes, then reverses up to `maxReverse`. Air drag (∝ v²),
+rolling resistance and the handbrake never flip the direction of travel (the car really
+stops). Lateral velocity decays as `exp(−grip·dt)`, with a much lower grip while
+handbraking → drift. The wheel angle is reduced with speed and turns at a finite rate; the
+target yaw rate is `vf·tan(steer)/wheelBase` (× `handbrakeYaw` when handbraking), and the
+actual yaw rate follows it smoothly, so impact spin decays naturally. All numbers live in
+`VEHICLE_TUNING` per vehicle type (only `compact` so far). `prevX/prevY/prevAngle` are
+kept for render interpolation (`lerpTransform`).
 
 ## Debugging
 
-- `?debug=1`: FPS/frame time, chunk grid with load states, collision shapes, road graph,
-  AI targets. `window.__game` exposes `{ world, player, camera, config, loop }`.
+- `?debug=1`: FPS, chunk grid with load states, the car's collision box and the wall
+  segments near it, speed/slip/yaw/impact readout, `C` toggles a free camera (later: road
+  graph, AI targets). `window.__game` exposes `{ state, world, player, camera, input,
+  config, loop, startAt }`.
 - `?fixture=<name>`: replaces the Overpass client with `tests/fixtures/<name>.json` so the
   game and tests run offline and deterministically.
 

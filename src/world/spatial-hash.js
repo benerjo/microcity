@@ -1,0 +1,108 @@
+/**
+ * Uniform grid of static line segments (building edges, later walls/water).
+ * Each segment belongs to an owner (feature id) so a feature's segments can be
+ * removed when its last chunk unloads. Slots of removed segments are reused.
+ */
+
+export const GRID_CONFIG = { cellSize: 16 };
+
+const OFFSET = 32768; // cells per axis on each side of the origin (±524 km at 16 m)
+
+/** @param {number} [cellSize] */
+export function createSegmentGrid(cellSize = GRID_CONFIG.cellSize) {
+  /** Flat x1, y1, x2, y2 per segment. */
+  const coords = [];
+  const alive = [];
+  const stamps = [];
+  const free = [];
+  /** @type {Map<number, number[]>} */
+  const cells = new Map();
+  /** @type {Map<string, number[]>} */
+  const owners = new Map();
+  let stamp = 0;
+  let count = 0;
+
+  const cellOf = (v) => Math.floor(v / cellSize);
+  const keyOf = (cx, cy) => (cx + OFFSET) * 65536 + (cy + OFFSET);
+
+  function forCells(i, fn) {
+    const x1 = coords[i * 4], y1 = coords[i * 4 + 1], x2 = coords[i * 4 + 2], y2 = coords[i * 4 + 3];
+    const cx0 = cellOf(Math.min(x1, x2)), cx1 = cellOf(Math.max(x1, x2));
+    const cy0 = cellOf(Math.min(y1, y2)), cy1 = cellOf(Math.max(y1, y2));
+    for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) fn(keyOf(cx, cy));
+  }
+
+  function addSegment(owner, x1, y1, x2, y2) {
+    if (x1 === x2 && y1 === y2) return -1;
+    const i = free.length ? free.pop() : alive.length;
+    coords[i * 4] = x1;
+    coords[i * 4 + 1] = y1;
+    coords[i * 4 + 2] = x2;
+    coords[i * 4 + 3] = y2;
+    alive[i] = true;
+    stamps[i] = 0;
+    forCells(i, (k) => {
+      let list = cells.get(k);
+      if (!list) cells.set(k, (list = []));
+      list.push(i);
+    });
+    let own = owners.get(owner);
+    if (!own) owners.set(owner, (own = []));
+    own.push(i);
+    count++;
+    return i;
+  }
+
+  return {
+    coords,
+    /** Number of live segments. */
+    get size() { return count; },
+
+    addSegment,
+
+    /** Add every edge of a flat polyline [x0, y0, x1, y1, ...]. */
+    addPolyline(owner, pts) {
+      for (let j = 0; j + 3 < pts.length; j += 2) addSegment(owner, pts[j], pts[j + 1], pts[j + 2], pts[j + 3]);
+    },
+
+    /** @param {string} owner */
+    removeOwner(owner) {
+      const own = owners.get(owner);
+      if (!own) return;
+      for (const i of own) {
+        forCells(i, (k) => {
+          const list = cells.get(k);
+          const at = list.indexOf(i);
+          if (at >= 0) list.splice(at, 1);
+          if (!list.length) cells.delete(k);
+        });
+        alive[i] = false;
+        free.push(i);
+        count--;
+      }
+      owners.delete(owner);
+    },
+
+    /**
+     * Indices of live segments in cells overlapping the rectangle (each once).
+     * @param {number[]} [out] reused output array
+     */
+    query(minX, minY, maxX, maxY, out = []) {
+      out.length = 0;
+      stamp++;
+      const cx0 = cellOf(minX), cx1 = cellOf(maxX), cy0 = cellOf(minY), cy1 = cellOf(maxY);
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cy = cy0; cy <= cy1; cy++) {
+          const list = cells.get(keyOf(cx, cy));
+          if (!list) continue;
+          for (const i of list) {
+            if (stamps[i] === stamp) continue;
+            stamps[i] = stamp;
+            out.push(i);
+          }
+        }
+      }
+      return out;
+    },
+  };
+}

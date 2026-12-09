@@ -15,6 +15,21 @@ test('camera: visibleRect and screenToWorld', () => {
   assertClose(w.y, -125);
 });
 
+test('camera: follow converges ahead of a moving target and zooms out with speed', () => {
+  const still = createCamera();
+  still.snapTo(0, 0, 850);
+  const restZoom = still.zoom;
+  for (let i = 0; i < 600; i++) still.follow(0, 0, 0, 0, 850, 1 / 60);
+  assertClose(still.zoom, 850 / CAMERA_CONFIG.restView, 1e-6);
+
+  const cam = createCamera();
+  cam.snapTo(0, 0, 850);
+  for (let i = 0; i < 600; i++) cam.follow(100, 0, 30, 0, 850, 1 / 60);
+  assertClose(cam.x, 100 + Math.min(30 * CAMERA_CONFIG.lookAhead, CAMERA_CONFIG.maxLookAhead), 0.01);
+  assertClose(cam.y, 0, 1e-6);
+  if (!(cam.zoom < restZoom)) throw new Error('zoomed out at speed');
+});
+
 test('camera: zoom is clamped', () => {
   const cam = createCamera();
   cam.zoomBy(1e6);

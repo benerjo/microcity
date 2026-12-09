@@ -1,7 +1,9 @@
 /**
  * World state: loaded chunks and their features, de-duplicated by OSM id
- * (a way crossing a chunk border is delivered by both chunks).
+ * (a way crossing a chunk border is delivered by both chunks), plus the grid of
+ * static obstacle segments used by collision.
  */
+import { createSegmentGrid } from './spatial-hash.js';
 
 export const GROUPS = ['areas', 'roads', 'lines', 'buildings', 'points'];
 
@@ -12,6 +14,11 @@ export function createWorld() {
   const chunks = new Map();
   const lists = {};
   let dirty = true;
+  const obstacles = createSegmentGrid();
+
+  function addObstacles(group, f) {
+    if (group === 'buildings') for (const ring of f.rings) obstacles.addPolyline(f.id, ring);
+  }
 
   function rebuild() {
     for (const g of GROUPS) lists[g] = [];
@@ -26,6 +33,8 @@ export function createWorld() {
   return {
     chunks,
     byId,
+    /** Static collision segments (building outlines). */
+    obstacles,
 
     /** @param {string} key @param {ReturnType<import('../osm/parser.js').parseOsm>} parsed */
     addChunk(key, parsed) {
@@ -36,7 +45,10 @@ export function createWorld() {
           ids.push(f.id);
           const entry = byId.get(f.id);
           if (entry) entry.chunks.add(key);
-          else byId.set(f.id, { group: g, feature: f, chunks: new Set([key]) });
+          else {
+            byId.set(f.id, { group: g, feature: f, chunks: new Set([key]) });
+            addObstacles(g, f);
+          }
         }
       }
       chunks.set(key, ids);
@@ -51,7 +63,10 @@ export function createWorld() {
         const entry = byId.get(id);
         if (!entry) continue;
         entry.chunks.delete(key);
-        if (entry.chunks.size === 0) byId.delete(id);
+        if (entry.chunks.size === 0) {
+          byId.delete(id);
+          obstacles.removeOwner(id);
+        }
       }
       chunks.delete(key);
       dirty = true;
