@@ -3,6 +3,17 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## Direction change — racing game (2026-12-10)
+
+- MicroCity becomes a racing game, not a GTA-like: races on routes generated on the real
+  road graph, rivals, prize money; later, cars to buy and upgrade and properties that act
+  as garages. Pedestrians, police and the wanted level stay, adapted to illegal street
+  races; a closed-roads race mode (sanctioned events) has no police, wanted level or
+  traffic. Missions, deliveries, taxi and on-foot play are dropped (design and roadmap
+  only: none of them was implemented).
+- Roadmap: M5 road graph & first races, M6 rivals & traffic, M7 pedestrians & police,
+  M8 career & economy, M9 polish & release. GAME_DESIGN, CLAUDE.md, README and ARCHITECTURE updated.
+
 ## Cyprus map — static region replaces Overpass (2026-12-10)
 - Decision: the game is played on Cyprus only, from the Geofabrik extract, instead of
   any place on Earth through public Overpass servers (10–50 s per new area, 502/504

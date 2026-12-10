@@ -2,22 +2,28 @@
 
 ## Pitch
 
-Drive anywhere in Cyprus. MicroCity turns real OpenStreetMap data of the whole island into
-a top-down, retro-styled open world in the spirit of the first GTA games: real streets, real
-buildings, real parks and coastline — plus traffic, pedestrians, jobs and police chases.
+Race across Cyprus. MicroCity turns real OpenStreetMap data of the whole island into a
+top-down, retro-styled racing game: street races through real towns, mountain roads and
+coastal highways, among pedestrians and with the police on your tail. Win races, earn money, buy and tune cars, and buy properties around the
+island to garage your collection.
 
 ## Pillars
 
-1. **A real island, instantly.** All of Cyprus (towns, villages, mountain roads, coast),
-   no level design, streamed as you drive; the sea is the edge of the world.
-2. **Driving feels good.** Arcade handling with weight, grip and handbrake drifts.
-3. **Readable top-down view.** Clear roads, fake-3D buildings, punchy sprites.
-4. **Small loop, endless play.** Jobs, chases and exploration on top of free roaming.
+1. **A real island as the race track.** All of Cyprus (towns, villages, mountain roads,
+   coast), no level design: race routes are generated on the real road network and
+   streamed as you drive; the sea is the edge of the world.
+2. **Driving feels good.** Arcade handling with weight, grip and handbrake drifts; every
+   car and upgrade changes how it drives.
+3. **Readable top-down view.** Clear roads, a route you can read at speed, fake-3D
+   buildings, punchy sprites.
+4. **Race, earn, invest.** Short races feed a long-term career: cars, upgrades, garages.
 
 ## Core loop
 
-Explore freely → pick a job (delivery / taxi) → drive against the clock through traffic →
-earn money → unlock/buy vehicles → causing chaos raises the wanted level → escape police.
+Pick a race in a town → drive the route through checkpoints against the clock and against
+rivals, dodging pedestrians and police (the wanted level rises with reckless driving) →
+escape or get busted → earn prize money by finishing position → buy or upgrade cars, buy properties for
+garages → unlock harder races elsewhere on the island.
 
 ## Features
 
@@ -25,53 +31,84 @@ earn money → unlock/buy vehicles → causing chaos raises the wanted level →
 - Main menu with quick-start towns (Nicosia, Limassol, Larnaca, Paphos, Famagusta,
   Kyrenia) and an address search box (Nominatim, bounded to the island).
 - The first chunks load in ~0.1 s; later chunks stream invisibly.
-- Recently played places are remembered (localStorage).
+- Free roam between races: drive to a race start marker to enter it.
 
 ### Map
 - Roads drawn with width from OSM tags (`highway`, `lanes`, `width`), lane markings on major
   roads, sidewalks along residential/urban roads.
 - Buildings are solid obstacles, drawn with a fake-3D effect (roof offset away from the
   screen center, scaled by `building:levels`/`height`), roofs drawn above vehicles.
-- Water (not drivable, car slows and gets stuck/stalled), parks, grass, forests, sand,
-  parking lots, railways, bridges/tunnels (layer tag) handled progressively.
+- Sea and water are solid; parks, grass, forests, sand, parking lots, railways,
+  bridges/tunnels (layer tag) handled progressively.
 - Trees (`natural=tree`, woods) as sprites; barriers and walls as obstacles.
-- Minimap with the player, the current target and nearby police.
+- Minimap with the player, the race route, the next checkpoint, the rivals and nearby
+  police.
 
-### Vehicles
-- Arcade physics: acceleration, braking, reverse, steering that depends on speed, lateral
-  grip, handbrake drift, skid marks, collision bounce with damage.
-- Several vehicle types (compact, sedan, sports, van, taxi, police) with different tuning.
-- Damage: smoke, then fire, then explosion; the player must leave the car in time.
+### Races
+- Routes are generated on the OSM road graph (A* between waypoints), so every race follows
+  real, drivable streets and respects the road network.
+- Race types:
+  - **Sprint**: point to point through checkpoints (e.g. Limassol marina to the old port).
+  - **Circuit**: several laps of a closed loop through a town.
+  - **Time trial**: alone against the clock and the best time.
+  - Later: mountain hill climbs (Troodos), long coastal runs between towns.
+- Two race modes, chosen per race (any race type can use either):
+  - **Street race** (illegal): open roads with civilian traffic, pedestrians and police;
+    racing raises the wanted level and a chase can follow (see Police).
+  - **Closed roads** (sanctioned event): the route is closed off, so the race is about
+    pure driving against the rivals and the clock. No police, no wanted level, no civilian
+    traffic on the route; pedestrians stand as spectators behind barriers. Side streets
+    leaving the route are blocked by barriers, so no shortcuts.
+- Checkpoint gates on the road, a direction arrow and the route drawn on the minimap.
+- Countdown start, race timer, lap and split times, finishing position.
+- Missing a checkpoint means driving back to it. In street races the route is never
+  closed, so shortcuts through the real street network are allowed between checkpoints.
+- Race names use real OSM names (streets, places, landmarks).
+- Results screen; best times stored per race (localStorage).
 
-### On foot
-- The player can exit a vehicle (`F` / `Enter`), walk/run, and enter or steal any car.
-- Pedestrians walk on sidewalks and footways, flee from danger, can be hit.
+### Opponents and traffic
+- AI rivals follow the race route with a racing line, brake for corners, overtake, and
+  use difficulty-tuned rubber banding.
+- Optional civilian traffic on the roads (street races): cars follow the road graph,
+  respect one-way streets and drive on the correct side.
+- Vehicle vs vehicle collisions with impulses.
 
-### Traffic AI
-- Cars follow the OSM road graph, respect one-way streets, drive on the correct side,
-  slow down behind other vehicles and at intersections, react to collisions (honk, swerve).
-- Spawned/despawned around the player to keep a constant density.
+### Pedestrians
+- Pedestrians walk on sidewalks and footways and cross at crossings; they make towns feel
+  alive and are obstacles to avoid during races.
+- They flee from cars driving fast or recklessly nearby and can be hit (knockback);
+  hitting one raises the wanted level.
 
-### Jobs
-- **Delivery**: pick up at a shop/restaurant (OSM POI), deliver to an address.
-- **Taxi**: pick up a pedestrian, drop them at a named place, tip depends on time and damage.
-- Real POI names from OSM are shown in mission text ("Deliver to Boulangerie Dupont").
-- Navigation arrow + route on the minimap (A* on the road graph).
+### Police and wanted level
+- Street races are illegal: the police patrol the roads and react to what they see.
+  Closed-road races have no police at all.
+- Wanted level 0–5 stars, raised by speeding or racing in sight of a police car, crashing
+  into police or civilian cars, hitting pedestrians, and taking part in races (some races
+  start with a star); it decays when no police car sees the player.
+- Police cars spawn more often and more aggressively with each star: pursuit steering on
+  the road graph, ramming, boxing in, roadblocks at 4–5 stars.
+- Escape by breaking line of sight long enough; busted when stopped and surrounded:
+  the race is lost and a fine is paid (later, with the economy).
+- A chase can continue after the race; the race finish does not clear the stars.
 
-### Police
-- Wanted level 0–5 stars raised by crashes into police, hitting pedestrians, stealing cars.
-- Police cars spawn, chase (pursuit steering + road graph), try to box the player in.
-- Escape by breaking line of sight long enough; busted when stopped and surrounded.
-
-### Progression
-- Money from jobs, lost when busted/wasted. Buy vehicles at garages.
-- Save in localStorage: money, owned vehicles, stats, last location.
+### Career and economy (later)
+- Prize money by finishing position; entry fees for harder races.
+- **Cars**: buy new cars (compact, hatchback, sedan, sports, supercar…), each with its own
+  tuning; sell them.
+- **Upgrades**: engine, gearbox, tyres (grip), brakes, weight reduction, visuals.
+- **Properties**: buy properties in towns around the island; each property is a garage
+  that stores a number of cars and acts as a home base (start races from there, switch
+  cars). More properties means a bigger collection and more starting points.
+- Damage costs money to repair; fines when busted.
+- Save in localStorage: money, owned cars and upgrades, properties, best times.
 
 ### Presentation
-- Camera follows the vehicle and zooms out with speed.
-- Mixed art style: procedural vector map + hand-made sprites for vehicles and characters.
-- Procedural engine sound (pitch by RPM), tire screech, crash, horn, siren with Web Audio.
-- HUD: speed, money, wanted stars, mission timer, minimap. Pause menu, settings
+- Camera follows the car and zooms out with speed.
+- Mixed art style: procedural vector map + hand-made sprites for cars.
+- Procedural engine sound (pitch by RPM), tire screech, crash, countdown beeps with
+  Web Audio, police siren.
+- HUD: speed, race position, lap, timer, money, wanted stars, minimap (with nearby
+  police). Pause menu, settings
   (volume, key bindings), credits with OSM attribution.
 
 ## Controls (keyboard)
@@ -81,8 +118,7 @@ earn money → unlock/buy vehicles → causing chaos raises the wanted level →
 | Accelerate / brake-reverse | `W` / `S` or `↑` / `↓` (also `Z` on AZERTY) |
 | Steer | `A` / `D` or `←` / `→` (also `Q` on AZERTY) |
 | Handbrake | `Space` |
-| Enter / exit vehicle | `F` or `Enter` |
-| Horn | `H` |
+| Restart race / leave race | `R` / `Backspace` |
 | Map / pause | `M` / `Esc` |
 | Mute sound | `N` |
 
@@ -90,4 +126,5 @@ Key bindings use `KeyboardEvent.code` (physical keys) so they work on QWERTY and
 
 ## Out of scope
 
-Multiplayer, 3D, gamepad, touch/mobile, weapons/shooting, interiors, pre-rendered tiles.
+Multiplayer, 3D, gamepad, touch/mobile, on-foot play, missions and deliveries, weapons,
+interiors, pre-rendered tiles.

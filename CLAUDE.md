@@ -1,9 +1,11 @@
 # MicroCity
 
-A top-down 2D driving game (in the spirit of the first GTA games) played on **real
-OpenStreetMap data of Cyprus**. The player picks a town or searches an address on the
-island, the game streams the map around them, and they drive freely through the real
-streets. Buildings and the sea are solid.
+A top-down 2D **racing game** played on **real OpenStreetMap data of Cyprus**. The player
+picks a town or searches an address on the island, the game streams the map around them,
+and they race on routes generated on the real street network. Races earn money to buy and
+upgrade cars and to buy properties that serve as garages. Pedestrians walk the streets and
+the police chase reckless drivers (wanted level). Buildings and the sea are solid.
+Not a GTA clone: no missions, deliveries or on-foot play.
 
 Target: a playable prototype first, then an indie-quality game (~1–2 months of work).
 See `docs/GAME_DESIGN.md` (what), `docs/ARCHITECTURE.md` (how), `docs/ROADMAP.md` (what is left),
@@ -74,9 +76,9 @@ src/geo/              projection (lat/lon <-> meters), chunk grid
 src/osm/              chunk sources (static region, fixtures), parser worker, tag classification, road graph
 src/world/            world state, spatial hash, collision
 src/render/           renderer, camera, ground layer, buildings, sprites, minimap
-src/entities/         vehicle physics, car, pedestrian, player
-src/ai/               traffic, pedestrians, police, pathfinding
-src/gameplay/         missions, wanted level, economy, save
+src/entities/         vehicle physics, car, player
+src/ai/               race rivals, traffic, pedestrians, police, pathfinding
+src/gameplay/         races, wanted level, career, economy (cars, upgrades, properties), save
 src/ui/               hud, menus, nominatim address search
 src/audio/            procedural engine / sfx with Web Audio
 assets/sprites/       pixel-art atlas (png + json), built by tools/make_sprites.py

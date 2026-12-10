@@ -21,7 +21,7 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
      ┌──────────────┬──────────────┼───────────────┬───────────────┐
  obstacle grid  road graph   ground tiles          POIs      collision shapes
  (obstacles.js)     │        (render/ground-tiles)   │               │
- collision.js    ai/*                            missions     entities/*
+ collision.js    ai/*                           race names    entities/*
 ```
 
 ## Coordinate system (`src/geo/projection.js`)
@@ -103,7 +103,7 @@ stitched) and the older `out body; >; out skel` format. Runs in a module worker
 - `areas`: `{ id, cls, layer, rings, bbox }` — water, park, grass, forest, sand, parking,
   pitch, pedestrian, landuse.
 - `lines`: `{ id, cls, width, points, bbox }` — waterway, rail, barrier (`solid`), tree_row.
-- `points`: `{ id, cls, x, y }` — trees, POIs (`kind`, `name`) used by missions.
+- `points`: `{ id, cls, x, y }` — trees, POIs (`kind`, `name`) used to name races.
 - `points`/`rings` are `Float32Array [x0, y0, x1, y1, …]` in world meters; rings are
   closed (first point repeated). Features with missing nodes or unclosable rings are dropped.
 - The worker posts results with every `Float32Array` buffer transferred (no copy).
@@ -146,7 +146,8 @@ including default road widths per `highway` value.
 - Nodes = OSM nodes shared by ≥ 2 drivable ways or way endpoints; edges = way segments
   between them, with length, oneway, speed class, lane count.
 - Graph merges across chunks as they load (shared OSM node ids).
-- Used by traffic AI (lane following), police pursuit and mission routing (A*).
+- Used by race route generation (A*), AI rivals (racing line along the route) and
+  traffic AI (lane following) and police pursuit.
 
 ## Rendering (`src/render/`)
 

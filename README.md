@@ -1,6 +1,7 @@
 # MicroCity
 
-Top-down 2D driving game on real OpenStreetMap data of Cyprus. Pick a town or search an address on the island and drive there.
+Top-down 2D racing game on real OpenStreetMap data of Cyprus. Pick a town or search an
+address on the island and race on its real streets.
 Vanilla JavaScript, no build step, no dependencies.
 
 ## Run
