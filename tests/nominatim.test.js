@@ -45,3 +45,21 @@ test('nominatim: empty query does not hit the network', async () => {
   assertEqual((await geo.search('   ')).length, 0);
   assertEqual(n, 0);
 });
+
+test('nominatim: searches are bounded to the region', async () => {
+  const urls = [];
+  const geo = createGeocoder({
+    minIntervalMs: 0,
+    bounds: () => ({ south: 34.5, west: 32.2, north: 35.7, east: 34.6 }),
+    fetchFn: async (url) => {
+      urls.push(url);
+      return { ok: true, json: async () => [
+        { lat: '35.17', lon: '33.36', display_name: 'Nicosia' },
+        { lat: '48.85', lon: '2.35', display_name: 'Paris' },
+      ] };
+    },
+  });
+  const results = await geo.search('city');
+  assert(urls[0].includes('bounded=1') && urls[0].includes('viewbox=32.2%2C35.7%2C34.6%2C34.5'), urls[0]);
+  assertEqual(results.map((r) => r.label).join(), 'Nicosia', 'results outside the region dropped');
+});

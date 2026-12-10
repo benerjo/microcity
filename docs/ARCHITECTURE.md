@@ -5,13 +5,14 @@ Static site, native ES modules, no build. Everything below runs in the browser.
 ## Data flow
 
 ```
-address ──Nominatim──▶ lat/lon (origin)
+deploy: Geofabrik cyprus-latest.osm.pbf ──tools/fetch_region.py──▶ data/regions/cyprus/
+                                          (region_extract.py, osm_pbf.py)   region.json + c/<iy>/<ix>.json
+
+town button / address ──Nominatim (bounded to the island)──▶ lat/lon (origin)
                           │
              chunk grid around player + ahead (src/world/streamer.js, src/geo/chunks.js)
-                          │ missing chunk?
-          IndexedDB cache ◀──hit── src/osm/cache.js
-                          │ miss
-                  Overpass API (src/osm/overpass.js) ── raw OSM JSON ──▶ cache
+                          │ chunk listed in region.json? no → open sea (seaChunk)
+                static chunk fetch (src/osm/source.js, browser HTTP cache)
                           │
             parser worker (src/osm/parser.worker.js)
             raw OSM ──▶ classified features in world meters
@@ -36,68 +37,40 @@ address ──Nominatim──▶ lat/lon (origin)
 
 - Fixed geographic grid of `CHUNK_DEG = 0.005°` (≈ 555 m north-south, ≈ 350 m east-west at
   50°N). Chunk id: `"${floor(lat / CHUNK_DEG)}_${floor(lon / CHUNK_DEG)}"`.
-  The grid is independent of the origin so cached chunks are reusable across sessions.
+  The grid is independent of the origin, so the static chunk files serve every session.
 - Load radius: chunks overlapping a box of `LOAD_RADIUS_M` around the player are requested,
-  nearest first; chunks beyond `UNLOAD_RADIUS_M` are dropped from memory (not from cache).
+  nearest first; chunks beyond `UNLOAD_RADIUS_M` are dropped from memory.
 - A way that crosses chunk borders is returned by both chunks: the world de-duplicates
   features by OSM id (`w123`, `r456`).
-
-## Overpass client (`src/osm/overpass.js`)
-
-- Endpoints (`ENDPOINTS`): `maps.mail.ru`, `overpass-api.de`, `overpass.private.coffee`.
-  Each request starts from the last endpoint that worked, remembered across sessions in
-  `localStorage` (`microcity.overpass.endpoint`). After a full failed pass: backoff
-  2, 4, 8, 16 s (5 passes, ~30 s), because the public servers often all fail at once for
-  a few seconds (504/502 within 0.1–0.6 s).
-- Bodies are validated (`parseResponse`: must be JSON with `elements`, a `remark`
-  mentioning an error/timeout is a failure): kumi.systems and private.coffee answered
-  **HTTP 200 with an HTML error page**.
-- Measured 2026-12-09 for one Paris chunk: mail.ru 9 s, overpass-api.de 28–46 s (its status
-  page reported the developer's IP as banned); one request for 4 chunks: 44 s. ~180 KB
-  gzipped per chunk: the wait is server time, not transfer.
-- Up to 2 requests in flight (the per-IP slot limit), FIFO; a finished request hands its
-  slot to the next waiting one. Requests are `POST` with `data=<query>`.
-- Query per request (bbox is `south,west,north,east`, usually a 2×2 chunk block):
-
-```
-[out:json][timeout:60];
-(
-  way["highway"]({{bbox}});
-  way["building"]({{bbox}});      relation["building"]({{bbox}});
-  way["natural"]({{bbox}});       relation["natural"="water"]({{bbox}});
-  way["landuse"]({{bbox}});       way["leisure"]({{bbox}});
-  way["waterway"]({{bbox}});      way["railway"]({{bbox}});
-  way["barrier"]({{bbox}});       way["amenity"="parking"]({{bbox}});
-  node["natural"="tree"]({{bbox}});
-  node["amenity"]({{bbox}});      node["shop"]({{bbox}});
-);
-out geom qt;
-```
-
-`out geom` puts coordinates and `bounds` on every way and relation member, so no
-recursion (`>`) is needed and a response can be split per chunk by bounds.
-
-- `QUERY_VERSION` constant is stored with every cached chunk; a mismatch means refetch.
-
-## Cache (`src/osm/cache.js`)
-
-- IndexedDB database `microcity`, object store `chunks`, key = chunk id.
-- Record: `{ id, version, fetchedAt, data }` where `data` is the **raw Overpass JSON**.
-- TTL 30 days, then refetch in the background while the stale copy is used.
-- Store `places`: recent searched locations. Save game lives in localStorage (small).
 
 ## Chunk sources (`src/osm/source.js`)
 
 `loadChunks(keys, onChunk, onError)`: delivers each chunk as soon as it is available.
-- live: cache first (fresh → deliver now; stale → deliver and refresh in background;
-  missing or other `QUERY_VERSION` → download), works without IndexedDB. Missing chunks
-  are grouped by `planBatches` into one request per 2×2 block of the chunk grid
-  (nearest block first); `splitByChunks` cuts each response back into per-chunk records
-  (nodes by position, ways/relations by `bounds`, so border features go to both chunks).
+(Until 2026-12-10 a live source downloaded chunks from public Overpass servers into an
+IndexedDB cache: 10–50 s per new area, frequent 502/504 and an IP ban. Removed.)
 - fixture (`?fixture=<name>`): `tests/fixtures/<name>.json` =
   `{ name, description, center: {lat, lon}, chunks: { "<key>": <raw Overpass JSON> } }`.
   Chunks missing from the fixture are empty. `paris-small` = chunks `9771_472` and
   `9771_473` (Le Marais, Place des Vosges), in `out geom` format.
+- static region (default `CONFIG.region` = `cyprus`, `?region=<name>` for another one):
+  pre-built chunks served with the site from `data/regions/<name>/` (page-relative,
+  outside the versioned folder so releases share them). `region.json` = `{ name, title,
+  format, chunkDeg, bbox, start: {lat, lon}, chunks, source, built, rows: { "<iy>":
+  [[ix first, ix last], ...] }, places: [{label, lat, lon}] }` (`places` = start menu
+  buttons, from `REGIONS` in `tools/fetch_region.py`); `rows` lists the chunks
+  that exist, any other chunk is open sea (`seaChunk`) and is never requested. Chunk
+  files `c/<iy>/<ix>.json` use the compact format 2 (see `expandChunk` in the parser):
+  coordinates in 1e-7 deg relative to the chunk's south-west corner, delta-coded node
+  ids, ways as local node indices, plus `s` = sea rings (evenodd: chunk rectangle, then
+  the land inside it). The browser's HTTP cache keeps fetched chunks (no IndexedDB
+  copy); a point outside `bbox` sends the player back to the menu. Built at deploy time
+  by `tools/fetch_region.py` (download at most daily, `.md5` check) and
+  `tools/region_extract.py` from the Geofabrik `.osm.pbf` (`tools/osm_pbf.py`, stdlib protobuf reader), on every CPU core: blocks
+  decoded in parallel, node coordinates shared with the workers through shared memory,
+  chunks written by row bands. Coastline pieces become `natural=coastline` lines
+  (class `coastline`, solid like water), the sea a `sea` area per chunk. Cyprus
+  (2026-12-10): 38 MB PBF → 37 580 chunks, 331 MB raw / 144 MB gzip, built in 31–78 s
+  on 12 cores; first playable in 56–148 ms, fetches ≤ 25 ms (local server).
 
 ## Streaming (`src/world/streamer.js`)
 
@@ -110,9 +83,8 @@ recursion (`>`) is needed and a response can be split per chunk by bounds.
   downloading or parsing is dropped when it arrives. Failed chunks retry after 30 s.
 - Pipeline: `source.loadChunks` → `parser.parse` (worker) → `world.addChunk` →
   `onLoaded` (spawn, ground tile invalidation). Indicator "Loading map (n)…" top-right.
-- Limit (measured 2026-12-09): a new area costs 10–50 s per 2×2 block from public
-  Overpass servers, so driving at 90 km/h into never-visited streets outruns the
-  download; cached areas stream instantly.
+- A static chunk is ~5 KB (median, 221 KB max) and arrives in ≤ 25 ms from a local
+  server: streaming keeps up with any speed (measured 2026-12-10).
 
 ## Parser (`src/osm/parser.js`, `parser.worker.js`, `parser-client.js`)
 
@@ -251,8 +223,8 @@ kept for render interpolation (`lerpTransform`).
   segments near it, speed/slip/yaw/impact readout, `C` toggles a free camera (later: road
   graph, AI targets). `window.__game` exposes `{ state, world, player, camera, input,
   config, loop, startAt }`.
-- `?fixture=<name>`: replaces the Overpass client with `tests/fixtures/<name>.json` so the
-  game and tests run offline and deterministically.
+- `?fixture=<name>`: replaces the region with `tests/fixtures/<name>.json` so the game and
+  tests run offline and deterministically.
 
 ## Deployment (`tools/build_site.py`, `.github/workflows/pages.yml`)
 
@@ -262,6 +234,10 @@ file under `v/<version>/`, `tests/index.html` redirecting to `v/<version>/tests/
 loader fetches `version.json` with `cache: 'no-store'`, so even a stale cached
 `index.html` loads the current release, and a new release never shares a URL with an old
 one. Relative imports between modules keep working inside the versioned folder.
+- Map data: the workflow then runs `tools/fetch_region.py cyprus _site/data/regions/cyprus`
+  (Geofabrik extract cached per day with `actions/cache`). The data sits outside the
+  versioned folder: releases share it, and `createStaticSource` resolves it relative to
+  the page. ~37 600 files, 331 MB (144 MB gzip) on GitHub Pages (1 GB site limit).
 
 ## Performance budget
 

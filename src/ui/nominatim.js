@@ -1,6 +1,7 @@
 /**
  * Nominatim geocoding. Usage policy: at most 1 request per second, search on
- * explicit submit only (no autocomplete).
+ * explicit submit only (no autocomplete). Searches can be bounded to the game's region:
+ * Nominatim's viewbox + bounded=1, and results outside the box are dropped.
  */
 
 export const NOMINATIM_CONFIG = {
@@ -15,12 +16,14 @@ export const NOMINATIM_CONFIG = {
  * @param {any[]} json raw jsonv2 results
  * @returns {{ lat: number, lon: number, label: string }[]}
  */
-export function parseResults(json) {
+export function parseResults(json, bounds = null) {
   if (!Array.isArray(json)) return [];
   const out = [];
   for (const r of json) {
     const place = { lat: parseFloat(r.lat), lon: parseFloat(r.lon), label: String(r.display_name || '') };
     if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) continue;
+    if (bounds && (place.lat < bounds.south || place.lat > bounds.north
+      || place.lon < bounds.west || place.lon > bounds.east)) continue;
     // Same name for several OSM objects at one place (square, park, street): keep one.
     const dup = out.some((o) => o.label === place.label
       && Math.abs(o.lat - place.lat) < NOMINATIM_CONFIG.dedupeDeg
@@ -34,8 +37,10 @@ export function parseResults(json) {
  * @param {object} [opts]
  * @param {typeof fetch} [opts.fetchFn]
  * @param {number} [opts.minIntervalMs]
+ * @param {() => ({ south: number, west: number, north: number, east: number } | null)} [opts.bounds]
+ *   region to search in (read at each search)
  */
-export function createGeocoder({ fetchFn = fetch.bind(globalThis), minIntervalMs = NOMINATIM_CONFIG.minIntervalMs } = {}) {
+export function createGeocoder({ fetchFn = fetch.bind(globalThis), minIntervalMs = NOMINATIM_CONFIG.minIntervalMs, bounds = () => null } = {}) {
   // Requests are chained: each one is sent at least minIntervalMs after the previous
   // one was actually sent, whatever the timer jitter.
   let chain = Promise.resolve();
@@ -46,9 +51,14 @@ export function createGeocoder({ fetchFn = fetch.bind(globalThis), minIntervalMs
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     lastSent = Date.now();
     const params = new URLSearchParams({ q, format: 'jsonv2', limit: String(NOMINATIM_CONFIG.limit) });
+    const b = bounds();
+    if (b) {
+      params.set('viewbox', [b.west, b.north, b.east, b.south].join(','));
+      params.set('bounded', '1');
+    }
     const res = await fetchFn(`${NOMINATIM_CONFIG.url}?${params}`, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`Address search failed (HTTP ${res.status})`);
-    return parseResults(await res.json());
+    return parseResults(await res.json(), b);
   }
 
   return {

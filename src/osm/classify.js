@@ -193,6 +193,8 @@ export function classify(tags, type) {
   if (BARRIERS.has(tags.barrier)) {
     return { group: 'line', cls: 'barrier', kind: tags.barrier, width: tags.barrier === 'hedge' ? 1 : 0.3, solid: true };
   }
+  // Coastline (static regions): land on the left; solid like water, drawn by the sea area.
+  if (tags.natural === 'coastline') return { group: 'line', cls: 'coastline', width: 0.5 };
   if (tags.natural === 'tree_row') return { group: 'line', cls: 'tree_row', width: 4 };
 
   return null;

@@ -1,5 +1,5 @@
 /**
- * Start menu: address search (Nominatim) and result list.
+ * Start menu: quick-start places of the region, address search (Nominatim) and result list.
  */
 
 /**
@@ -12,6 +12,16 @@ export function createMenu({ form, geocoder, onPick }) {
   const input = /** @type {HTMLInputElement} */ (form.querySelector('#address'));
   const list = form.querySelector('#results');
   const button = form.querySelector('button[type="submit"]');
+  const placesBox = form.querySelector('#places');
+
+  function placeButton(place) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'place';
+    b.textContent = place.label;
+    b.addEventListener('click', () => onPick(place));
+    return b;
+  }
 
   function message(text, cls = 'info') {
     list.replaceChildren();
@@ -54,9 +64,15 @@ export function createMenu({ form, geocoder, onPick }) {
   });
 
   return {
-    show() {
+    /** @param {string} [note] message shown under the search box (e.g. why we are back here) */
+    show(note) {
       form.hidden = false;
+      if (note) message(note, 'error');
       input.focus();
+    },
+    /** @param {{ lat: number, lon: number, label: string }[]} places quick-start buttons */
+    setPlaces(places) {
+      placesBox.replaceChildren(...places.map(placeButton));
     },
     hide() {
       form.hidden = true;

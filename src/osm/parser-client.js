@@ -1,5 +1,5 @@
 /**
- * Parses raw Overpass JSON in a module worker (parser.worker.js), falling back to the
+ * Parses raw OSM JSON in a module worker (parser.worker.js), falling back to the
  * main thread if workers are unavailable or the worker fails to load.
  */
 import { parseOsm } from './parser.js';

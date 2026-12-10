@@ -45,6 +45,8 @@ html, body {
   border-radius: 4px;
 }
 .menu button.result:hover, .menu button.result:focus { background: #3a4050; }
+#places { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 12px; }
+.menu button.place { padding: 6px 12px; font-size: 14px; }
 
 #hud {
   position: absolute;

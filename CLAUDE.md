@@ -1,8 +1,9 @@
 # MicroCity
 
 A top-down 2D driving game (in the spirit of the first GTA games) played on **real
-OpenStreetMap data**. The player searches an address, the game downloads the raw OSM data
-around it, and the player drives freely through the real streets. Buildings are solid.
+OpenStreetMap data of Cyprus**. The player picks a town or searches an address on the
+island, the game streams the map around them, and they drive freely through the real
+streets. Buildings and the sea are solid.
 
 Target: a playable prototype first, then an indie-quality game (~1–2 months of work).
 See `docs/GAME_DESIGN.md` (what), `docs/ARCHITECTURE.md` (how), `docs/ROADMAP.md` (what is left),
@@ -16,8 +17,10 @@ See `docs/GAME_DESIGN.md` (what), `docs/ARCHITECTURE.md` (how), `docs/ROADMAP.md
   `npx`, `yarn`, `pnpm`. The repo must run as-is from a static file server.
 - **English everywhere**: identifiers, comments, docs, UI text, commit messages.
 - **Keyboard only** (PC). No gamepad / touch code.
-- **Raw OSM data, cached locally.** Download raw OSM JSON from the Overpass API and cache it
-  in the player's browser (IndexedDB). Never use pre-rendered map tiles.
+- **Raw OSM data, served as static chunks.** The map is the Geofabrik extract of Cyprus,
+  converted at deploy time by `tools/fetch_region.py` (Python stdlib) into per-chunk OSM
+  data under `data/regions/cyprus/`, read by the game's own parser. Never use pre-rendered
+  map tiles; no live map API (Overpass) at runtime.
 - **OSM attribution** "© OpenStreetMap contributors" must always be visible in-game (ODbL).
 
 ## Running
@@ -35,6 +38,9 @@ python tools/serve.py 8000
 - Skip the menu: `http://localhost:8000/?lat=48.8584&lon=2.2945`
 - Debug overlay: add `&debug=1` (FPS, chunk grid, collision shapes, road graph)
 - Offline fixture (no network): add `&fixture=paris-small` (loads `tests/fixtures/*.json`)
+- **Map data first**: `python -I tools/fetch_region.py` downloads the Geofabrik extract
+  (at most once a day, kept in `_data/`) and builds `data/regions/cyprus/` (~1 min on all
+  cores). Both folders are gitignored; without them the game cannot start.
 
 In the Claude desktop app, use `preview_start` with the `microcity` config from
 `.claude/launch.json` instead of running the server through Bash.
@@ -65,7 +71,7 @@ index.html            entry page: canvas, HUD, start menu, attribution
 src/main.js           bootstrap: reads URL params, wires modules, starts the loop
 src/core/             loop, input, events, math (vec2, geometry), seeded rng
 src/geo/              projection (lat/lon <-> meters), chunk grid
-src/osm/              overpass client, IndexedDB cache, parser worker, tag classification, road graph
+src/osm/              chunk sources (static region, fixtures), parser worker, tag classification, road graph
 src/world/            world state, spatial hash, collision
 src/render/           renderer, camera, ground layer, buildings, sprites, minimap
 src/entities/         vehicle physics, car, pedestrian, player
@@ -99,11 +105,12 @@ docs/                 design, architecture, roadmap, changelog
 
 ## OSM / network rules
 
-- Overpass: one request at a time, retry with backoff, fall back between endpoints listed in
-  `src/osm/overpass.js`. Fetch per chunk (see ARCHITECTURE), never huge bounding boxes.
-- Nominatim: max 1 request per second, search only on submit (no autocomplete).
-- Bump `QUERY_VERSION` in `src/osm/overpass.js` whenever the Overpass query changes so
-  cached chunks are invalidated.
+- Geofabrik: download the extract at most once a day (`fetch_region.py` caches it; the
+  deploy workflow caches it per day too), check its `.md5`.
+- Nominatim: max 1 request per second, search only on submit (no autocomplete), bounded
+  to the region (`viewbox` + `bounded=1`).
+- Bump `FORMAT_VERSION` in `tools/region_extract.py` (and `expandChunk` in the parser)
+  whenever the chunk format changes; feature selection lives in `wanted_*()` there.
 - Tests and automated playtests must use fixtures (`?fixture=`), not the live APIs.
 
 ## Testing and verification

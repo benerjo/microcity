@@ -17,13 +17,14 @@
 
   <form id="menu" class="menu" hidden>
     <h1>MicroCity</h1>
-    <p>Drive anywhere on Earth.</p>
-    <input id="address" type="search" placeholder="Search an address or a city…" autocomplete="off" required>
+    <p>Drive anywhere in Cyprus.</p>
+    <div id="places"></div>
+    <input id="address" type="search" placeholder="Or search an address in Cyprus…" autocomplete="off" required>
     <button type="submit">Drive</button>
     <ul id="results"></ul>
   </form>
 
-  <div id="attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></div>
+  <div id="attribution">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> · extract: <a href="https://download.geofabrik.de/" target="_blank" rel="noopener">Geofabrik</a></div>
 
   <!--
     Loader. The deployed site keeps every game file under v/<version>/ (see

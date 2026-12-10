@@ -2,13 +2,14 @@
 
 ## Pitch
 
-Type any address in the world and drive there. MicroCity turns real OpenStreetMap data into
-a top-down, retro-styled open city in the spirit of the first GTA games: real streets, real
-buildings, real parks and rivers — plus traffic, pedestrians, jobs and police chases.
+Drive anywhere in Cyprus. MicroCity turns real OpenStreetMap data of the whole island into
+a top-down, retro-styled open world in the spirit of the first GTA games: real streets, real
+buildings, real parks and coastline — plus traffic, pedestrians, jobs and police chases.
 
 ## Pillars
 
-1. **Your city, instantly.** Any place on Earth, no level design, data loaded on the fly.
+1. **A real island, instantly.** All of Cyprus (towns, villages, mountain roads, coast),
+   no level design, streamed as you drive; the sea is the edge of the world.
 2. **Driving feels good.** Arcade handling with weight, grip and handbrake drifts.
 3. **Readable top-down view.** Clear roads, fake-3D buildings, punchy sprites.
 4. **Small loop, endless play.** Jobs, chases and exploration on top of free roaming.
@@ -21,8 +22,9 @@ earn money → unlock/buy vehicles → causing chaos raises the wanted level →
 ## Features
 
 ### Start
-- Main menu with an address search box (Nominatim). Pick a result, the city loads around it.
-- Loading screen while the first chunks download; later chunks stream invisibly.
+- Main menu with quick-start towns (Nicosia, Limassol, Larnaca, Paphos, Famagusta,
+  Kyrenia) and an address search box (Nominatim, bounded to the island).
+- The first chunks load in ~0.1 s; later chunks stream invisibly.
 - Recently played places are remembered (localStorage).
 
 ### Map

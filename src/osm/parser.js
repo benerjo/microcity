@@ -1,5 +1,5 @@
 /**
- * Raw Overpass JSON -> MicroCity features in world meters. Accepts both output
+ * Raw OSM JSON (Overpass formats) -> MicroCity features in world meters. Accepts both output
  * styles: `out body; >; out skel` (ways reference separate node elements) and
  * `out geom` (ways and relation members carry their own coordinates). Pure (no DOM) so it
  * can move to a Web Worker in M3.
@@ -14,12 +14,50 @@
  * (first point repeated last). Feature ids: "n123", "w123", "r123", "r123#2".
  */
 import { classify } from './classify.js';
+import { chunkBBox } from '../geo/chunks.js';
+
+/**
+ * Static region chunk (tools/region_extract.py, format 2) -> Overpass "out body" JSON.
+ * Compact form: `n` node id deltas, `p` [dlat, dlon, ...] in 1e-7 deg from the chunk's
+ * south-west corner, `t` {local index: tags}, `w` [[id, tags|0, [local indices]]],
+ * `r` [[id, tags, [[type, ref, role]]]], `s` sea rings (evenodd) in the same units.
+ * @param {any} doc
+ * @returns {{ elements: any[], sea?: number[][] }} sea rings as [lat, lon, ...]
+ */
+export function expandChunk(doc) {
+  const box = chunkBBox(doc.key);
+  const lat0 = Math.round(box.south * 1e7), lon0 = Math.round(box.west * 1e7);
+  const elements = [];
+  const ids = [];
+  let id = 0;
+  const n = doc.n || [], p = doc.p || [], tags = doc.t || {};
+  for (let i = 0; i < n.length; i++) {
+    id += n[i];
+    ids.push(id);
+    const e = { type: 'node', id, lat: (lat0 + p[2 * i]) / 1e7, lon: (lon0 + p[2 * i + 1]) / 1e7 };
+    if (tags[i]) e.tags = tags[i];
+    elements.push(e);
+  }
+  for (const [wid, wtags, refs] of doc.w || []) {
+    const e = { type: 'way', id: wid, nodes: refs.map((k) => ids[k]) };
+    if (wtags) e.tags = wtags;
+    elements.push(e);
+  }
+  for (const [rid, rtags, members] of doc.r || []) {
+    elements.push({ type: 'relation', id: rid, tags: rtags, members: members.map(([type, ref, role]) => ({ type, ref, role })) });
+  }
+  const out = { elements };
+  if (doc.s) out.sea = doc.s.map((ring) => ring.map((v, i) => (i % 2 ? lon0 + v : lat0 + v) / 1e7));
+  if (doc.key) out.key = doc.key;
+  return out;
+}
 
 /**
  * @param {{ elements: any[] }} raw
  * @param {{ toWorld: (lat: number, lon: number, out?: {x:number,y:number}) => {x:number,y:number} }} projection
  */
 export function parseOsm(raw, projection) {
+  if (raw.v === 2) raw = expandChunk(raw);
   const out = { roads: [], buildings: [], areas: [], lines: [], points: [] };
   /** Node elements (tagged nodes become points). */
   const nodes = new Map();
@@ -113,6 +151,20 @@ export function parseOsm(raw, projection) {
     polygons.forEach((rings, i) => {
       target.push({ id: i === 0 ? `r${r.id}` : `r${r.id}#${i}`, ...stripGroup(c), rings, bbox: bboxOf(rings[0]) });
     });
+  }
+
+  // Sea of a static region chunk: rectangle + land inside it, filled evenodd.
+  if (raw.sea && raw.sea.length) {
+    const rings = raw.sea.map((ring) => {
+      const arr = new Float32Array(ring.length);
+      for (let i = 0; i < ring.length; i += 2) {
+        projection.toWorld(ring[i], ring[i + 1], tmp);
+        arr[i] = tmp.x;
+        arr[i + 1] = tmp.y;
+      }
+      return arr;
+    });
+    out.areas.push({ id: `sea:${raw.key}`, cls: 'sea', layer: 0, rings, bbox: bboxOf(rings[0]) });
   }
 
   return out;

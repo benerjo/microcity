@@ -1,13 +1,17 @@
 # MicroCity
 
-Top-down 2D driving game on real OpenStreetMap data. Search any address and drive there.
+Top-down 2D driving game on real OpenStreetMap data of Cyprus. Pick a town or search an address on the island and drive there.
 Vanilla JavaScript, no build step, no dependencies.
 
 ## Run
 
 ```
+python -I tools/fetch_region.py
 python tools/serve.py 8000
 ```
+
+The first command downloads the Cyprus extract from Geofabrik (38 MB, at most once a day)
+and builds the map data in `data/regions/cyprus/` (about a minute, on all CPU cores).
 
 Open http://localhost:8000/ — tests at http://localhost:8000/tests/, or headless with
 `python tools/run_tests.py`.

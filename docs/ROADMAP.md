@@ -30,12 +30,9 @@ is implemented **and** verified (tests pass, playtest OK), move its items to
 ## M9 — Polish & release (≈ 1 week)
 - [ ] Main menu, pause menu, settings (volume, key rebinding), credits
 - [ ] Garages: buy vehicles; vehicle types balance pass
-- [ ] Edge cases: no data / ocean / desert locations, API down, offline from cache
+- [ ] Edge cases: map data missing or failing to load, offline play (service worker?)
 - [ ] Performance pass, memory pass (long drives), browser compatibility check
 - [ ] README with screenshots; static hosting (e.g. GitHub Pages)
 - [ ] Deploy while a page is open: that page keeps the old version, and files it loads
       later from the removed `v/<old>/` folder 404 (the parser worker falls back to the
       main thread; future lazy assets would not). E.g. keep the previous release folder
-- [ ] If loading is still too slow or Overpass quotas become an issue with many players:
-      vector tiles (OpenFreeMap: 0.2 s per z14 tile) for display/collisions, with
-      Overpass in the background for details (decision needed: not raw data)

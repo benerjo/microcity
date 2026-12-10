@@ -35,6 +35,18 @@ jobs:
       # Game files go under _site/v/<version>/ so each release has new URLs (no stale cache).
       - name: Assemble the versioned static site
         run: python3 tools/build_site.py _site "${{ github.run_number }}-${GITHUB_SHA::7}"
+      # Map data: the Geofabrik Cyprus extract, converted to static chunks under
+      # _site/data/regions/cyprus/ (outside the versioned folder: shared by releases).
+      # The extract is rebuilt daily by Geofabrik: download it at most once a day.
+      - name: Date for the map data cache
+        id: day
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: _data/geofabrik
+          key: geofabrik-cyprus-${{ steps.day.outputs.day }}
+      - name: Build the Cyprus map data
+        run: python3 -I tools/fetch_region.py cyprus _site/data/regions/cyprus --max-age-h 48
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

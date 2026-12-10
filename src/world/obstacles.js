@@ -30,6 +30,7 @@ export const OBSTACLE_CONFIG = {
 export function solidKind(group, f) {
   if (group === 'buildings') return (f.layer || 0) >= 0 ? 'building' : null;
   if (group === 'areas' && f.cls === 'water') return 'water';
+  if (group === 'lines' && f.cls === 'coastline') return 'water';
   if (group === 'lines' && f.solid) return 'barrier';
   return null;
 }

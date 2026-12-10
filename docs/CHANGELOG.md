@@ -3,6 +3,30 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## Cyprus map — static region replaces Overpass (2026-12-10)
+- Decision: the game is played on Cyprus only, from the Geofabrik extract, instead of
+  any place on Earth through public Overpass servers (10–50 s per new area, 502/504
+  errors, an IP ban). The live source, `osm/overpass.js` and the IndexedDB cache
+  (`osm/cache.js`) are removed.
+- `tools/osm_pbf.py`: OSM PBF reader in pure Python (protobuf decoded by hand), random
+  access to blocks
+- `tools/region_extract.py`: PBF → static chunks in a compact format (relative
+  coordinates, delta-coded ids, local node indices) with per-chunk sea polygons built
+  from `natural=coastline` (clipped rings closed along the chunk border); runs on every
+  core (blocks decoded in parallel, node coordinates in shared memory, chunks written by
+  row bands). Far-away strays (ferry terminals abroad) dropped; `region.json` lists the
+  chunks that exist and a default start
+- `tools/fetch_region.py`: daily download with `.md5` check, then conversion; the deploy
+  workflow runs it into `_site/data/regions/cyprus/` (outside the versioned folder)
+- Game: `createStaticSource` (sea chunks never requested), `expandChunk` in the parser,
+  `sea` areas and solid `coastline` lines; start menu with six towns and an address
+  search bounded to the island; a point outside it returns to the menu; attribution
+  credits Geofabrik
+- Measured: whole island 38 MB PBF → 37 580 chunks, 331 MB raw / 144 MB gzip, built in
+  31–78 s on 12 cores (43 s for Limassol alone single-threaded); first playable 56–148 ms
+  in the six towns, chunk fetches ≤ 25 ms, steady frame rate while streaming, no console
+  errors; the built site serves code from `v/<version>/` and data from `data/`; 103 tests
+
 ## M4 — Look & feel (2026-12-09)
 - `render/buildings.js`: fake-3D buildings drawn above vehicles, true perspective from a
   virtual camera 180 m up (roof scaled about the screen center by H / (H − h)), walls

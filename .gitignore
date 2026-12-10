@@ -3,3 +3,6 @@
 Thumbs.db
 *.log
 _site/
+_data/
+data/regions/
+__pycache__/

@@ -1,16 +1,5 @@
 import { test, assert, assertEqual } from './runner.js';
-import { planBatches, splitByChunks, createLiveSource, createFixtureSource } from '../src/osm/source.js';
-import { chunkBBox, chunksAround } from '../src/geo/chunks.js';
-import { QUERY_VERSION } from '../src/osm/overpass.js';
-
-function memoryCache() {
-  const m = new Map();
-  return {
-    m,
-    getChunk: async (id) => m.get(id),
-    putChunk: async (id, data, version) => { m.set(id, { id, data, version, fetchedAt: Date.now() }); },
-  };
-}
+import { createFixtureSource, createStaticSource } from '../src/osm/source.js';
 
 /** Collects onChunk / onError calls. */
 function sink() {
@@ -19,68 +8,42 @@ function sink() {
   return { got, errors, onChunk: (k, raw) => got.set(k, raw), onError: (k, e) => errors.set(k, e) };
 }
 
-test('source: planBatches groups 2x2 blocks, nearest first, bbox covers its chunks', () => {
-  const keys = chunksAround(48.8556, 2.3655, 400);
-  const batches = planBatches(keys);
-  assertEqual(batches.flatMap((b) => b.keys).sort().join(), [...keys].sort().join(), 'every key once');
-  assert(batches.length < keys.length, `${batches.length} requests for ${keys.length} chunks`);
-  assert(batches[0].keys.includes(keys[0]), 'first batch has the nearest chunk');
-  for (const b of batches) {
-    assert(b.keys.length <= 4, 'at most 2x2');
-    for (const k of b.keys) {
-      const c = chunkBBox(k);
-      assert(c.south >= b.bbox.south && c.north <= b.bbox.north && c.west >= b.bbox.west && c.east <= b.bbox.east, `${k} inside its batch bbox`);
-    }
-  }
-  assertEqual(planBatches([]).length, 0);
-});
+const REGION = {
+  name: 'test', format: 2, bbox: { south: 34.6, west: 32.3, north: 35.7, east: 34.6 },
+  start: { lat: 35.17, lon: 33.36 }, rows: { 6934: [[6608, 6609]] },
+};
 
-test('source: splitByChunks by node position and way bounds', () => {
-  const [a, b] = ['9771_472', '9771_473']; // lon 2.360-2.365 | 2.365-2.370
-  const raw = { elements: [
-    { type: 'node', id: 1, lat: 48.857, lon: 2.362 },
-    { type: 'node', id: 2, lat: 48.857, lon: 2.368 },
-    { type: 'way', id: 3, bounds: { minlat: 48.856, minlon: 2.363, maxlat: 48.858, maxlon: 2.367 } },
-    { type: 'way', id: 4, bounds: { minlat: 48.856, minlon: 2.366, maxlat: 48.858, maxlon: 2.369 } },
-    { type: 'relation', id: 5 },
-  ] };
-  const parts = splitByChunks(raw, [a, b]);
-  assertEqual(parts.get(a).elements.map((e) => e.id).join(), '1,3,5');
-  assertEqual(parts.get(b).elements.map((e) => e.id).join(), '2,3,4,5');
-});
+/** Fake fetch serving region.json and chunk files from a map of path -> body. */
+function fakeFetch(files, log) {
+  return async (url) => {
+    const path = new URL(url).pathname.replace(/^.*data\/regions\/test\//, '');
+    log.push(path);
+    if (!(path in files)) return { ok: false, status: 404, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => files[path] };
+  };
+}
 
-test('source: live source batches misses into one request and caches each chunk', async () => {
-  const bboxes = [];
-  const overpass = { fetchBBox: async (bbox) => { bboxes.push(bbox); return { elements: [{ type: 'node', id: 1, lat: 48.857, lon: 2.362 }] }; } };
-  const cache = memoryCache();
-  const src = createLiveSource({ overpass, cache });
+test('source: static region fetches listed chunks, makes the others sea, reports errors', async () => {
+  const log = [];
+  const files = { 'region.json': REGION, 'c/6934/6608.json': { key: '6934_6608', v: 2, n: [1], p: [0, 0] } };
+  const src = await createStaticSource('test', { fetchFn: fakeFetch(files, log), baseUrl: 'http://x/game/' });
+  assertEqual(src.center.lat, 35.17, 'start point from region.json');
+  assert(src.contains(35, 33) && !src.contains(48.8, 2.3), 'bbox check');
   const s = sink();
-  await src.loadChunks(['9771_472', '9771_473'], s.onChunk, s.onError);
-  assertEqual(bboxes.length, 1, 'one request for two chunks of the same block');
-  assertEqual(s.got.size, 2);
-  assertEqual(s.got.get('9771_472').elements.length, 1);
-  assertEqual(s.got.get('9771_473').elements.length, 0);
-  assertEqual(cache.m.get('9771_473').version, QUERY_VERSION);
-
-  const s2 = sink();
-  await src.loadChunks(['9771_472', '9771_473'], s2.onChunk, s2.onError);
-  assertEqual(bboxes.length, 1, 'second load served from cache');
-  assertEqual(s2.got.size, 2);
+  await src.loadChunks(['6934_6608', '6934_6609', '7000_7000'], s.onChunk, s.onError);
+  assertEqual(s.got.get('6934_6608').n.length, 1, 'listed chunk fetched');
+  assert(s.got.get('7000_7000').s, 'unlisted chunk is sea');
+  assert(!log.includes('c/7000/7000.json'), 'unlisted chunk never requested');
+  assert(s.errors.has('6934_6609'), 'listed but missing file is an error (retried later)');
 });
 
-test('source: outdated query version is refetched, errors reach every chunk of the batch', async () => {
-  let downloads = 0;
-  const cache = memoryCache();
-  cache.m.set('9771_472', { id: '9771_472', version: QUERY_VERSION - 1, fetchedAt: Date.now(), data: { elements: [] } });
-  const ok = createLiveSource({ overpass: { fetchBBox: async () => { downloads++; return { elements: [] }; } }, cache });
-  await ok.loadChunks(['9771_472'], () => {}, () => {});
-  assertEqual(downloads, 1);
-
-  const failing = createLiveSource({ overpass: { fetchBBox: async () => { throw new Error('down'); } } });
-  const s = sink();
-  await failing.loadChunks(['9771_472', '9771_473'], s.onChunk, s.onError);
-  assertEqual(s.errors.size, 2);
-  assertEqual(s.got.size, 0);
+test('source: static region rejects bad names and a missing region', async () => {
+  let failed = false;
+  try { await createStaticSource('../x', { fetchFn: fakeFetch({}, []), baseUrl: 'http://x/' }); } catch { failed = true; }
+  assert(failed, 'invalid name');
+  failed = false;
+  try { await createStaticSource('test', { fetchFn: fakeFetch({}, []), baseUrl: 'http://x/' }); } catch { failed = true; }
+  assert(failed, 'missing region.json');
 });
 
 test('source: fixture returns empty data for unknown chunks', async () => {

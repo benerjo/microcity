@@ -1,15 +1,14 @@
 /**
  * Bootstrap: URL params, start menu, chunk loading, player car, camera, render loop.
  *
- * URL params: lat, lon (skip menu), fixture=<name> (offline data), vehicle=<type>, debug=1.
+ * URL params: lat, lon (skip menu), fixture=<name> (offline data instead of the region),
+ * region=<name> (another region of data/regions/), vehicle=<type>, debug=1.
  * Debug: C toggles a free camera (arrows/WASD to pan, wheel or +/- to zoom).
  */
 import { createLoop } from './core/loop.js';
 import { createInput } from './core/input.js';
 import { createProjection } from './geo/projection.js';
-import { createOverpassClient } from './osm/overpass.js';
-import { openCache } from './osm/cache.js';
-import { createLiveSource, createFixtureSource, loadFixture } from './osm/source.js';
+import { createFixtureSource, createStaticSource, loadFixture } from './osm/source.js';
 import { createParser } from './osm/parser-client.js';
 import { createWorld } from './world/world.js';
 import { createStreamer, STREAM_CONFIG } from './world/streamer.js';
@@ -36,6 +35,8 @@ export const CONFIG = {
   /** Max milliseconds of collision-geometry work per simulation step. */
   obstacleBudgetMs: 3,
   playerVehicle: 'compact',
+  /** The map: a static region under data/regions/ (tools/fetch_region.py). */
+  region: 'cyprus',
   /** Free camera pan speed in screen pixels per second. */
   panSpeed: 700,
   zoomStep: 1.15,
@@ -44,6 +45,7 @@ export const CONFIG = {
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const fixtureName = params.get('fixture');
+const regionName = params.get('region') || CONFIG.region;
 /** ?vehicle=<type> picks the player's vehicle (until garages exist). */
 const playerVehicle = VEHICLE_TUNING[params.get('vehicle')] ? params.get('vehicle') : CONFIG.playerVehicle;
 
@@ -117,14 +119,12 @@ function setStatus(text) {
 }
 
 let sourcePromise = null;
+/** Bounds of the region, for the address search (set once region.json is read). */
+let regionBounds = null;
 function getSource() {
   sourcePromise ||= (async () => {
     if (fixtureName) return createFixtureSource(await loadFixture(fixtureName));
-    const cache = await openCache().catch((err) => {
-      console.warn('IndexedDB cache unavailable, map data will not be cached:', err);
-      return null;
-    });
-    return createLiveSource({ overpass: createOverpassClient(), cache });
+    return createStaticSource(regionName);
   })();
   return sourcePromise;
 }
@@ -161,6 +161,12 @@ async function startAt(lat, lon) {
 
   const source = await getSource();
   if (session !== state.session) return;
+  if (source.contains && !source.contains(lat, lon)) {
+    setStatus('');
+    state.phase = 'menu';
+    showMenu(source, `This place is outside ${source.region.title || source.region.name}.`);
+    return;
+  }
   const parser = (state.parser = createParser({ lat, lon }));
   let lastError = '';
   let startKey = '';
@@ -232,7 +238,7 @@ function updateStreaming(dt) {
 
 const menu = createMenu({
   form: /** @type {HTMLFormElement} */ (document.getElementById('menu')),
-  geocoder: createGeocoder(),
+  geocoder: createGeocoder({ bounds: () => regionBounds }),
   onPick(place) {
     const url = new URL(location.href);
     url.searchParams.set('lat', place.lat.toFixed(6));
@@ -374,14 +380,20 @@ if (debug) {
   const lat = parseFloat(params.get('lat'));
   const lon = parseFloat(params.get('lon'));
   if (Number.isFinite(lat) && Number.isFinite(lon)) return startAt(lat, lon);
-  if (fixtureName) {
-    try {
-      const { center } = await getSource();
-      return startAt(center.lat, center.lon);
-    } catch (err) {
-      setStatus(`Cannot load fixture: ${err.message}`);
-      return;
-    }
+  let source;
+  try {
+    source = await getSource();
+  } catch (err) {
+    setStatus(`Cannot load map data: ${err.message}`);
+    return;
   }
-  menu.show();
+  if (fixtureName) return startAt(source.center.lat, source.center.lon);
+  showMenu(source);
 })();
+
+/** Start menu for a static region: quick-start places and an address search bounded to it. */
+function showMenu(source, note) {
+  regionBounds = source.region.bbox;
+  menu.setPlaces(source.region.places || [{ label: 'Start', ...source.center }]);
+  menu.show(note);
+}

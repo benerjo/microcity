@@ -63,7 +63,7 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
     ctx.fillRect(0, 0, size, size);
     ctx.setTransform(scale, 0, 0, scale, -minX * scale, -minY * scale);
     for (const f of world.list('areas')) {
-      const color = f.cls === 'water' ? C.colors.water : GREEN.has(f.cls) ? C.colors.green : null;
+      const color = f.cls === 'water' || f.cls === 'sea' ? C.colors.water : GREEN.has(f.cls) ? C.colors.green : null;
       if (!color || !inside(f.bbox)) continue;
       ctx.fillStyle = color;
       fillRings(ctx, f.rings);
