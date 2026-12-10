@@ -69,6 +69,7 @@ export function createRaceHud(els) {
         const field = a.standings.length;
         const lines = [
           `<div class="name">${escape(a.name)}</div>`,
+          `<div class="mode">${a.mode === 'closed' ? 'Closed roads' : 'Street race'}</div>`,
           field > 1 ? `<div class="pos">${ordinal(a.position)}<span>/${field}</span></div>` : '',
           `<div class="time">${formatTime(race.time)}</div>`,
           race.laps > 1 ? `<div>Lap ${race.lap}/${race.laps}</div>` : '',
@@ -83,7 +84,10 @@ export function createRaceHud(els) {
       } else set(els.panel, '');
 
       // Results.
-      if (race && race.phase === 'finished' && a.result) {
+      if (race && race.phase === 'finished' && a.result?.busted) {
+        set(els.results, `<div class="name">${escape(a.name)}</div><div class="busted">BUSTED</div><div>Race lost</div>`
+          + standingsTable(a) + '<div class="keys">Enter: race again · Backspace: free drive</div>');
+      } else if (race && race.phase === 'finished' && a.result) {
         const r = a.result;
         const laps = r.lapTimes.length > 1
           ? `<div class="laps">${r.lapTimes.map((t, i) => `Lap ${i + 1}: ${formatTime(t)}`).join(' · ')}</div>` : '';
@@ -101,7 +105,8 @@ export function createRaceHud(els) {
         const m = session.markerAt(car);
         if (m) {
           const best = session.bestOf(m.def.id);
-          prompt = `<b>${escape(m.def.town)} ${m.def.type}</b>${m.def.laps > 1 ? ` · ${m.def.laps} laps` : ''}`
+          const mode = m.def.mode === 'closed' ? 'closed roads' : 'street race';
+          prompt = `<b>${escape(m.def.town)} ${m.def.type}</b> · ${mode}${m.def.laps > 1 ? ` · ${m.def.laps} laps` : ''}`
             + `${best ? ` · best ${formatTime(best.time)}` : ''} — <b>Enter</b> to race`;
         }
       } else if (mode === 'racing' && race && race.phase !== 'finished') {
@@ -125,7 +130,7 @@ function standingsTable(a) {
     const you = row.who === 'player';
     const rival = you ? null : a.rivals.rivals[row.who];
     const name = you ? 'You' : `<i class="dot ${rival.car.color}"></i>${escape(rival.name)}`;
-    const time = row.time !== null ? formatTime(row.time) : 'racing…';
+    const time = row.time !== null ? formatTime(row.time) : you && a.result?.busted ? 'busted' : 'racing…';
     return `<tr class="${you ? 'you' : ''}"><td>${i + 1}.</td><td>${name}</td><td>${time}</td></tr>`;
   });
   return `<table class="standings">${rows.join('')}</table>`;

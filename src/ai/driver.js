@@ -252,3 +252,68 @@ export function reverseOut(car, steerSign) {
   c.handbrake = false;
   c.steer = steerSign;
 }
+
+/*
+ * Paths of points { x, y, v } (v: speed limit at the point), followed point by point:
+ * used by the police (A* paths on the road graph).
+ */
+
+/**
+ * Index of the next point to drive to: skips the points the car has passed.
+ * @param {{ x: number, y: number }[]} path @param {number} i @returns {number}
+ */
+export function advancePath(path, i, x, y) {
+  while (i < path.length - 1) {
+    const a = path[i - 1] || path[i], b = path[i];
+    const passed = (x - b.x) * (b.x - a.x) + (y - b.y) * (b.y - a.y) > 0;
+    if (!passed && Math.hypot(x - b.x, y - b.y) > 2.5) break;
+    i++;
+  }
+  return i;
+}
+
+/** Point `dist` meters along the path from (x, y) through points i, i+1... */
+export function pathLookPoint(path, i, x, y, dist, out) {
+  let left = dist;
+  for (let k = i; k < path.length; k++) {
+    const l = Math.hypot(path[k].x - x, path[k].y - y);
+    if (l >= left) { out.x = x + ((path[k].x - x) * left) / l; out.y = y + ((path[k].y - y) * left) / l; return out; }
+    left -= l;
+    x = path[k].x; y = path[k].y;
+  }
+  out.x = x; out.y = y;
+  return out;
+}
+
+/**
+ * Speed allowed by the point limits ahead (braking curves).
+ * @param {number} brake planning deceleration (m/s²)
+ */
+export function pathSpeed(path, i, x, y, brake, horizonM = 120) {
+  let v = Infinity, along = 0;
+  for (let k = i; k < path.length && along < horizonM; k++) {
+    along += Math.hypot(path[k].x - x, path[k].y - y);
+    x = path[k].x; y = path[k].y;
+    v = Math.min(v, Math.sqrt(path[k].v * path[k].v + 2 * brake * along));
+  }
+  return v;
+}
+
+/**
+ * Speed limits at path points from the turn angle between their segments.
+ * @param {{ x: number, y: number, v: number }[]} path
+ * @param {number} cruise @param {number} latAccel @param {number} [cutM]
+ */
+export function limitTurns(path, cruise, latAccel, cutM = 7) {
+  for (let k = 0; k < path.length; k++) {
+    path[k].v = cruise;
+    if (k === 0 || k === path.length - 1) continue;
+    const ax = path[k].x - path[k - 1].x, ay = path[k].y - path[k - 1].y;
+    const bx = path[k + 1].x - path[k].x, by = path[k + 1].y - path[k].y;
+    const turn = Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by));
+    if (turn < 0.15) continue;
+    const r = cutM / Math.tan(Math.min(turn, 3) / 2);
+    path[k].v = Math.max(4, Math.min(cruise, Math.sqrt(latAccel * r)));
+  }
+  return path;
+}

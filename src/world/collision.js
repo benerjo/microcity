@@ -53,6 +53,25 @@ function satAxis(cx, cy, x1, y1, x2, y2, ax, ay, ext) {
 }
 
 /**
+ * Is the straight line between two points blocked by a segment of the grid (line of
+ * sight through buildings)?
+ * @param {ReturnType<import('./spatial-hash.js').createSegmentGrid>} grid
+ */
+export function segmentBlocked(grid, x1, y1, x2, y2) {
+  const c = grid.coords;
+  const dx = x2 - x1, dy = y2 - y1;
+  for (const i of grid.query(Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2), hits)) {
+    const ax = c[i * 4], ay = c[i * 4 + 1], ex = c[i * 4 + 2] - ax, ey = c[i * 4 + 3] - ay;
+    const den = dx * ey - dy * ex;
+    if (Math.abs(den) < 1e-12) continue;
+    const t = ((ax - x1) * ey - (ay - y1) * ex) / den;
+    const u = ((ax - x1) * dy - (ay - y1) * dx) / den;
+    if (t > 0 && t < 1 && u >= 0 && u <= 1) return true;
+  }
+  return false;
+}
+
+/**
  * True if a box at (x, y, angle) overlaps any segment of the grid.
  * @param {ReturnType<import('./spatial-hash.js').createSegmentGrid>} grid
  */

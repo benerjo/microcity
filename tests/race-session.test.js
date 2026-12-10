@@ -105,7 +105,9 @@ test('race catalog: every race has an id, waypoints and a known type', () => {
     assert(r.waypoints.length >= (r.type === 'circuit' ? 3 : 2), r.id);
   }
   assert(racesFor('cyprus').length >= 6);
-  assertEqual(racesFor('fixture:paris-small').length, 1);
+  assertEqual(racesFor('fixture:paris-small').length, 2);
+  for (const r of RACES) assert(r.mode === 'street' || r.mode === 'closed', `${r.id} mode`);
+  assert(RACES.some((r) => r.region === 'cyprus' && r.mode === 'closed') && RACES.some((r) => r.region === 'cyprus' && r.mode === 'street'), 'both modes on Cyprus');
 });
 
 test('race session: rivals line up ahead of the player, race and are ranked', async () => {

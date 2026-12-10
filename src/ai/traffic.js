@@ -328,6 +328,8 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
     agents,
     side,
     enabled: true,
+    /** Off for now regardless of `enabled` (closed-road race). */
+    suspended: false,
 
     /**
      * @param {number} dt
@@ -335,7 +337,7 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
      *   others: every car (player, rivals, traffic) for car following
      */
     update(dt, { roads, grid, player, others }) {
-      if (!player || !this.enabled) { this.clear(); return; }
+      if (!player || !this.enabled || this.suspended) { this.clear(); return; }
       rebuildIn -= dt;
       if (roads !== graphRoads && (rebuildIn <= 0 || !graph)) {
         graph = buildRoadGraph(roads);

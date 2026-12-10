@@ -4,20 +4,7 @@ What is left to do. Each milestone ends with a runnable, playtested game. When a
 is implemented **and** verified (tests pass, playtest OK), move its items to
 `CHANGELOG.md` and remove it from here. Estimates assume part-time work with Claude Code.
 
-## M7 — Pedestrians & police (≈ 1 week)  ← next
-- [ ] Pedestrian sprites with walk animation, sidewalk/footway navigation, crossings
-- [ ] Pedestrians flee from fast/reckless cars, can be hit (knockback)
-- [ ] Wanted level rules (speeding/racing near police, crashes, hitting pedestrians,
-      illegal races), decay out of sight, HUD stars
-- [ ] Police patrols and spawning by star level, pursuit steering on the road graph,
-      ramming, roadblocks at 4–5 stars
-- [ ] Line-of-sight escape, busted outcome (race lost), siren audio + lights, police
-      on the minimap
-- [ ] Race modes: street race (police, traffic, pedestrians, wanted level) vs closed
-      roads (no police, no wanted level, no traffic on the route, spectators behind
-      barriers, side streets blocked by barriers); mode shown when picking a race
-
-## M8 — Career & economy (≈ 1 week, later)
+## M8 — Career & economy (≈ 1 week, later)  ← next
 - [ ] Prize money by position, entry fees, race tiers unlocked across the island
 - [ ] Car dealer: buy and sell cars; car types with distinct tuning
 - [ ] Upgrades (engine, gearbox, tyres, brakes, weight) applied to the physics

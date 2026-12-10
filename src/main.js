@@ -13,11 +13,13 @@ import { createFixtureSource, createStaticSource, loadFixture } from './osm/sour
 import { createParser } from './osm/parser-client.js';
 import { createWorld } from './world/world.js';
 import { createStreamer, STREAM_CONFIG } from './world/streamer.js';
-import { boxHitsGrid, IMPACT } from './world/collision.js';
+import { boxHitsGrid } from './world/collision.js';
 import { findRoadSpawn } from './world/spawn.js';
 import { createVehicle, lerpTransform, resetVehicle, VEHICLE_TUNING } from './entities/vehicle-physics.js';
-import { stepPlayer } from './entities/player.js';
 import { createFleet } from './ai/fleet.js';
+import { createStreetLife } from './gameplay/street-life.js';
+import { stepDriving } from './gameplay/drive-step.js';
+import { createWantedHud } from './ui/wanted-hud.js';
 import { createCamera } from './render/camera.js';
 import { drawGround, STYLE } from './render/ground.js';
 import { createGroundTiles } from './render/ground-tiles.js';
@@ -85,12 +87,17 @@ window.addEventListener('resize', resize);
 resize();
 
 const input = createInput();
-const raceControls = createRaceControls({ input, hud: createRaceHud({
-  panel: document.getElementById('race-panel'),
-  banner: document.getElementById('race-banner'),
-  prompt: document.getElementById('race-prompt'),
-  results: document.getElementById('race-results'),
-}) });
+const wantedHud = createWantedHud(document.getElementById('wanted'));
+const raceControls = createRaceControls({
+  input,
+  canEnter: (def) => (def.mode === 'closed' && state.life?.wanted.stars > 0 ? 'Lose the police first' : ''),
+  hud: createRaceHud({
+    panel: document.getElementById('race-panel'),
+    banner: document.getElementById('race-banner'),
+    prompt: document.getElementById('race-prompt'),
+    results: document.getElementById('race-results'),
+  }),
+});
 const camera = createCamera();
 const effects = createEffects();
 const minimap = createMinimap(minimapCanvas);
@@ -136,6 +143,8 @@ const state = {
   races: null,
   /** @type {ReturnType<typeof createFleet> | null} AI cars: traffic, collisions */
   fleet: null,
+  /** @type {ReturnType<typeof createStreetLife> | null} pedestrians, police, wanted */
+  life: null,
 };
 
 function setStatus(text) {
@@ -180,6 +189,8 @@ async function startAt(lat, lon) {
   state.races = null;
   state.fleet?.clear();
   state.fleet = createFleet({ region: fixtureName ? `fixture:${fixtureName}` : regionName, traffic: trafficOn });
+  state.life?.clear();
+  state.life = createStreetLife({ side: state.fleet.traffic.side });
   state.parser?.dispose();
   state.parser = null;
   groundTiles.clear();
@@ -293,22 +304,6 @@ const menu = createMenu({
 
 const freeCamera = createFreeCamera({ canvas, camera, input, active: () => state.freeCamera || !state.player });
 
-/** Player, race (rivals), traffic, car-car collisions, then effects and sound. */
-function updateCars(car, dt) {
-  const races = state.races;
-  const frozen = !!races?.frozen;
-  let impact = stepPlayer(input, car, dt, state.world.obstacles, frozen);
-  const rivals = races ? races.rivalCars : NO_CARS;
-  raceControls.update(races, car, dt, state.fleet.gather(car, rivals));
-  state.fleet.step(dt, { player: car, rivals: races ? races.rivalCars : NO_CARS, roads: state.world.list('roads'), grid: state.world.obstacles });
-  let at = IMPACT;
-  const hit = state.fleet.playerHit;
-  if (hit.strength > impact) { impact = hit.strength; at = hit; }
-  if (impact > 0) state.lastImpact = impact;
-  effects.update(car, dt, impact, at);
-  audio.update(car, impact);
-}
-
 /** Debug timings (ms, smoothed): where the frame goes. */
 const timing = { update: 0, ground: 0, buildings: 0, hud: 0, frame: 0 };
 const smooth = (key, ms) => { timing[key] += (ms - timing[key]) * 0.1; };
@@ -321,7 +316,11 @@ const loop = createLoop({
     const u0 = performance.now();
     if (state.phase !== 'menu') {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
-      if (state.player) updateCars(state.player, dt);
+      if (state.player) {
+        const impact = stepDriving({ input, car: state.player, dt, races: state.races, fleet: state.fleet, life: state.life,
+          raceControls, world: state.world, effects, audio });
+        if (impact > 0) state.lastImpact = impact;
+      }
       else { effects.update(null, dt); audio.update(null); }
       if (input.actionPressed('traffic') && state.fleet) {
         raceControls.flash(state.fleet.toggleTraffic() ? 'Traffic on' : 'Traffic off');
@@ -360,6 +359,7 @@ const loop = createLoop({
     const races = state.races;
     const now = performance.now() / 1000;
     raceControls.drawWorld(ctx, races, rect, now);
+    state.life?.draw(ctx, alpha, rect, state.atlas, now);
     state.fleet?.draw(ctx, races ? races.rivalCars : NO_CARS, alpha, rect, state.atlas);
     if (car) {
       drawVehicle(ctx, pose, car, state.atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });
@@ -377,9 +377,12 @@ const loop = createLoop({
     if (car) {
       raceControls.drawScreen(ctx, races, pose, viewW);
       minimapCanvas.hidden = false;
-      minimap.draw(state.world, pose.x, pose.y, pose.angle, now, raceControls.minimapOverlay(races));
+      const overlay = raceControls.minimapOverlay(races);
+      overlay.police = state.life.police.cars;
+      minimap.draw(state.world, pose.x, pose.y, pose.angle, now, overlay);
     }
     raceControls.updateHud(races, car, now);
+    if (state.life) wantedHud.update(state.life.wanted, now);
     const h1 = performance.now();
 
     const kmh = car ? Math.round(Math.abs(car.speed) * 3.6) : -1;
@@ -421,6 +424,7 @@ if (debug) {
     get world() { return state.world; },
     get player() { return state.player; },
     get races() { return state.races; },
+    get life() { return state.life; },
     records,
     startAt,
   };

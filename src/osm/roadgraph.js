@@ -27,10 +27,24 @@ export function routable(road) {
 }
 
 /**
+ * Ways pedestrians walk: footways, paths, pedestrian streets, and drivable streets with
+ * a sidewalk (on the sidewalk). Not underground, not motorways.
+ * @param {any} road
+ */
+export function walkable(road) {
+  if (road.tunnel || (road.layer || 0) < 0 || !road.nodes || road.nodes.length < 2) return false;
+  if (road.drivable) return !!road.sidewalk;
+  return WALK_CLASSES.has(road.cls);
+}
+const WALK_CLASSES = new Set(['footway', 'path', 'pedestrian', 'steps', 'living_street', 'corridor', 'cycleway']);
+
+/**
  * @param {Iterable<any>} roads road features ({ id, cls, width, oneway, name, points, nodes })
  * @param {typeof ROADGRAPH_CONFIG} [config]
+ * @param {{ accept?: (road: any) => boolean, undirected?: boolean }} [opts] which ways
+ *   (default: routable for cars) and whether to ignore oneway (pedestrians)
  */
-export function buildRoadGraph(roads, config = ROADGRAPH_CONFIG) {
+export function buildRoadGraph(roads, config = ROADGRAPH_CONFIG, { accept = routable, undirected = false } = {}) {
   /** OSM node id -> graph node index */
   const index = new Map();
   const xs = [];
@@ -54,7 +68,7 @@ export function buildRoadGraph(roads, config = ROADGRAPH_CONFIG) {
   };
 
   for (const road of roads) {
-    if (!routable(road)) continue;
+    if (!accept(road)) continue;
     const p = road.points;
     const factor = config.costFactor[road.cls] || 1;
     let prev = nodeOf(road.nodes[0], p[0], p[1]);
@@ -63,8 +77,8 @@ export function buildRoadGraph(roads, config = ROADGRAPH_CONFIG) {
       if (cur === prev) continue;
       const len = Math.hypot(xs[cur] - xs[prev], ys[cur] - ys[prev]);
       const cost = len * factor;
-      if (road.oneway >= 0) adj[prev].push({ to: cur, len, cost, road });
-      if (road.oneway <= 0) adj[cur].push({ to: prev, len, cost, road });
+      if (undirected || road.oneway >= 0) adj[prev].push({ to: cur, len, cost, road });
+      if (undirected || road.oneway <= 0) adj[cur].push({ to: prev, len, cost, road });
       prev = cur;
     }
   }

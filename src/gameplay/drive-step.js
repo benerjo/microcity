@@ -1,0 +1,46 @@
+/**
+ * One fixed step of everything that drives: the player, the race (rivals), pedestrians,
+ * police and wanted level, traffic, collisions between cars, then the consequences
+ * (crash heat, busted, escaped) and the player's effects and sound.
+ */
+import { stepPlayer } from '../entities/player.js';
+import { IMPACT } from '../world/collision.js';
+
+const NONE = Object.freeze([]);
+
+/**
+ * @param {{ input: any, car: any, dt: number, races: any, fleet: any, life: any,
+ *   raceControls: any, world: any, effects: any, audio: any }} g
+ * @returns {number} strongest impact the player took (m/s)
+ */
+export function stepDriving({ input, car, dt, races, fleet, life, raceControls, world, effects, audio }) {
+  const grid = world.obstacles;
+  const roads = world.list('roads');
+  let impact = stepPlayer(input, car, dt, grid, !!races?.frozen);
+  const rivals = races ? races.rivalCars : NONE;
+  const race = races?.mode === 'racing' ? races.active : null;
+  const peds = life.roadPeds();
+  const others = fleet.gather(car, rivals, life.police.cars, peds);
+  raceControls.update(races, car, dt, others);
+
+  const ev = life.step(dt, { player: car, cars: fleet.all, others, roads, grid, race });
+  fleet.traffic.suspended = race?.mode === 'closed';
+  fleet.step(dt, { player: car, rivals: races ? races.rivalCars : NONE, police: life.police.cars, peds, roads, grid });
+  life.crash(fleet.playerHit, car);
+
+  if (ev.busted) {
+    const lost = races?.bust();
+    life.bust();
+    raceControls.flash(lost ? 'BUSTED — race lost' : 'BUSTED', 3);
+  } else if (ev.escaped) {
+    raceControls.flash('You lost the police', 2);
+  }
+
+  let at = IMPACT;
+  const hit = fleet.playerHit;
+  if (hit.strength > impact) { impact = hit.strength; at = hit; }
+  effects.update(car, dt, impact, at);
+  audio.update(car, impact);
+  audio.siren(life.police.state.nearestChase);
+  return impact;
+}

@@ -104,7 +104,7 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
      * @param {number} angle player heading (radians)
      * @param {number} now seconds
      * @param {{ route?: any, gate?: { x: number, y: number }, markers?: { x: number, y: number }[],
-     *   cars?: { x: number, y: number, color?: string }[] }} [overlay]
+     *   cars?: { x: number, y: number, color?: string }[], police?: { x: number, y: number, siren?: boolean }[] }} [overlay]
      *   race route and next gate, or race start markers (off-view ones point from the rim)
      */
     draw(world, x, y, angle, now, overlay) {
@@ -124,7 +124,7 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
       ctx.clip();
       const cacheHalfPx = (C.cacheM / 2) * scale;
       ctx.drawImage(cache, w / 2 - cacheHalfPx - (x - cacheX) * scale, h / 2 - cacheHalfPx - (y - cacheY) * scale);
-      if (overlay) drawOverlay(ctx, overlay, x, y, scale, w, h, C);
+      if (overlay) drawOverlay(ctx, overlay, x, y, scale, w, h, C, now);
       ctx.restore();
       ctx.lineWidth = 2;
       ctx.strokeStyle = C.colors.frame;
@@ -152,7 +152,7 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
 }
 
 /** Race route, next gate and start markers, in minimap pixels around the player. */
-function drawOverlay(ctx, overlay, x, y, scale, w, h, C) {
+function drawOverlay(ctx, overlay, x, y, scale, w, h, C, now) {
   const sx = (wx) => w / 2 + (wx - x) * scale;
   const sy = (wy) => h / 2 + (wy - y) * scale;
   const r = overlay.route;
@@ -176,6 +176,18 @@ function drawOverlay(ctx, overlay, x, y, scale, w, h, C) {
     ctx.stroke();
   }
   const rim = w / 2 - w / 25;
+  // Police in view: flashing red / blue squares.
+  const flash = Math.floor(now * 4) % 2 === 0;
+  for (const car of overlay.police || []) {
+    const mx = sx(car.x) - w / 2, my = sy(car.y) - h / 2;
+    if (Math.hypot(mx, my) > rim) continue;
+    const s = w / 30;
+    ctx.fillStyle = car.siren ? (flash ? '#ff3a30' : '#3a6aff') : '#e8e8ff';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1;
+    ctx.fillRect(w / 2 + mx - s / 2, h / 2 + my - s / 2, s, s);
+    ctx.strokeRect(w / 2 + mx - s / 2, h / 2 + my - s / 2, s, s);
+  }
   // Rivals: dots, pinned to the rim when out of view.
   for (const car of overlay.cars || []) {
     let mx = sx(car.x) - w / 2, my = sy(car.y) - h / 2;

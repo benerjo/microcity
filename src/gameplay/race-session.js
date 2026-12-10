@@ -8,6 +8,10 @@
  *
  * Rivals (ai/rivals.js) line up on the start grid with the player (at the back) and are
  * stepped with the race; `active.standings` ranks everyone live.
+ *
+ * Race modes (`def.mode`): street (default; the game adds police, traffic, a wanted
+ * level) or closed: barriers across the side streets (solid, in world.obstacles) and
+ * spectator spots along the route (closed-roads.js).
  */
 import { buildRoadGraph } from '../osm/roadgraph.js';
 import { buildRaceRoute, placeCheckpoints, pointAt, routeName } from './race-route.js';
@@ -16,6 +20,11 @@ import { chunkIndex, chunkKey } from '../geo/chunks.js';
 import { METERS_PER_DEGREE } from '../geo/projection.js';
 import { createRivals, stepRivals, gridSlots, slotFree, standings, raceProgress, RIVAL_CONFIG } from '../ai/rivals.js';
 import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
+import { closeRoads } from './closed-roads.js';
+import { boxHitsGrid } from '../world/collision.js';
+
+/** Owner id of the closed-road barriers in the obstacle grid. */
+const BARRIERS = 'race:barriers';
 
 const NONE = Object.freeze([]);
 
@@ -112,7 +121,10 @@ export function createRaceSession({ races, projection, world, streamer, records,
       const mine = ++token;
       this.mode = 'preparing';
       this.error = '';
-      this.active = { def, name: def.town, route: null, checkpoints: [], race: null, start: null, best: records.get(def.id), result: null, rivals: null, standings: [], position: 1 };
+      this.active = {
+        def, name: def.town, mode: def.mode || 'street', route: null, checkpoints: [], race: null, start: null,
+        best: records.get(def.id), result: null, rivals: null, standings: [], position: 1, barriers: [], spectators: [],
+      };
       const keys = corridorChunks(def.waypoints, config.corridorMarginM);
       if (keys.length > config.maxCorridorChunks) return this.fail('Race area too large', mine);
       await streamer.pin(keys);
@@ -127,6 +139,13 @@ export function createRaceSession({ races, projection, world, streamer, records,
       a.name = routeName(route, def.town);
       a.start = pointAt(route, 0);
       world.flushObstacles(); // walls around the start must exist before the car lands
+      if (a.mode === 'closed' && world.obstacles) {
+        const free = (x, y) => !boxHitsGrid(world.obstacles, x, y, 0, 0.3, 0.3);
+        const closed = closeRoads(graph, route, a.checkpoints, free);
+        a.barriers = closed.barriers;
+        a.spectators = closed.spectators;
+        for (const b of a.barriers) world.obstacles.addPolyline(BARRIERS, b);
+      }
       this.mode = 'racing';
       this.restart();
       return '';
@@ -135,6 +154,7 @@ export function createRaceSession({ races, projection, world, streamer, records,
     fail(message, mine) {
       if (mine !== token) return 'cancelled';
       streamer.unpin();
+      world.obstacles?.removeOwner(BARRIERS);
       this.mode = 'free';
       this.active = null;
       this.error = message;
@@ -161,6 +181,16 @@ export function createRaceSession({ races, projection, world, streamer, records,
       placeCar(mine.x, mine.y, mine.angle);
     },
 
+    /** Caught by the police: the race is lost (no record, no position). */
+    bust() {
+      const a = this.active;
+      if (this.mode !== 'racing' || !a.race || a.race.phase === 'finished') return false;
+      a.race.phase = 'finished';
+      a.race.busted = true;
+      a.result = { busted: true, time: a.race.time, lapTimes: [], isBest: false, previous: a.best ? a.best.time : null, position: null };
+      return true;
+    },
+
     /** Rival cars of the current race (empty if none; same array until restart). */
     get rivalCars() {
       return this.mode === 'racing' ? rivalCars : NONE;
@@ -170,6 +200,7 @@ export function createRaceSession({ races, projection, world, streamer, records,
     leave() {
       token++;
       streamer.unpin();
+      world.obstacles?.removeOwner(BARRIERS);
       this.mode = 'free';
       this.active = null;
     },

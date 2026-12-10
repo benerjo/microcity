@@ -162,8 +162,11 @@ including default road widths per `highway` value.
 ## Races (`src/gameplay/`)
 
 - `race-catalog.js`: hand-picked races, waypoints only (`[lat, lon]`, region key
-  `cyprus` or `fixture:<name>`): 10 on Cyprus (2 per big town, 1 in Famagusta and
-  Kyrenia), 1 on the Paris fixture.
+  `cyprus` or `fixture:<name>`) and `mode` (`street` or `closed`): 10 on Cyprus (2 per
+  big town, 1 in Famagusta and Kyrenia, 5 of each mode), 2 on the Paris fixture.
+- `closed-roads.js` (pure): closed-road race furniture from the graph and route nodes:
+  side-street barriers (segments, added to `world.obstacles` under `race:barriers`) and
+  spectator spots behind barrier pieces at each checkpoint.
 - `race-route.js` (pure): waypoints → route, leg by leg with A*, checked (snap ≤ 80 m,
   detour ≤ 3× the straight line, 0.5–25 km, no U-turn at a waypoint). Route =
   `points`, cumulative distances, road width per segment. Checkpoints: 15 m after each
@@ -182,7 +185,8 @@ including default road widths per `highway` value.
   markers at each race's first waypoint; stopped within 12 m → Enter. Preparing: pin the
   chunks of the waypoints' bounding box + 400 m, wait for them, build the graph, route,
   flush obstacles, put the car on the start line (`placeCar`). Racing: the car is held
-  during the countdown; R restarts, Backspace leaves (unpins). Measured: 40–320 ms to
+  during the countdown; R restarts, Backspace leaves (unpins, removes barriers).
+  `bust()` ends the race as lost (`result.busted`, ranked last). Measured: 40–320 ms to
   prepare a Cyprus race (local server, warm cache).
 - Rivals: `restart` lines up `gridSlots` behind the start line (two columns when the road
   is wide enough, a slot hitting a wall moves to the middle or further back), the player
@@ -215,17 +219,38 @@ including default road widths per `highway` value.
   from road class and turn angles, car following (stop gap 6.5 m, 1.1 s time gap),
   junction priority (the car closest to the center goes, others stop 9 m before),
   stuck: despawn when out of sight, back up when in sight.
-- `fleet.js`: owns the traffic, collides every pair of cars, draws the AI cars.
+- `pedestrians.js`: walk graph = `buildRoadGraph(roads, …, { accept: walkable,
+  undirected: true })`; lane points on the sidewalk (street center + half width + 1 m to
+  the pedestrian's side), set back from junction nodes by the widest street there, so
+  the gap between two ways is a crossing (wait while a car would reach it within 2.5 s).
+  States walk / flee / down / watch (spectators). `step` returns the hits of the step;
+  `onRoad(out)` lists pedestrians on the carriageway (obstacles for AI drivers).
+- `police.js`: two graphs on the same nodes (patrols: directed, chase: undirected).
+  Patrols wander in their lane to random nodes; chase paths from the road segment under
+  the car (no U-turn first), `driver.js` path helpers (`limitTurns`, `advancePath`,
+  `pathLookPoint`, `pathSpeed`); direct pursuit within 45 m in sight; roadblocks;
+  busted timer. Returns `{ seen, busted, nearestChase }`.
+- `fleet.js`: owns the traffic, collides every pair of cars (player, rivals, police,
+  traffic; `onImpact(a, b, strength)`), draws traffic and rivals. `others` = every car +
+  pedestrians on the road, what AI drivers watch out for.
   `world/vehicle-contacts.js` (pure): OBB vs OBB on the 4 box axes, separation by
   inverse mass (mass = footprint), restitution 0.3, friction, spin from the contact point.
-- Frame step (`main.js` `updateCars`): player physics (`entities/player.js`: keys →
-  controls, held during a countdown) → race (rivals) → traffic → all
-  car pairs → effects and sound with the strongest hit (wall or car). Measured: 0.05 ms
-  per step with 3 rivals and 14 traffic cars.
+- Street life (`gameplay/street-life.js`): pedestrians + police + wanted level
+  (`gameplay/wanted.js`, pure) and the race rules touching them (street race: a star at
+  the start, heat while racing in sight; closed roads: police off, wanted frozen,
+  spectators). Crashes count when the player drives into the other car.
+- Frame step (`gameplay/drive-step.js`): player physics (`entities/player.js`: keys →
+  controls, held during a countdown) → race (rivals) → pedestrians, police, wanted →
+  traffic (suspended in closed-road races) → all car pairs → crash heat, busted /
+  escaped → effects and sound with the strongest hit (wall or car), siren. Measured:
+  0.1–0.3 ms per step with 3 rivals, 14 traffic cars, 36 pedestrians, 5 police.
 
 ## Rendering (`src/render/`)
 
 - Canvas 2D, single visible canvas, device-pixel-ratio aware.
+- Pedestrians are drawn procedurally (`pedestrians-render.js`, 1.4× life size), police
+  cars with a flashing light glow, closed-road barriers as red/white dashed segments
+  (`race-render.js`).
 - **Ground layer** (`ground-tiles.js`): `ground.js` (vector drawing with a cached `Path2D`
   per feature) is rendered into 512 px world tiles at a power-of-two scale ≥ the screen
   scale (LOD), 3 tiles per frame, LRU of 48 tiles (~1 MB each); a 1 px border overlaps

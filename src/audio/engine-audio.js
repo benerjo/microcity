@@ -1,7 +1,8 @@
 /**
  * Procedural car sounds with Web Audio (no audio files): engine (two detuned oscillators
  * through a low-pass, pitch from a simple gearbox model), tire screech (band-passed
- * noise, by sideways slip), crash (noise burst + low thump, by impact strength).
+ * noise, by sideways slip), crash (noise burst + low thump, by impact strength), police
+ * siren (a wailing oscillator, louder when the nearest chasing police car is close).
  * The AudioContext starts on the first key press (browser autoplay rules).
  */
 import { createRng } from '../core/rng.js';
@@ -11,6 +12,8 @@ export const AUDIO_CONFIG = {
   engine: { idleRpm: 900, redlineRpm: 6500, gears: 5, baseHz: 28, volume: 0.22 },
   screech: { slip: 3, fullSlip: 9, volume: 0.18, hz: 1900 },
   crash: { minImpact: 2.5, fullImpact: 14, volume: 0.9, cooldownS: 0.18 },
+  /** Wail between hz ± sweepHz, sweepS per cycle; full volume within nearM. */
+  siren: { hz: 950, sweepHz: 330, sweepS: 2.6, volume: 0.09, nearM: 25, farM: 220 },
 };
 
 /**
@@ -87,7 +90,22 @@ export function createCarAudio(config = AUDIO_CONFIG) {
     screechSrc.connect(band).connect(screechGain).connect(master);
     screechSrc.start();
 
-    nodes = { master, engineGain, filter, osc1, osc2, band, screechGain };
+    const S = config.siren;
+    const siren = ctx.createOscillator();
+    siren.type = 'triangle';
+    siren.frequency.value = S.hz;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 1 / S.sweepS;
+    const sweep = ctx.createGain();
+    sweep.gain.value = S.sweepHz;
+    lfo.connect(sweep).connect(siren.frequency);
+    const sirenGain = ctx.createGain();
+    sirenGain.gain.value = 0;
+    siren.connect(sirenGain).connect(master);
+    siren.start();
+    lfo.start();
+
+    nodes = { master, engineGain, filter, osc1, osc2, band, screechGain, sirenGain };
   }
 
   function crash(strength) {
@@ -129,6 +147,17 @@ export function createCarAudio(config = AUDIO_CONFIG) {
     toggleMute() {
       muted = !muted;
       if (nodes) nodes.master.gain.setTargetAtTime(muted ? 0 : config.volume, ctx.currentTime, 0.05);
+    },
+
+    /**
+     * Siren volume from the distance to the nearest chasing police car (Infinity: off).
+     * @param {number} distM
+     */
+    siren(distM) {
+      if (!ctx || !nodes) return;
+      const S = config.siren;
+      const k = distM >= S.farM ? 0 : Math.min(1, (S.farM - distM) / (S.farM - S.nearM));
+      nodes.sirenGain.gain.setTargetAtTime(S.volume * k * k, ctx.currentTime, 0.15);
     },
 
     /** Pause sound while the page is hidden. */

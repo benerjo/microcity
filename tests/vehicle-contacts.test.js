@@ -35,5 +35,5 @@ test('vehicle contacts: rear-end hit pushes apart and transfers speed, heavier w
   cars[0].vx = 5;
   let hits = 0;
   resolveAllPairs(cars, () => hits++);
-  assertEqual(hits, 2, 'one pair, both cars notified');
+  assertEqual(hits, 1, 'one pair, one call');
 });

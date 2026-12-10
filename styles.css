@@ -177,6 +177,8 @@ html, body {
 #race-results .laps { margin-top: 6px; color: #bbb; font-size: 13px; }
 #race-results .keys { margin-top: 12px; color: #999; font-size: 13px; }
 #race-panel .pos { font: bold 22px system-ui, sans-serif; }
+#race-panel .mode { color: #bbb; font: 11px system-ui, sans-serif; text-transform: uppercase; letter-spacing: 1px; }
+#race-results .busted { font: bold 44px system-ui, sans-serif; color: #ff5a4a; margin: 4px 0; }
 #race-panel .pos span { font-size: 14px; color: #bbb; }
 #race-results .pos { font: bold 20px system-ui, sans-serif; margin-top: 4px; }
 #race-results .standings { margin: 10px auto 0; border-collapse: collapse; font: 14px monospace; text-align: left; }
@@ -187,3 +189,18 @@ html, body {
 .dot.green { background: #58d070; }
 .dot.purple { background: #b585ff; }
 .dot.black { background: #d8d8d8; }
+
+#wanted {
+  position: absolute;
+  top: 204px;
+  right: 16px;
+  width: 180px;
+  text-align: center;
+  font: bold 24px system-ui, sans-serif;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.25);
+  text-shadow: 1px 1px 2px #000;
+  pointer-events: none;
+}
+#wanted .on { color: #ffd640; }
+#wanted .on.dim { color: rgba(255, 214, 64, 0.35); }

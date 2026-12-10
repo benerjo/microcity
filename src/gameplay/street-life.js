@@ -1,0 +1,113 @@
+/**
+ * Life in the streets around the player: pedestrians, police and the wanted level, with
+ * the race rules that touch them. Street race: starting it gives a star, racing in sight
+ * of the police adds heat. Closed roads: no police, no wanted level changes, no walking
+ * pedestrians (spectators instead). No DOM.
+ */
+import { createPedestrians } from '../ai/pedestrians.js';
+import { createPolice } from '../ai/police.js';
+import { createWanted } from './wanted.js';
+import { createRng } from '../core/rng.js';
+import { drawPedestrians } from '../render/pedestrians-render.js';
+
+export const LIFE_CONFIG = {
+  /** A crash only counts once per this many seconds. */
+  crashCooldownS: 1,
+  /** Only hitting counts, not being hit: player speed towards the other car (m/s). */
+  crashMinSpeed: 4,
+  pedSeed: 7331,
+  policeSeed: 4242,
+};
+
+const NONE = Object.freeze([]);
+
+/**
+ * @param {{ side: number, config?: typeof LIFE_CONFIG }} opts side: +1 right-hand traffic
+ */
+export function createStreetLife({ side, config = LIFE_CONFIG }) {
+  const wanted = createWanted();
+  const pedestrians = createPedestrians({ rng: createRng(config.pedSeed) });
+  const police = createPolice({ rng: createRng(config.policeSeed), side });
+  const roadPeds = [];
+  const events = { busted: false, escaped: false, star: false, pedHits: 0 };
+  let spectatorsOf = NONE;
+  let lastPhase = '';
+  let crashCooldown = 0;
+
+  return {
+    wanted,
+    pedestrians,
+    police,
+    events,
+
+    /** Pedestrians on the carriageway, for AI drivers (refreshed by each call). */
+    roadPeds() {
+      return pedestrians.onRoad(roadPeds);
+    },
+
+    /**
+     * @param {number} dt
+     * @param {{ player: any, cars: any[], others: any[], roads: any[], grid: any, race: any }} ctx
+     *   cars: every car; others: cars + pedestrians on the road; race: the active race or null
+     * @returns {typeof events}
+     */
+    step(dt, { player, cars, others, roads, grid, race }) {
+      events.busted = events.escaped = events.star = false;
+      events.pedHits = 0;
+      crashCooldown -= dt;
+      const closed = race?.mode === 'closed';
+      wanted.frozen = closed;
+      const spots = race?.spectators || NONE;
+      if (spots !== spectatorsOf) { pedestrians.setSpectators(spots); spectatorsOf = spots; }
+      const phase = race?.race ? race.race.phase : '';
+      if (phase === 'running' && lastPhase === 'countdown' && race.mode === 'street') wanted.atLeast(wanted.config.streetRace);
+      lastPhase = phase;
+
+      for (const hit of pedestrians.step(dt, { roads, grid, player, cars, ambient: !closed })) {
+        if (hit.car !== player) continue;
+        events.pedHits++;
+        wanted.pedestrianHit(police.state.seen);
+      }
+      if (!player) return events;
+      const ps = police.step(dt, { roads, grid, player, wanted, enabled: !closed, others });
+      const racing = race?.mode === 'street' && phase === 'running';
+      const ev = wanted.step(dt, { seen: ps.seen, x: player.x, y: player.y, speed: player.speed, racing });
+      events.escaped = ev === 'escaped';
+      events.star = ev === 'star';
+      events.busted = ps.busted;
+      if (events.escaped) police.standDown();
+      return events;
+    },
+
+    /** The player hit another car (fleet.playerHit): wanted level for crashes. */
+    crash(hit, player) {
+      if (!hit.other || crashCooldown > 0) return;
+      const dx = hit.other.x - player.x, dy = hit.other.y - player.y;
+      const towards = (player.vx * dx + player.vy * dy) / (Math.hypot(dx, dy) || 1);
+      if (towards < config.crashMinSpeed) return;
+      const before = wanted.heat;
+      wanted.crash(hit.strength, !!hit.other.police, police.state.seen);
+      if (wanted.heat > before) crashCooldown = config.crashCooldownS;
+    },
+
+    /** Busted: the police got the player; stars cleared, the police stand down. */
+    bust() {
+      wanted.clear();
+      police.standDown();
+    },
+
+    /** Pedestrians and spectators, then police cars (camera transform applied). */
+    draw(ctx, alpha, rect, atlas, now) {
+      drawPedestrians(ctx, pedestrians.peds, alpha, rect);
+      drawPedestrians(ctx, pedestrians.spectators, alpha, rect);
+      police.draw(ctx, alpha, rect, atlas, now);
+    },
+
+    clear() {
+      pedestrians.clear();
+      police.clear();
+      wanted.clear();
+      spectatorsOf = NONE;
+    },
+  };
+}

@@ -92,6 +92,8 @@ function makeRoute(graph, nodes, edges, at, loop) {
   }
   return {
     points, cum, widths, loop,
+    /** Graph node index of each vertex (side streets are found from them). */
+    nodes: Int32Array.from(nodes),
     length: cum[nodes.length - 1],
     waypointDist: at.map((i) => cum[i]),
     /** Road names in driving order (consecutive duplicates removed). */

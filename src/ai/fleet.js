@@ -1,13 +1,17 @@
 /**
- * Every AI car on the map: civilian traffic and the rivals of the current race. Steps
- * the traffic, resolves the collisions between all cars (player included) and draws
- * the AI cars. The rivals themselves are stepped by the race session.
+ * Every AI car on the map: civilian traffic, the rivals of the current race and the
+ * police. Steps the traffic, resolves the collisions between all cars (player included)
+ * and draws traffic and rivals. Rivals are stepped by the race session, the police by
+ * street-life.js. `others` (cars + pedestrians on the carriageway) is what AI drivers
+ * watch out for.
  */
 import { createTraffic } from './traffic.js';
 import { createRng } from '../core/rng.js';
 import { resolveAllPairs, CAR_IMPACT } from '../world/vehicle-contacts.js';
 import { lerpTransform } from '../entities/vehicle-physics.js';
 import { drawVehicle } from '../render/sprites.js';
+
+const NONE = Object.freeze([]);
 
 export const FLEET_CONFIG = {
   /** Traffic cars this close to a race start grid are removed when it lines up (m). */
@@ -21,23 +25,34 @@ export const FLEET_CONFIG = {
 export function createFleet({ region, traffic: trafficOn = true, config = FLEET_CONFIG }) {
   const traffic = createTraffic({ region, rng: createRng(config.trafficSeed) });
   traffic.enabled = trafficOn;
-  /** Player, rivals, traffic: rebuilt every step (reused array). */
+  /** Player, rivals, police, traffic: rebuilt every step (reused array). */
   const all = [];
-  /** Strongest hit the player took from another car this step, and where. */
-  const playerHit = { strength: 0, x: 0, y: 0, nx: 0, ny: 0 };
+  /** The cars plus the pedestrians on the road. */
+  const others = [];
+  /** Strongest hit the player took from another car this step, where, and from whom. */
+  const playerHit = { strength: 0, x: 0, y: 0, nx: 0, ny: 0, other: null };
   const pose = { x: 0, y: 0, angle: 0 };
 
-  function gather(player, rivals) {
+  /**
+   * Collect every car (and the pedestrians on the road into `others`).
+   * @returns {any[]} others
+   */
+  function gather(player, rivals, police = NONE, peds = NONE) {
     all.length = 0;
     if (player) all.push(player);
     for (const c of rivals) all.push(c);
+    for (const c of police) all.push(c);
     for (const c of traffic.cars) all.push(c);
-    return all;
+    others.length = 0;
+    for (const c of all) others.push(c);
+    for (const p of peds) others.push(p);
+    return others;
   }
 
   return {
     traffic,
     all,
+    others,
     playerHit,
 
     /** Every car, for AI decisions (call before stepping the race). */
@@ -46,14 +61,17 @@ export function createFleet({ region, traffic: trafficOn = true, config = FLEET_
     /**
      * Step the traffic, then collide every pair of cars.
      * @param {number} dt
-     * @param {{ player: any, rivals: any[], roads: any[], grid: any }} ctx
+     * @param {{ player: any, rivals: any[], police: any[], peds: any[], roads: any[], grid: any }} ctx
+     *   peds: pedestrians on the road
      */
-    step(dt, { player, rivals, roads, grid }) {
-      traffic.update(dt, { roads, grid, player, others: gather(player, rivals) });
-      gather(player, rivals);
+    step(dt, { player, rivals, police = NONE, peds = NONE, roads, grid }) {
+      traffic.update(dt, { roads, grid, player, others: gather(player, rivals, police, peds) });
+      gather(player, rivals, police, peds);
       playerHit.strength = 0;
-      resolveAllPairs(all, (car, strength) => {
-        if (car !== player || strength <= playerHit.strength) return;
+      playerHit.other = null;
+      resolveAllPairs(all, (a, b, strength) => {
+        if ((a !== player && b !== player) || strength <= playerHit.strength) return;
+        playerHit.other = a === player ? b : a;
         playerHit.strength = strength;
         playerHit.x = CAR_IMPACT.x;
         playerHit.y = CAR_IMPACT.y;

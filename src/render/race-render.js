@@ -117,6 +117,7 @@ export function drawGate(ctx, g, { next = false, finish = false } = {}) {
  * @param {{ route: any, checkpoints: any[], race: any }} active
  */
 export function drawRaceWorld(ctx, active) {
+  if (active.barriers?.length) drawBarriers(ctx, active.barriers);
   const { route, checkpoints: cps, race } = active;
   if (!race || race.phase === 'finished') return;
   const i = race.next;
@@ -126,6 +127,28 @@ export function drawRaceWorld(ctx, active) {
   const lastLap = race.lap >= race.laps;
   if (after >= 0) drawGate(ctx, cps[after], { finish: lastLap && after === cps.length - 1 });
   drawGate(ctx, cps[i], { next: true, finish: lastLap && i === cps.length - 1 });
+}
+
+/**
+ * Closed-road barriers: red and white striped segments [x1, y1, x2, y2].
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {number[][]} barriers
+ */
+export function drawBarriers(ctx, barriers) {
+  ctx.save();
+  ctx.lineCap = 'butt';
+  ctx.beginPath();
+  for (const b of barriers) { ctx.moveTo(b[0], b[1]); ctx.lineTo(b[2], b[3]); }
+  ctx.lineWidth = 0.75;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.stroke();
+  ctx.lineWidth = 0.5;
+  ctx.strokeStyle = '#f4f4f0';
+  ctx.stroke();
+  ctx.setLineDash([0.8, 0.8]);
+  ctx.strokeStyle = '#d8312a';
+  ctx.stroke();
+  ctx.restore();
 }
 
 /**

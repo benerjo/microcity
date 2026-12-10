@@ -104,7 +104,7 @@ export function resolveCarPair(a, b, config = CONTACT_CONFIG) {
  * Resolve every overlapping pair among the cars (few dozen cars: all pairs, with a
  * cheap distance reject).
  * @param {any[]} cars
- * @param {(car: any, strength: number) => void} [onImpact] called for both cars of a hit
+ * @param {(a: any, b: any, strength: number) => void} [onImpact] called once per hit
  */
 export function resolveAllPairs(cars, onImpact) {
   for (let i = 0; i < cars.length; i++) {
@@ -115,7 +115,7 @@ export function resolveAllPairs(cars, onImpact) {
       const r = ra + b.halfLength + b.halfWidth;
       if (Math.abs(a.x - b.x) > r || Math.abs(a.y - b.y) > r) continue;
       const s = resolveCarPair(a, b);
-      if (s > 0 && onImpact) { onImpact(a, s); onImpact(b, s); }
+      if (s > 0 && onImpact) onImpact(a, b, s);
     }
   }
 }

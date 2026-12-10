@@ -7,12 +7,13 @@ import { drawMarkers, drawRaceWorld, drawDirectionArrow } from '../render/race-r
 
 /**
  * @param {{ input: ReturnType<import('../core/input.js').createInput>,
- *   hud: ReturnType<import('./race-hud.js').createRaceHud> }} deps
+ *   hud: ReturnType<import('./race-hud.js').createRaceHud>,
+ *   canEnter?: (def: any) => string }} deps canEnter: '' or why the race cannot start now
  */
-export function createRaceControls({ input, hud }) {
+export function createRaceControls({ input, hud, canEnter = () => '' }) {
   /** Race to enter as soon as there is a session and a car (?race=). */
   let pending = null;
-  const overlay = { route: null, gate: null, markers: null, cars: null };
+  const overlay = { route: null, gate: null, markers: null, cars: null, police: null };
 
   /** The race being driven (not finished), or null. */
   const running = (s) => (s?.active?.race && s.active.race.phase !== 'finished' ? s.active : null);
@@ -58,7 +59,9 @@ export function createRaceControls({ input, hud }) {
       }
       if (s.mode === 'free') {
         const m = input.actionPressed('enter') && s.markerAt(car);
-        if (m) enter(s, m.def);
+        const why = m ? canEnter(m.def) : '';
+        if (why) hud.flash(why, 2.5, 'warn');
+        else if (m) enter(s, m.def);
       } else if (s.mode === 'preparing') {
         if (input.actionPressed('leave')) s.leave();
       } else {

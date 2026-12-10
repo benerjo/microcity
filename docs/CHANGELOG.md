@@ -3,6 +3,43 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M7 — Pedestrians & police (2026-12-10)
+
+- Pedestrians (`ai/pedestrians.js`, drawn procedurally by `render/pedestrians-render.js`):
+  up to 36 around the player, walking footways and the sidewalks of streets tagged with
+  one (`roadgraph.js` `walkable`), sidewalks stop at block corners so junctions become
+  street crossings (wait for a gap in the traffic), flee from fast cars heading at them,
+  knocked down (slide, lie 4 s) by cars faster than 1.5 m/s. Crossing pedestrians are
+  obstacles for the AI drivers.
+- Wanted level (`gameplay/wanted.js`, stars in `ui/wanted-hud.js`): heat whose integer
+  part is the stars. Offences: hitting a pedestrian, ramming the police, hard crashes
+  into civilians (only when the player drives into the other car), speeding or racing
+  in sight of the police, starting a street race (1 star). Offences are reported (the
+  police learn the position). Escape: out of sight 6 s + 4 s per star, 4× slower within
+  80 m of the last sighting. Stars blink while the police search.
+- Police (`ai/police.js`): 2 patrols at 0 stars, 3–7 cars by star level, spawned 150–320 m
+  away. Sight = 90 m + no wall in between (`collision.js` `segmentBlocked`), every 0.2 s.
+  Chase on A* paths (one-way streets ignored) to the player or the last known position,
+  replanned every second from the road segment under the car, never starting with a
+  U-turn; within 45 m and in sight: straight at the player (ramming). Roadblocks of two
+  parked cars 160 m ahead every 20 s from 4 stars. Busted: under 1.5 m/s within 7 m of a
+  police car for 2.5 s (race lost, "BUSTED" results). Light bars, siren (Web Audio,
+  louder with the nearest chasing car), red/blue squares on the minimap. Stuck cars are
+  replaced out of sight.
+- Race modes (`race-catalog.js` `mode`): street races (police, traffic, pedestrians, a
+  star at the start) and closed roads (`gameplay/closed-roads.js`): barriers across every
+  side street (solid, kept 2.5 m off the race road, start grid and finish run-off left
+  open), spectators behind short barriers at checkpoints, no police, traffic or walking
+  pedestrians, wanted level frozen; refused while wanted ("Lose the police first").
+  Mode shown on the marker prompt and race panel. 5 closed and 5 street races on Cyprus.
+- `gameplay/street-life.js` owns pedestrians, police and wanted level;
+  `gameplay/drive-step.js` is the per-step driving update taken out of `main.js`.
+- Measured (Paris fixture, autopilot): street race finished 1st in 100 s with the police
+  on the player's bumper from 40 s (5 stars, no bust while moving); closed race 2nd in
+  73 s with 24 spectators and 46 barrier pieces, no police or traffic; a stopped player
+  at 2 stars is busted in ~60 s in Limassol. Simulation 0.1–0.3 ms per step with 36
+  pedestrians, 5 police and 14 traffic cars. 154 tests pass.
+
 ## M6 — Rivals & traffic (2026-12-10)
 
 - AI driving (`ai/driver.js`): pure-pursuit steering, speed targets, per-route speed

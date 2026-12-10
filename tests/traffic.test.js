@@ -57,7 +57,7 @@ test('traffic: spawns out of sight, drives on the left in Cyprus, keeps its dist
   for (let i = 0; i < 60 * 30; i++) {
     const others = [player, ...traffic.cars];
     traffic.update(1 / 60, { roads, grid, player, others });
-    resolveAllPairs(traffic.cars, (c, s) => { if (s > 3) crashes += 0.5; });
+    resolveAllPairs(traffic.cars, (a, b, s) => { if (s > 3) crashes++; });
     if (i === 0) for (const c of traffic.cars) assert(Math.hypot(c.x - 400, c.y - 400) >= TRAFFIC_CONFIG.spawnMinM - 1, 'spawned out of sight');
     for (const c of traffic.cars) {
       // Eastbound or westbound on a row road: left lane = north of the center line.

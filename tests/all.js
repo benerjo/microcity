@@ -25,3 +25,5 @@ import './race-session.test.js';
 import './driver.test.js';
 import './vehicle-contacts.test.js';
 import './traffic.test.js';
+import './wanted.test.js';
+import './street-ai.test.js';
