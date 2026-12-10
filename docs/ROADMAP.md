@@ -4,16 +4,11 @@ What is left to do. Each milestone ends with a runnable, playtested game. When a
 is implemented **and** verified (tests pass, playtest OK), move its items to
 `CHANGELOG.md` and remove it from here. Estimates assume part-time work with Claude Code.
 
-## M8 — Career & economy (≈ 1 week, later)  ← next
-- [ ] Prize money by position, entry fees, race tiers unlocked across the island
-- [ ] Car dealer: buy and sell cars; car types with distinct tuning
-- [ ] Upgrades (engine, gearbox, tyres, brakes, weight) applied to the physics
-- [ ] Properties in towns: buy them, each is a garage holding N cars and a home base
-      (switch cars, start from there); garage screen
-- [ ] Damage and repair costs, fines when busted; save/load in localStorage
-
-## M9 — Polish & release (≈ 1 week)
-- [ ] Split `main.js` (~450 lines, over the ~400 guideline): bootstrap and loading apart
+## M9 — Polish & release (≈ 1 week)  ← next
+- [ ] Career follow-ups: property markers on the minimap, a silhouette per car model (the
+      saloon and the van share the AI cars' look), damage shown on the car, a way to
+      start a new career (menu)
+- [ ] Split `main.js` (~500 lines, over the ~400 guideline): bootstrap and loading apart
       from the frame loop
 - [ ] Rival difficulty per race tier (skills, rubber band), tuned against human laps;
       traffic lights or stop signs if junction priority feels too polite

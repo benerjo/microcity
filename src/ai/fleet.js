@@ -110,13 +110,13 @@ export function createFleet({ region, traffic: trafficOn = true, config = FLEET_
      * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect
      */
     /** high: draw the cars on raised decks (else the others), see levels.js. */
-    draw(ctx, rivals, alpha, rect, atlas, high = false) {
+    draw(ctx, rivals, alpha, rect, high = false) {
       for (const list of [traffic.cars, rivals]) {
         for (const car of list) {
           if ((car.level > 0) !== high) continue;
           if (car.x < rect.minX - 5 || car.x > rect.maxX + 5 || car.y < rect.minY - 5 || car.y > rect.maxY + 5) continue;
           lerpTransform(car, alpha, pose);
-          drawVehicle(ctx, pose, car, atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });
+          drawVehicle(ctx, pose, car, { braking: car.controls.brake > 0 && car.speed > 0.5 });
         }
       }
     },

@@ -19,7 +19,7 @@ export const RIVAL_CONFIG = {
   count: 3,
   /** Skill of each rival (index 0 first): scales cornering grip and top speed. */
   skills: [0.97, 0.92, 0.87],
-  /** Sprite colors, by rival index. */
+  /** Body colors (render/sprites.js CAR_PAINT), by rival index. */
   colors: ['blue', 'green', 'purple', 'black'],
   /** Lateral acceleration the AI dares in corners at skill 1 (m/s²). */
   latAccel: 9,
@@ -122,7 +122,6 @@ export function createRivals({ route, checkpoints, laps, vehicleType, slots, con
     const car = createVehicle(vehicleType, s.x, s.y, s.angle);
     const skill = config.skills[i % config.skills.length];
     car.tuning = { ...car.tuning }; // own copy: rubber banding changes it
-    car.sprite = `car.${vehicleType}.${config.colors[i % config.colors.length]}`;
     car.color = config.colors[i % config.colors.length];
     rivals.push({
       index: i,

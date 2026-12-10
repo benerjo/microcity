@@ -351,12 +351,12 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
     },
 
     /** Draw the police cars in view with their light bars. */
-    draw(ctx, alpha, rect, atlas, now, high = false) {
+    draw(ctx, alpha, rect, now, high = false) {
       for (const car of cars) {
         if ((car.level > 0) !== high) continue;
         if (car.x < rect.minX - 5 || car.x > rect.maxX + 5 || car.y < rect.minY - 5 || car.y > rect.maxY + 5) continue;
         lerpTransform(car, alpha, pose);
-        drawVehicle(ctx, pose, car, atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });
+        drawVehicle(ctx, pose, car, { braking: car.controls.brake > 0 && car.speed > 0.5 });
         if (car.siren) drawLights(ctx, pose, now);
       }
     },

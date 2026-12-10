@@ -23,6 +23,8 @@ See `docs/GAME_DESIGN.md` (what), `docs/ARCHITECTURE.md` (how), `docs/ROADMAP.md
   converted at deploy time by `tools/fetch_region.py` (Python stdlib) into per-chunk OSM
   data under `data/regions/cyprus/`, read by the game's own parser. Never use pre-rendered
   map tiles; no live map API (Overpass) at runtime.
+- **Vector art style, not pixel art**: cars, trees, map and UI are drawn as vector shapes
+  (Canvas paths); no bitmap sprites, no pixelated scaling.
 - **OSM attribution** "© OpenStreetMap contributors" must always be visible in-game (ODbL).
 
 ## Running
@@ -83,10 +85,10 @@ src/ai/               race rivals, traffic, pedestrians, police, pathfinding
 src/gameplay/         races, wanted level, career, economy (cars, upgrades, properties), save
 src/ui/               hud, menus, nominatim address search
 src/audio/            procedural engine / sfx with Web Audio
-assets/sprites/       pixel-art atlas (png + json), built by tools/make_sprites.py
+assets/               static assets loaded by modules (the art itself is vector, drawn in code)
 tests/                in-browser test runner, *.test.js, fixtures/
 tools/                dev scripts (python, stdlib only): serve.py, run_tests.py,
-                      build_site.py, make_sprites.py
+                      build_site.py, region_tours.py
 docs/                 design, architecture, roadmap, changelog
 ```
 

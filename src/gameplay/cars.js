@@ -1,0 +1,119 @@
+/**
+ * Car models of the dealer, upgrades and damage: what a car the player owns costs and
+ * how it drives. Pure (no DOM, no storage).
+ *
+ * An owned car: { id, model, upgrades: { engine, gearbox, tyres, brakes, weight }, damage }
+ * with upgrade levels 0..UPGRADE_MAX and damage in [0, 1].
+ */
+import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
+
+/**
+ * @typedef {{ id: string, name: string, type: keyof typeof VEHICLE_TUNING, price: number }} CarModel
+ * type: physics and silhouette (vehicle-physics.js VEHICLE_TUNING, render/sprites.js)
+ */
+
+/** @type {CarModel[]} */
+export const CAR_MODELS = [
+  { id: 'hatch', name: 'Hatchback', type: 'compact', price: 4000 },
+  { id: 'van', name: 'Panel van', type: 'van', price: 5000 },
+  { id: 'saloon', name: 'Saloon', type: 'sedan', price: 14000 },
+  { id: 'coupe', name: 'Sports coupé', type: 'sports', price: 38000 },
+];
+
+/** Upgrade kinds: tuning multipliers per level (1 + value × level). */
+export const UPGRADES = {
+  engine: { name: 'Engine', maxSpeed: 0.04, accel: 0.07 },
+  gearbox: { name: 'Gearbox', maxSpeed: 0.02, accel: 0.05 },
+  tyres: { name: 'Tyres', grip: 0.08, handbrakeGrip: 0.05 },
+  brakes: { name: 'Brakes', brake: 0.1 },
+  weight: { name: 'Weight reduction', accel: 0.03, brake: 0.03, grip: 0.02 },
+};
+
+export const CARS_CONFIG = {
+  upgradeMax: 3,
+  /** Cost of upgrade level 1, 2, 3 as a share of the model price, plus a floor. */
+  upgradeShare: [0.12, 0.25, 0.45],
+  upgradeMin: [600, 1400, 3000],
+  /** A car sells for this share of what was paid for it (model and upgrades). */
+  sellShare: 0.6,
+  /** Damage: impacts above this speed (m/s) damage the car, damage per m/s above it. */
+  damageFromMS: 4,
+  damagePerMS: 0.012,
+  /** Fully damaged: top speed and acceleration lose this share. */
+  damageSlowdown: 0.25,
+  /** Full repair: this share of the model price, plus a floor. */
+  repairShare: 0.18,
+  repairMin: 900,
+};
+
+/** @param {string} id @returns {CarModel} */
+export function modelOf(id) {
+  const m = CAR_MODELS.find((c) => c.id === id);
+  if (!m) throw new Error(`Unknown car model "${id}"`);
+  return m;
+}
+
+/** No upgrades. */
+export function noUpgrades() {
+  return { engine: 0, gearbox: 0, tyres: 0, brakes: 0, weight: 0 };
+}
+
+/**
+ * Tuning of an owned car: its model's physics with the upgrades and damage applied.
+ * @param {{ model: string, upgrades: Record<string, number>, damage: number }} car
+ * @returns {typeof VEHICLE_TUNING.compact}
+ */
+export function tuningOf(car) {
+  const base = VEHICLE_TUNING[modelOf(car.model).type];
+  const t = { ...base };
+  for (const [kind, spec] of Object.entries(UPGRADES)) {
+    const level = car.upgrades[kind] || 0;
+    for (const [field, per] of Object.entries(spec)) {
+      if (field !== 'name') t[field] *= 1 + per * level;
+    }
+  }
+  const slow = 1 - CARS_CONFIG.damageSlowdown * Math.min(1, Math.max(0, car.damage));
+  t.maxSpeed *= slow;
+  t.accel *= slow;
+  return t;
+}
+
+/**
+ * Price of the next level of an upgrade, or null at the maximum.
+ * @param {string} model @param {number} level current level
+ */
+export function upgradeCost(model, level) {
+  if (level >= CARS_CONFIG.upgradeMax) return null;
+  const price = modelOf(model).price;
+  return Math.max(CARS_CONFIG.upgradeMin[level], roundTo(price * CARS_CONFIG.upgradeShare[level], 100));
+}
+
+/** What the car was paid: model price and every upgrade level bought. */
+export function carValue(car) {
+  let v = modelOf(car.model).price;
+  for (const kind of Object.keys(UPGRADES)) {
+    for (let l = 0; l < (car.upgrades[kind] || 0); l++) v += upgradeCost(car.model, l);
+  }
+  return v;
+}
+
+/** Selling price (repairs are deducted). */
+export function sellPrice(car) {
+  return Math.max(0, roundTo(carValue(car) * CARS_CONFIG.sellShare, 100) - repairCost(car));
+}
+
+/** Cost to repair all the damage of a car. */
+export function repairCost(car) {
+  if (car.damage <= 0) return 0;
+  const full = Math.max(CARS_CONFIG.repairMin, modelOf(car.model).price * CARS_CONFIG.repairShare);
+  return Math.max(50, roundTo(full * Math.min(1, car.damage), 10));
+}
+
+/** Damage done by an impact of `speed` m/s. */
+export function impactDamage(speed) {
+  return Math.max(0, speed - CARS_CONFIG.damageFromMS) * CARS_CONFIG.damagePerMS;
+}
+
+function roundTo(v, step) {
+  return Math.round(v / step) * step;
+}

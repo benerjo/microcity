@@ -49,9 +49,9 @@ export const VEHICLE_TUNING = {
 /**
  * @param {keyof typeof VEHICLE_TUNING} type
  * @param {number} x @param {number} y @param {number} angle
+ * @param {typeof COMPACT} [tuning] own physics (the player's car: upgrades, damage)
  */
-export function createVehicle(type, x, y, angle) {
-  const tuning = VEHICLE_TUNING[type];
+export function createVehicle(type, x, y, angle, tuning = VEHICLE_TUNING[type]) {
   if (!tuning) throw new Error(`Unknown vehicle type "${type}"`);
   return {
     type,

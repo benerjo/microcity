@@ -175,6 +175,57 @@ html, body {
 }
 #race-prompt b { color: #ffd640; }
 
+#money {
+  position: absolute;
+  top: 236px;
+  right: 16px;
+  width: 180px;
+  box-sizing: border-box;
+  text-align: center;
+  padding: 3px 6px;
+  background: rgba(0, 0, 0, 0.5);
+  border-radius: 4px;
+  font: bold 13px monospace;
+  color: #8fe08f;
+  text-shadow: 1px 1px 2px #000;
+  pointer-events: none;
+}
+#money.debt { color: #ff7a7a; }
+#race-results .money { color: #8fe08f; font-weight: bold; }
+#race-results .money.minus { color: #ff7a7a; }
+
+.garage {
+  position: absolute;
+  z-index: 10;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(640px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 16px 20px;
+  background: rgba(20, 22, 28, 0.96);
+  border: 1px solid #3a3e48;
+  border-radius: 8px;
+  color: #eee;
+  font: 14px system-ui, sans-serif;
+}
+.garage[hidden] { display: none; }
+.garage .head { font-size: 18px; font-weight: bold; }
+.garage .cash { float: right; margin-top: -22px; color: #8fe08f; font: bold 16px monospace; }
+.garage .msg { min-height: 18px; margin: 6px 0; color: #aab; }
+.garage .msg.ok { color: #8fe08f; }
+.garage .msg.error { color: #ff7a7a; }
+.garage h3 { margin: 12px 0 4px; font-size: 14px; color: #ffd640; }
+.garage .row { display: flex; align-items: center; gap: 10px; padding: 3px 0; border-bottom: 1px solid #2a2d35; }
+.garage .row span:first-child { min-width: 120px; font-weight: bold; }
+.garage .row span:nth-child(2) { flex: 1; color: #aab; font-size: 12px; }
+.garage .buttons { display: flex; gap: 6px; }
+.garage button { padding: 4px 10px; font-size: 13px; cursor: pointer; color: #eee; background: #2a2d35; border: 1px solid #3a3e48; border-radius: 4px; }
+.garage button:focus { outline: 2px solid #ffd640; }
+.garage button:disabled { color: #666; cursor: default; }
+.garage .foot { margin-top: 12px; text-align: right; }
+
 #race-results {
   position: absolute;
   top: 50%;

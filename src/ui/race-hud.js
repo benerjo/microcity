@@ -4,6 +4,7 @@
  * results panel. The DOM is only touched when a text changes.
  */
 import { formatTime, totalCheckpoints } from '../gameplay/race.js';
+import { formatMoney as money } from '../gameplay/economy.js';
 
 export const HUD_CONFIG = {
   /** Seconds a split delta stays on the panel. */
@@ -12,8 +13,11 @@ export const HUD_CONFIG = {
 
 /**
  * @param {{ panel: HTMLElement, banner: HTMLElement, prompt: HTMLElement, results: HTMLElement }} els
+ * @param {{ raceInfo?: (def: any) => string, hint?: (car: any) => string }} [extra]
+ *   raceInfo: HTML added to a start marker's prompt (entry fee, prize, locked);
+ *   hint: prompt HTML when no race prompt is shown (e.g. a property marker)
  */
-export function createRaceHud(els) {
+export function createRaceHud(els, { raceInfo = () => '', hint = () => '' } = {}) {
   const shown = new Map();
   let flashText = '';
   let flashClass = '';
@@ -88,7 +92,8 @@ export function createRaceHud(els) {
       // Results.
       if (race && race.phase === 'finished' && a.result?.busted) {
         const again = a.def.tour ? 'Enter: continue from the last checkpoint saved' : 'Enter: race again';
-        set(els.results, `<div class="name">${escape(a.name)}</div><div class="busted">BUSTED</div><div>Race lost</div>`
+        const fine = a.result.fine ? `<div class="money minus">Fine ${money(a.result.fine)}</div>` : '';
+        set(els.results, `<div class="name">${escape(a.name)}</div><div class="busted">BUSTED</div><div>Race lost</div>${fine}`
           + standingsTable(a) + `<div class="keys">${again} · Backspace: free drive</div>`);
       } else if (race && race.phase === 'finished' && a.result) {
         const r = a.result;
@@ -98,7 +103,8 @@ export function createRaceHud(els) {
           ? `<div class="record">New record!${r.previous !== null ? ` (was ${formatTime(r.previous)})` : ''}</div>`
           : `<div>Best: ${formatTime(r.previous)}</div>`;
         const place = a.standings.length > 1 ? `<div class="pos">${ordinal(r.position)} place</div>` : '';
-        set(els.results, `<div class="name">${escape(a.name)}</div>${place}<div class="time">${formatTime(r.time)}</div>${record}${laps}`
+        const prize = r.prize ? `<div class="money">Prize ${money(r.prize)}</div>` : '';
+        set(els.results, `<div class="name">${escape(a.name)}</div>${place}<div class="time">${formatTime(r.time)}</div>${prize}${record}${laps}`
           + standingsTable(a) + '<div class="keys">Enter: race again · Backspace: free drive</div>');
       } else set(els.results, '');
 
@@ -106,13 +112,14 @@ export function createRaceHud(els) {
       let prompt = '';
       if (mode === 'free' && session && car) {
         const m = session.markerAt(car);
-        if (m && m.def.tour) prompt = tourPrompt(m.def, session.bestOf(m.def.id), session.tourSave(m.def.id));
+        if (m && m.def.tour) prompt = tourPrompt(m.def, session.bestOf(m.def.id), session.tourSave(m.def.id), raceInfo(m.def));
         else if (m) {
           const best = session.bestOf(m.def.id);
           const mode = m.def.mode === 'closed' ? 'closed roads' : 'street race';
           prompt = `<b>${escape(m.def.town)} ${m.def.type}</b> · ${mode}${m.def.laps > 1 ? ` · ${m.def.laps} laps` : ''}`
-            + `${best ? ` · best ${formatTime(best.time)}` : ''} — <b>Enter</b> to race`;
+            + `${best ? ` · best ${formatTime(best.time)}` : ''}${raceInfo(m.def)} — <b>Enter</b> to race`;
         }
+        if (!prompt) prompt = hint(car);
       } else if (mode === 'racing' && race && race.phase !== 'finished') {
         prompt = a.def.tour
           ? '<b>R</b> back to the last checkpoint · <b>Backspace</b> leave (progress saved)'
@@ -127,9 +134,9 @@ export function createRaceHud(els) {
 const km = (m) => Math.floor(m / 1000);
 
 /** Start marker prompt of a tour: start, or continue the saved run. */
-function tourPrompt(def, best, save) {
+function tourPrompt(def, best, save, info) {
   const name = `<b>${escape(def.name || def.town)}</b> · street race`;
-  const rec = best ? ` · best ${formatTime(best.time)}` : '';
+  const rec = (best ? ` · best ${formatTime(best.time)}` : '') + info;
   if (!save) return `${name}${rec} — <b>Enter</b> to race (progress is saved)`;
   return `${name} · saved at km ${km(save.dist)}, ${formatTime(save.player.race.time)}${rec}`
     + ' — <b>Enter</b> continue · <b>R</b> start over';

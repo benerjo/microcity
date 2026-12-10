@@ -5,7 +5,6 @@
  */
 
 import { BUILDING_STYLE, idHash } from './buildings.js';
-import { drawSprite } from './atlas.js';
 import { offsetPolyline } from '../core/geometry.js';
 
 export const STYLE = {
@@ -36,7 +35,6 @@ export const STYLE = {
   treeRow: 'rgba(48, 90, 40, 0.8)',
   building: '#b0a593',
   buildingEdge: '#6d655a',
-  tree: 'rgba(48, 92, 42, 0.85)',
   poi: '#e0b040',
 };
 
@@ -45,8 +43,15 @@ const AREA_ORDER = ['sea', 'landuse', 'grass', 'forest', 'park', 'pitch', 'sand'
 const MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
 const CASING = 1.2; // meters added around drivable roads
 const SHADOW_STEPS = [0.5, 1];
-const TREE_SIZE = 5.5; // crown diameter, meters
-const TREE_SPRITES = ['tree.0', 'tree.1'];
+/** Trees: crown radius range (meters), two greens, shadow offset (same light as buildings). */
+const TREE = {
+  radius: [2.2, 3.1],
+  greens: ['#3f7a37', '#4f8a3c'],
+  dark: 'rgba(30, 62, 30, 0.9)',
+  light: 'rgba(140, 190, 100, 0.45)',
+  shadow: 'rgba(0, 0, 0, 0.22)',
+  shadowOffset: { x: 0.9, y: 1.1 },
+};
 const SIDEWALK = 2;     // meters of sidewalk on each side
 const BRIDGE_EDGE = 0.8; // meters of parapet on each side
 const MARK_WIDTH = 0.15;
@@ -235,7 +240,7 @@ const visible = (b, r, pad = 0) =>
  * @param {CanvasRenderingContext2D} ctx
  * @param {ReturnType<import('../world/world.js').createWorld>} world
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect visible world rect
- * @param {{ showPois?: boolean, atlas?: any }} [opts]
+ * @param {{ showPois?: boolean }} [opts]
  * @returns {number} number of features drawn
  */
 export function drawGround(ctx, world, rect, opts = {}) {
@@ -302,25 +307,7 @@ export function drawGround(ctx, world, rect, opts = {}) {
   }
 
   const points = world.list('points');
-  const atlas = opts.atlas;
-  const inView = (f, pad) => f.x >= rect.minX - pad && f.x <= rect.maxX + pad && f.y >= rect.minY - pad && f.y <= rect.maxY + pad;
-  if (atlas) {
-    for (const f of points) {
-      if (f.cls !== 'tree' || !inView(f, TREE_SIZE)) continue;
-      drawSprite(ctx, atlas, TREE_SPRITES[idHash(f.id) % TREE_SPRITES.length], f.x, f.y, 0, TREE_SIZE, TREE_SIZE);
-      drawn++;
-    }
-  } else {
-    ctx.fillStyle = STYLE.tree;
-    ctx.beginPath();
-    for (const f of points) {
-      if (f.cls !== 'tree' || !inView(f, 3)) continue;
-      ctx.moveTo(f.x + 2.5, f.y);
-      ctx.arc(f.x, f.y, 2.5, 0, Math.PI * 2);
-      drawn++;
-    }
-    ctx.fill();
-  }
+  drawn += drawTrees(ctx, points, rect);
 
   if (opts.showPois) {
     ctx.fillStyle = STYLE.poi;
@@ -332,3 +319,45 @@ export function drawGround(ctx, world, rect, opts = {}) {
 
   return drawn;
 }
+
+/**
+ * Trees seen from above, in passes of one path each: shadows, a crown of overlapping
+ * lobes (size, green and lobe angle from the tree id), a darker rim, a highlight
+ * towards the light.
+ */
+function drawTrees(ctx, points, rect) {
+  const trees = [];
+  const pad = TREE.radius[1] + 2;
+  for (const f of points) {
+    if (f.cls !== 'tree' || f.x < rect.minX - pad || f.x > rect.maxX + pad || f.y < rect.minY - pad || f.y > rect.maxY + pad) continue;
+    const h = idHash(f.id);
+    const r = TREE.radius[0] + ((h % 97) / 96) * (TREE.radius[1] - TREE.radius[0]);
+    trees.push({ x: f.x, y: f.y, r, green: (h >> 7) % TREE.greens.length, turn: ((h >> 9) % 360) * (Math.PI / 180) });
+  }
+  if (!trees.length) return 0;
+  const lobes = (path, t, scale, dx, dy) => {
+    // Five lobes around a center disc: an irregular, leafy outline.
+    const rr = t.r * scale;
+    path.moveTo(t.x + dx + rr * 0.62, t.y + dy);
+    path.arc(t.x + dx, t.y + dy, rr * 0.62, 0, Math.PI * 2);
+    for (let k = 0; k < 5; k++) {
+      const a = t.turn + (k * Math.PI * 2) / 5;
+      const cx = t.x + dx + Math.cos(a) * rr * 0.45;
+      const cy = t.y + dy + Math.sin(a) * rr * 0.45;
+      path.moveTo(cx + rr * 0.5, cy);
+      path.arc(cx, cy, rr * 0.5, 0, Math.PI * 2);
+    }
+  };
+  const fillAll = (style, scale, dx, dy, filter = null) => {
+    const p = new Path2D();
+    for (const t of trees) if (!filter || filter(t)) lobes(p, t, scale, dx, dy);
+    ctx.fillStyle = style;
+    ctx.fill(p, 'nonzero');
+  };
+  fillAll(TREE.shadow, 1, TREE.shadowOffset.x, TREE.shadowOffset.y);
+  fillAll(TREE.dark, 1.06, 0, 0);
+  TREE.greens.forEach((g, i) => fillAll(g, 0.96, 0, 0, (t) => t.green === i));
+  fillAll(TREE.light, 0.5, -0.35, -0.45);
+  return trees.length;
+}
+

@@ -18,13 +18,15 @@ test('buildings: ring winding sign and stable id hash', () => {
   assert(idHash('w123') !== idHash('w124'), 'different ids differ');
 });
 
-test('atlas: parseAtlas validates frames; the shipped atlas has every vehicle type', async () => {
-  const { parseAtlas } = await import('../src/render/atlas.js');
+test('vehicles: every vehicle type and paint draws without error, finite path', async () => {
+  const { drawVehicle, CAR_PAINT } = await import('../src/render/sprites.js');
   const { VEHICLE_TUNING } = await import('../src/entities/vehicle-physics.js');
-  let threw = false;
-  try { parseAtlas({ image: 'a.png', frames: { x: { x: 0, y: 0, w: -1, h: 2 } } }); } catch { threw = true; }
-  assert(threw, 'negative size rejected');
-  const json = parseAtlas(await (await fetch(new URL('../assets/sprites/atlas.json', import.meta.url))).json());
-  for (const type of Object.keys(VEHICLE_TUNING)) assert(json.frames[`car.${type}`], `sprite for ${type}`);
-  assert(json.frames['tree.0'] && json.frames['tree.1'], 'tree sprites');
+  const ctx = document.createElement('canvas').getContext('2d');
+  for (const type of Object.keys(VEHICLE_TUNING)) {
+    for (const color of [undefined, ...Object.keys(CAR_PAINT)]) {
+      drawVehicle(ctx, { x: 10, y: 5, angle: 0.7 }, { type, color, tuning: VEHICLE_TUNING[type] }, { braking: true });
+    }
+  }
+  assertEqual(ctx.getTransform().a, 1, 'transform restored');
+  assertEqual(ctx.shadowBlur, 0, 'glow not left on');
 });

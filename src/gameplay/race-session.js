@@ -76,7 +76,7 @@ export function corridorChunks(waypoints, marginM) {
  *   streamer: { pin: (keys: string[]) => Promise<void>, unpin: () => void },
  *   records: ReturnType<import('./records.js').createRecords>,
  *   placeCar: (x: number, y: number, angle: number) => void,
- *   vehicleType?: string, the player's car type (rivals drive the same)
+ *   vehicleType?: string | (() => string), the player's car type (rivals drive the same)
  *   loadTour?: (id: string) => Promise<any>, a tour's pre-computed route (static region)
  *   tourSaves?: ReturnType<import('./tour-save.js').createTourSaves>,
  *   config?: typeof SESSION_CONFIG,
@@ -95,6 +95,7 @@ export function createRaceSession({
   /** The player's car, as last given to step() (saved when leaving a tour). */
   let playerCar = null;
   const toGeo = (x, y) => projection.toGeo(x, y);
+  const typeNow = () => (typeof vehicleType === 'function' ? vehicleType() : vehicleType);
 
   const session = {
     markers,
@@ -211,11 +212,12 @@ export function createRaceSession({
       a.race = createRace({ checkpoints: a.checkpoints, laps });
       a.result = null;
       const count = a.def.rivals ?? config.rivals;
-      const tuning = VEHICLE_TUNING[vehicleType] || VEHICLE_TUNING.compact;
+      const vehicle = typeNow();
+      const tuning = VEHICLE_TUNING[vehicle] || VEHICLE_TUNING.compact;
       const slots = gridSlots(a.route, count + 1, world.obstacles ? slotFree(world.obstacles, tuning) : undefined);
       const mine = slots[slots.length - 1]; // the player starts at the back
       a.rivals = count > 0
-        ? createRivals({ route: a.route, checkpoints: a.checkpoints, laps, vehicleType, slots: slots.slice(0, count) })
+        ? createRivals({ route: a.route, checkpoints: a.checkpoints, laps, vehicleType: vehicle, slots: slots.slice(0, count) })
         : null;
       rivalCars = a.rivals ? a.rivals.rivals.map((r) => r.car) : NONE;
       a.standings = [];
@@ -235,7 +237,7 @@ export function createRaceSession({
       a.result = null;
       a.rivals = save.rivals.length
         ? createRivals({
-          route: a.route, checkpoints: a.checkpoints, laps, vehicleType,
+          route: a.route, checkpoints: a.checkpoints, laps, vehicleType: typeNow(),
           slots: save.rivals.map((r) => ({ ...this.worldPose(r.car), dist: r.dist })),
         })
         : null;

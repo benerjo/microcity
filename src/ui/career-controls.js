@@ -1,0 +1,181 @@
+/**
+ * Glue between the career and the running game: property markers on the map (stop on
+ * one: Enter buys it or opens its garage), entry fees and prize money of races, police
+ * fines, car damage from impacts, the money line of the HUD and the texts that tell the
+ * player what a race pays or why it is locked.
+ */
+import { modelOf } from '../gameplay/cars.js';
+import { formatMoney, prizeFor, entryFee, raceTier } from '../gameplay/economy.js';
+import { createGarage } from './garage.js';
+
+export const CAREER_UI = {
+  /** Stop within this distance of a property marker, below this speed (m/s). */
+  markerRadiusM: 10,
+  markerMaxSpeed: 9,
+  /** Damage is saved at most this often while driving (seconds). */
+  saveEveryS: 5,
+};
+
+/**
+ * @param {{ career: ReturnType<import('../gameplay/career.js').createCareer>,
+ *   properties: import('../gameplay/properties.js').Property[], races: any[],
+ *   input: ReturnType<import('../core/input.js').createInput>, flash: (text: string, s?: number) => void,
+ *   moneyEl: HTMLElement, garageEl: HTMLElement, onCarChanged: (what: 'switch' | 'tuning') => void }} deps
+ */
+export function createCareerControls({ career, properties, races, input, flash, moneyEl, garageEl, onCarChanged }) {
+  /** Property markers in world meters (set for each game session). */
+  let markers = [];
+  let lastRace = null;
+  let lastResult = null;
+  let dirty = false;
+  let saveIn = 0;
+  let shownMoney = '';
+  const garage = createGarage({ el: garageEl, career, onCarChanged, onClose: () => {} });
+  window.addEventListener('pagehide', () => career.flush());
+
+  function markerAt(car) {
+    if (!car || Math.abs(car.speed) > CAREER_UI.markerMaxSpeed) return null;
+    for (const m of markers) {
+      if (Math.hypot(m.x - car.x, m.y - car.y) <= CAREER_UI.markerRadiusM) return m;
+    }
+    return null;
+  }
+
+  /** Entry fee when a race starts from scratch, prize when it is finished. */
+  function settleRace(s) {
+    const a = s?.mode === 'racing' ? s.active : null;
+    if (!a || !a.race) return;
+    if (a.race !== lastRace) {
+      lastRace = a.race;
+      // A new race object at time 0: started or restarted (a resumed tour keeps its time).
+      if (a.race.time === 0) {
+        const fee = career.payEntry(a.def);
+        if (fee) flash(`Entry fee ${formatMoney(fee)}`, 2);
+      }
+    }
+    if (a.result && a.result !== lastResult) {
+      lastResult = a.result;
+      if (!a.result.busted) a.result.prize = career.finishRace(a.def, a.result.position || 1);
+    }
+  }
+
+  return {
+    get paused() { return garage.open; },
+
+    /** Place the property markers for a game session. @param {{ toWorld: (lat: number, lon: number) => { x: number, y: number } }} projection */
+    setProjection(projection) {
+      markers = properties.map((p) => ({ p, ...projection.toWorld(p.lat, p.lon) }));
+    },
+
+    /** The car the player drives: its vehicle type and its own tuning. */
+    vehicle() {
+      return { type: modelOf(career.current.model).type, tuning: career.tuning() };
+    },
+
+    /**
+     * Every simulation step, after the car moved.
+     * @param {any} session race session @param {any} car @param {number} impact strongest impact (m/s)
+     */
+    update(session, car, dt, impact) {
+      settleRace(session);
+      if (car && impact > 0 && career.damage(impact)) {
+        onCarChanged('tuning');
+        dirty = true;
+      }
+      if (dirty && (saveIn -= dt) <= 0) {
+        career.flush();
+        dirty = false;
+        saveIn = CAREER_UI.saveEveryS;
+      }
+      if (session && session.mode !== 'free') return;
+      const m = input.actionPressed('enter') && markerAt(car);
+      if (!m) return;
+      if (career.owns(m.p.id)) {
+        car.vx = car.vy = car.speed = 0;
+        garage.show(m.p);
+        return;
+      }
+      const why = career.buyProperty(m.p.id);
+      flash(why || `${m.p.name} is yours: a garage for ${m.p.capacity} cars`, 3);
+    },
+
+    /** Busted with `stars`: pay the fine (shown on the race results when racing). */
+    busted(stars, active) {
+      const fine = career.busted(stars);
+      if (active?.result) active.result.fine = fine;
+      return fine;
+    },
+
+    /** '' or why a race cannot start (locked, fee). */
+    canRace(def) {
+      return career.canRace(def, races);
+    },
+
+    /** Prompt text at a race start marker: entry fee, first prize or locked. */
+    raceInfo(def) {
+      const why = career.canRace(def, races);
+      if (why.startsWith('Locked')) return ` · <b>locked</b> (tier ${raceTier(def)})`;
+      const fee = entryFee(def);
+      return `${fee ? ` · fee ${formatMoney(fee)}` : ''} · win ${formatMoney(prizeFor(def, 1))}`;
+    },
+
+    /** One line for the start menu's race list. */
+    menuInfo(def) {
+      if (raceTier(def) > career.openTier(races)) return `tier ${raceTier(def)}, locked`;
+      return `win ${formatMoney(prizeFor(def, 1))}`;
+    },
+
+    /** Prompt at a property marker. */
+    hint(car) {
+      const m = markerAt(car);
+      if (!m) return '';
+      const p = m.p;
+      if (career.owns(p.id)) {
+        return `<b>${p.name}</b> · your garage (${career.carsIn(p.id).length}/${p.capacity} cars) — <b>Enter</b> to open`;
+      }
+      return `<b>${p.name}</b> · ${p.town} · garage for ${p.capacity} cars · ${formatMoney(p.price)} — <b>Enter</b> to buy`;
+    },
+
+    /** Owned properties, as start menu places ("start from there"). */
+    homes() {
+      return properties.filter((p) => career.owns(p.id)).map((p) => ({ label: `🏠 ${p.name}`, lat: p.lat, lon: p.lon }));
+    },
+
+    /** Property markers (camera transform applied). */
+    drawWorld(ctx, rect) {
+      const R = 6;
+      for (const m of markers) {
+        if (m.x + R < rect.minX || m.x - R > rect.maxX || m.y + R < rect.minY || m.y - R > rect.maxY) continue;
+        const mine = career.owns(m.p.id);
+        ctx.fillStyle = mine ? 'rgba(80, 200, 120, 0.25)' : 'rgba(70, 150, 255, 0.25)';
+        ctx.strokeStyle = mine ? '#50c878' : '#4696ff';
+        ctx.lineWidth = 0.6;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, R, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // House: walls and roof.
+        ctx.fillStyle = mine ? '#50c878' : '#4696ff';
+        ctx.fillRect(m.x - 1.6, m.y - 0.6, 3.2, 2.4);
+        ctx.beginPath();
+        ctx.moveTo(m.x - 2.2, m.y - 0.5);
+        ctx.lineTo(m.x, m.y - 2.6);
+        ctx.lineTo(m.x + 2.2, m.y - 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+    },
+
+    /** Money line of the HUD (DOM touched only when it changes). */
+    updateHud(visible) {
+      const cur = career.current;
+      const dmg = cur.damage > 0.005 ? ` · ${Math.round(cur.damage * 100)}% damage` : '';
+      const text = visible ? `${formatMoney(career.money)} · ${modelOf(cur.model).name}${dmg}` : '';
+      if (text === shownMoney) return;
+      shownMoney = text;
+      moneyEl.hidden = !text;
+      moneyEl.textContent = text;
+      moneyEl.classList.toggle('debt', career.money < 0);
+    },
+  };
+}

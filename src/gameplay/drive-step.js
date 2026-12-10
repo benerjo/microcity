@@ -10,10 +10,11 @@ const NONE = Object.freeze([]);
 
 /**
  * @param {{ input: any, car: any, dt: number, races: any, fleet: any, life: any,
- *   raceControls: any, world: any, effects: any, audio: any }} g
+ *   raceControls: any, world: any, effects: any, audio: any,
+ *   onBusted?: (stars: number, active: any) => number }} g onBusted: pays the fine, returns it
  * @returns {number} strongest impact the player took (m/s)
  */
-export function stepDriving({ input, car, dt, races, fleet, life, raceControls, world, effects, audio }) {
+export function stepDriving({ input, car, dt, races, fleet, life, raceControls, world, effects, audio, onBusted }) {
   const grid = world.obstacles;
   const roads = world.list('roads');
   let impact = stepPlayer(input, car, dt, grid, !!races?.frozen);
@@ -33,9 +34,11 @@ export function stepDriving({ input, car, dt, races, fleet, life, raceControls, 
   life.crash(fleet.playerHit, car);
 
   if (ev.busted) {
+    const stars = life.wanted.stars;
     const lost = races?.bust();
     life.bust();
-    raceControls.flash(lost ? 'BUSTED — race lost' : 'BUSTED', 3);
+    const fine = onBusted ? onBusted(stars, lost ? races.active : null) : 0;
+    raceControls.flash((lost ? 'BUSTED — race lost' : 'BUSTED') + (fine ? ` · fine $${fine}` : ''), 3);
   } else if (ev.escaped) {
     raceControls.flash('You lost the police', 2);
   }

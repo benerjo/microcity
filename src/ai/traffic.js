@@ -223,7 +223,7 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
     car.vy = Math.sin(angle) * speed;
     car.speed = speed;
     const color = config.colors[Math.floor(rng.next() * config.colors.length)];
-    if (color && (type === 'compact' || type === 'sedan')) car.sprite = `car.${type}.${color}`;
+    if (color && type !== 'taxi' && type !== 'police') car.color = color;
     car.traffic = true;
     agent.car = car;
     agents.push(agent);

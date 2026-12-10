@@ -1,0 +1,73 @@
+/**
+ * Race money and progression: prize money by position, entry fees, police fines, and the
+ * race tiers unlocked by podiums. Pure (no DOM, no storage).
+ */
+
+export const ECONOMY = {
+  /** Money at the start of a new career. */
+  startMoney: 2500,
+  /** Prize by finishing position (1st, 2nd...) for a tier-1 race; none past the list. */
+  prizes: [1800, 1100, 600, 250],
+  /** Prize and fee multipliers per tier (index = tier). */
+  tierFactor: [0, 1, 2.4, 5],
+  /** Entry fee per tier (index = tier). */
+  entryFees: [0, 0, 400, 1500],
+  /** Tours are long: their prizes are multiplied again. */
+  tourFactor: 6,
+  /** A tier is open after podiums (top 3) on this many different races of the tier below. */
+  unlockPodiums: 2,
+  podium: 3,
+  /** Busted: fine per wanted star (at least one star's worth). */
+  finePerStar: 400,
+};
+
+/** @param {{ tier?: number }} def @returns {number} */
+export function raceTier(def) {
+  return def.tier || 1;
+}
+
+/**
+ * Prize money for finishing at `position` (1-based); 0 when busted or past the prizes.
+ * Alone on the road (no rivals): the winner's prize.
+ * @param {{ tier?: number, tour?: boolean }} def
+ * @param {number | null} position
+ */
+export function prizeFor(def, position) {
+  if (!position) return 0;
+  const base = ECONOMY.prizes[position - 1] || 0;
+  const f = ECONOMY.tierFactor[raceTier(def)] * (def.tour ? ECONOMY.tourFactor : 1);
+  return Math.round((base * f) / 50) * 50;
+}
+
+/** Entry fee of a race. @param {{ tier?: number }} def */
+export function entryFee(def) {
+  return ECONOMY.entryFees[raceTier(def)] || 0;
+}
+
+/** Fine when busted with `stars` wanted stars. */
+export function fineFor(stars) {
+  return ECONOMY.finePerStar * Math.max(1, Math.round(stars));
+}
+
+/**
+ * Highest tier open: tier n + 1 opens once the player made the podium on
+ * `unlockPodiums` different races of tier n.
+ * @param {{ tier?: number, id: string }[]} races catalog of the map
+ * @param {Record<string, number>} bestPositions race id -> best finishing position
+ */
+export function openTier(races, bestPositions) {
+  let tier = 1;
+  for (;;) {
+    const ofTier = races.filter((r) => raceTier(r) === tier);
+    const podiums = ofTier.filter((r) => (bestPositions[r.id] || Infinity) <= ECONOMY.podium).length;
+    const above = races.some((r) => raceTier(r) > tier);
+    if (!above || podiums < Math.min(ECONOMY.unlockPodiums, ofTier.length)) return tier;
+    tier++;
+  }
+}
+
+/** "$12,400" (negative: "-$300"). */
+export function formatMoney(v) {
+  const s = Math.abs(Math.round(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${v < 0 ? '-' : ''}$${s}`;
+}

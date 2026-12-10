@@ -29,7 +29,6 @@ import { createMinimap } from './render/minimap.js';
 import { createCarAudio } from './audio/engine-audio.js';
 import { chunkBBox } from './geo/chunks.js';
 import { drawVehicle } from './render/sprites.js';
-import { loadAtlas } from './render/atlas.js';
 import { drawChunkGrid, drawDebugText, drawCollisionDebug, debugLines } from './render/debug.js';
 import { createGeocoder } from './ui/nominatim.js';
 import { createMenu } from './ui/menu.js';
@@ -41,6 +40,9 @@ import { createRecords } from './gameplay/records.js';
 import { createTourSaves } from './gameplay/tour-save.js';
 import { createRaceControls } from './ui/race-controls.js';
 import { createFreeCamera } from './ui/free-camera.js';
+import { createCareer } from './gameplay/career.js';
+import { propertiesFor } from './gameplay/properties.js';
+import { createCareerControls } from './ui/career-controls.js';
 
 export const CONFIG = {
   /** Seconds between two streaming checks (chunks to load/unload). */
@@ -50,7 +52,7 @@ export const CONFIG = {
   playerVehicle: 'compact',
   /** The map: a static region under data/regions/ (tools/fetch_region.py). */
   region: 'cyprus',
-  /** Render resolution cap (device pixels per CSS pixel): beyond 1.5 the pixel-art look
+  /** Render resolution cap (device pixels per CSS pixel): beyond 1.5 the vector drawing
    * gains little and fill cost grows with the square (a 2× screen = 4× the pixels). */
   maxPixelRatio: 1.5,
 };
@@ -59,14 +61,17 @@ const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const fixtureName = params.get('fixture');
 const regionName = params.get('region') || CONFIG.region;
-/** ?vehicle=<type> picks the player's vehicle (until garages exist). */
-const playerVehicle = VEHICLE_TUNING[params.get('vehicle')] ? params.get('vehicle') : CONFIG.playerVehicle;
+/** ?vehicle=<type> overrides the career car (testing a vehicle type). */
+const vehicleParam = VEHICLE_TUNING[params.get('vehicle')] ? params.get('vehicle') : '';
 const trafficOn = params.get('traffic') !== '0';
 const NO_CARS = [];
 /** Races of this map: catalog entries of the region, or of the fixture. */
 const races = racesFor(fixtureName ? `fixture:${fixtureName}` : regionName);
 const records = createRecords();
 const tourSaves = createTourSaves();
+const mapKey = fixtureName ? `fixture:${fixtureName}` : regionName;
+/** A fixture plays a throw-away career (tests and playtests leave the real one alone). */
+const career = createCareer(fixtureName ? null : undefined);
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
 const ctx = canvas.getContext('2d');
@@ -91,15 +96,31 @@ resize();
 
 const input = createInput();
 const wantedHud = createWantedHud(document.getElementById('wanted'));
+const careerControls = createCareerControls({
+  career,
+  properties: propertiesFor(mapKey),
+  races,
+  input,
+  flash: (text, s) => raceControls.flash(text, s),
+  moneyEl: document.getElementById('money'),
+  garageEl: document.getElementById('garage'),
+  onCarChanged: (what) => {
+    const car = state.player;
+    if (!car || vehicleParam) return;
+    const v = careerControls.vehicle();
+    if (what === 'tuning' && v.type === car.type) Object.assign(car.tuning, v.tuning);
+    else state.player = createVehicle(v.type, car.x, car.y, car.angle, v.tuning);
+  },
+});
 const raceControls = createRaceControls({
   input,
-  canEnter: (def) => (def.mode === 'closed' && state.life?.wanted.stars > 0 ? 'Lose the police first' : ''),
+  canEnter: (def) => (def.mode === 'closed' && state.life?.wanted.stars > 0 ? 'Lose the police first' : careerControls.canRace(def)),
   hud: createRaceHud({
     panel: document.getElementById('race-panel'),
     banner: document.getElementById('race-banner'),
     prompt: document.getElementById('race-prompt'),
     results: document.getElementById('race-results'),
-  }),
+  }, { raceInfo: (def) => careerControls.raceInfo(def), hint: (car) => careerControls.hint(car) }),
 });
 const camera = createCamera();
 const effects = createEffects();
@@ -110,7 +131,7 @@ window.addEventListener('keydown', () => audio.start(), { once: true });
 document.addEventListener('visibilitychange', () => audio.setPaused(document.hidden));
 const groundTiles = createGroundTiles({
   background: STYLE.background,
-  drawWorld: (c, r) => { state.drawn = drawGround(c, state.world, r, { showPois: debug, atlas: state.atlas }); },
+  drawWorld: (c, r) => { state.drawn = drawGround(c, state.world, r, { showPois: debug }); },
 });
 
 /** Map data changed in a chunk: re-render the ground tiles over it. */
@@ -137,8 +158,6 @@ const state = {
   /** @type {ReturnType<typeof createVehicle> | null} */
   player: null,
   freeCamera: false,
-  /** Sprite atlas once loaded (procedural fallback until then or if it fails). */
-  atlas: null,
   lastImpact: 0,
   drawn: 0,
   session: 0,
@@ -170,12 +189,13 @@ function getSource() {
 function trySpawnPlayer() {
   if (state.player) return;
   state.world.flushObstacles();
-  const t = VEHICLE_TUNING[playerVehicle];
+  const v = vehicleParam ? { type: vehicleParam, tuning: { ...VEHICLE_TUNING[vehicleParam] } } : careerControls.vehicle();
+  const t = v.tuning;
   const obstacles = state.world.obstacles;
   const spot = findRoadSpawn(state.world.list('roads'), 0, 0,
     (x, y, a) => !boxHitsGrid(obstacles, x, y, a, t.length / 2 + 0.3, t.width / 2 + 0.3));
   if (!spot) return;
-  state.player = createVehicle(playerVehicle, spot.x, spot.y, spot.angle);
+  state.player = createVehicle(v.type, spot.x, spot.y, spot.angle, t);
   camera.snapTo(spot.x, spot.y, viewH);
 }
 
@@ -185,6 +205,7 @@ async function startAt(lat, lon) {
   setStatus('Loading map…');
   state.phase = 'loading';
   state.projection = createProjection({ lat, lon });
+  careerControls.setProjection(state.projection);
   state.world = createWorld({ deferObstacles: true });
   state.player = null;
   state.streamer?.unpin();
@@ -245,7 +266,7 @@ async function startAt(lat, lon) {
     world: state.world,
     streamer,
     records,
-    vehicleType: playerVehicle,
+    vehicleType: () => state.player?.type || CONFIG.playerVehicle,
     loadTour: source.loadTour ? (id) => source.loadTour(id) : null,
     tourSaves,
     placeCar(x, y, angle) {
@@ -319,12 +340,13 @@ let shownSpeed = -1;
 const loop = createLoop({
   update(dt) {
     const u0 = performance.now();
-    if (state.phase !== 'menu') {
+    if (state.phase !== 'menu' && !careerControls.paused) {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
       if (state.player) {
         const impact = stepDriving({ input, car: state.player, dt, races: state.races, fleet: state.fleet, life: state.life,
-          raceControls, world: state.world, effects, audio });
+          raceControls, world: state.world, effects, audio, onBusted: (stars, active) => careerControls.busted(stars, active) });
         if (impact > 0) state.lastImpact = impact;
+        careerControls.update(state.races, state.player, dt, impact);
       }
       else { effects.update(null, dt); audio.update(null); }
       if (input.actionPressed('traffic') && state.fleet) {
@@ -364,13 +386,14 @@ const loop = createLoop({
     const races = state.races;
     const now = performance.now() / 1000;
     raceControls.drawWorld(ctx, races, rect, now);
+    if (races?.mode === 'free') careerControls.drawWorld(ctx, rect);
     // Below the decks, the decks of bridges again (over what passes under), on the decks.
     for (const high of [false, true]) {
       if (high) drawRaisedRoads(ctx, state.world.list('roads'), rect);
-      state.life?.draw(ctx, alpha, rect, state.atlas, now, high);
-      state.fleet?.draw(ctx, races ? races.rivalCars : NO_CARS, alpha, rect, state.atlas, high);
+      state.life?.draw(ctx, alpha, rect, now, high);
+      state.fleet?.draw(ctx, races ? races.rivalCars : NO_CARS, alpha, rect, high);
       if (car && (car.level > 0) === high) {
-        drawVehicle(ctx, pose, car, state.atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });
+        drawVehicle(ctx, pose, car, { braking: car.controls.brake > 0 && car.speed > 0.5 });
       }
     }
     effects.drawParticles(ctx);
@@ -391,6 +414,7 @@ const loop = createLoop({
       minimap.draw(state.world, pose.x, pose.y, pose.angle, now, overlay);
     }
     raceControls.updateHud(races, car, now);
+    careerControls.updateHud(!!car);
     if (state.life) wantedHud.update(state.life.wanted, now);
     const h1 = performance.now();
 
@@ -413,11 +437,6 @@ const loop = createLoop({
 });
 loop.start();
 
-loadAtlas().then((atlas) => {
-  state.atlas = atlas;
-  groundTiles.clear(); // re-render trees as sprites
-}, (err) => console.warn('Sprite atlas unavailable, using procedural sprites:', err));
-
 if (debug) {
   window.__game = {
     state,
@@ -435,6 +454,8 @@ if (debug) {
     get races() { return state.races; },
     get life() { return state.life; },
     records,
+    career,
+    careerControls,
     startAt,
   };
 }
@@ -462,12 +483,12 @@ if (debug) {
 /** Start menu for a static region: quick-start places and an address search bounded to it. */
 function showMenu(source, note) {
   regionBounds = source.region.bbox;
-  menu.setPlaces(source.region.places || [{ label: 'Start', ...source.center }]);
+  menu.setPlaces([...careerControls.homes(), ...(source.region.places || [{ label: 'Start', ...source.center }])]);
   menu.setRaces(races.map((def) => {
     const best = records.get(def.id);
     return {
       title: raceTitle(def),
-      detail: raceKind(def) + (best ? ` · best ${formatTime(best.time)}` : ''),
+      detail: `${raceKind(def)} · ${careerControls.menuInfo(def)}` + (best ? ` · best ${formatTime(best.time)}` : ''),
       // The game starts on the race's start marker (the first waypoint, on a road):
       // the player only has to press Enter.
       onPick: () => menu.pick({ lat: def.waypoints[0][0], lon: def.waypoints[0][1], label: raceTitle(def) }),

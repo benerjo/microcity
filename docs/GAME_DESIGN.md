@@ -15,7 +15,7 @@ island to garage your collection.
 2. **Driving feels good.** Arcade handling with weight, grip and handbrake drifts; every
    car and upgrade changes how it drives.
 3. **Readable top-down view.** Clear roads, a route you can read at speed, fake-3D
-   buildings, punchy sprites.
+   buildings, crisp vector cars.
 4. **Race, earn, invest.** Short races feed a long-term career: cars, upgrades, garages.
 
 ## Core loop
@@ -41,7 +41,7 @@ garages → unlock harder races elsewhere on the island.
   screen center, scaled by `building:levels`/`height`), roofs drawn above vehicles.
 - Sea and water are solid; parks, grass, forests, sand, parking lots, railways,
   bridges/tunnels (layer tag) handled progressively.
-- Trees (`natural=tree`, woods) as sprites; barriers and walls as obstacles.
+- Trees (`natural=tree`, woods) drawn as vector crowns; barriers and walls as obstacles.
 - Minimap with the player, the race route, the next checkpoint, the rivals and nearby
   police.
 
@@ -92,20 +92,23 @@ garages → unlock harder races elsewhere on the island.
   the race is lost and a fine is paid (later, with the economy).
 - A chase can continue after the race; the race finish does not clear the stars.
 
-### Career and economy (later)
-- Prize money by finishing position; entry fees for harder races.
-- **Cars**: buy new cars (compact, hatchback, sedan, sports, supercar…), each with its own
+### Career and economy
+- Prize money by finishing position; entry fees for harder races. Races come in three
+  tiers: a tier opens after podiums in the tier below.
+- **Cars**: buy new cars (hatchback, panel van, saloon, sports coupé), each with its own
   tuning; sell them.
 - **Upgrades**: engine, gearbox, tyres (grip), brakes, weight reduction, visuals.
 - **Properties**: buy properties in towns around the island; each property is a garage
   that stores a number of cars and acts as a home base (start races from there, switch
-  cars). More properties means a bigger collection and more starting points.
+  cars, buy cars, upgrade and repair: the garage screen). More properties means a bigger
+  collection and more starting points.
 - Damage costs money to repair; fines when busted.
 - Save in localStorage: money, owned cars and upgrades, properties, best times.
 
 ### Presentation
 - Camera follows the car and zooms out with speed.
-- Mixed art style: procedural vector map + hand-made sprites for cars.
+- Vector art style, not pixel art: the map, buildings, cars, trees and pedestrians are
+  all drawn as vector shapes (no bitmap sprites).
 - Procedural engine sound (pitch by RPM), tire screech, crash, countdown beeps with
   Web Audio, police siren.
 - HUD: speed, race position, lap, timer, money, wanted stars, minimap (with nearby

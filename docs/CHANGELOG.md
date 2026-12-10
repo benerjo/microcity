@@ -3,6 +3,38 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## Vector art style (2026-12-10)
+
+- The game is drawn in vector, not pixel art: the pixel-art atlas (`assets/sprites/`,
+  `tools/make_sprites.py`, `render/atlas.js`) is removed. Cars are vector drawings with
+  a silhouette per type (`render/sprites.js`), colored by name (rivals and traffic);
+  trees are vector crowns (`render/ground.js`). Render cost unchanged (~0.7 ms a frame on
+  the Paris fixture).
+
+## M8 — Career & economy (2026-12-10)
+
+- Money: start with $2,500. Prizes by position ($1,800 / 1,100 / 600 / 250 in tier 1,
+  ×2.4 in tier 2, ×5 in tier 3, tours ×6 again: $54,000 for winning the Tour of Cyprus),
+  entry fees ($0 / 400 / 1,500 by tier, paid at each start or restart), police fines
+  ($400 per star, shown on the BUSTED results). Money on the HUD under the wanted stars.
+- Tiers: 4 tier-1 races (the town sprints and the Larnaca coast), 4 tier-2, 3 tier-3
+  (Famagusta, Kyrenia, the tour). A tier opens after podiums on 2 races of the tier
+  below; locked races say so at their marker and in the start menu.
+- Cars (`gameplay/cars.js`): hatchback (starter, $4,000), panel van ($5,000), saloon
+  ($14,000), sports coupé ($38,000), on the existing vehicle types. Five upgrades with 3
+  levels each change the physics (e.g. engine level 1 on the saloon: 166 → 172 km/h).
+  Rivals drive the player's vehicle type.
+- Damage from impacts above 4 m/s (wall at 36 / 72 / 101 km/h: 6 / 18 / 27 %) slows the
+  car (up to −25 % top speed and acceleration); repaired at a garage.
+- Properties (`gameplay/properties.js`): one garage per town ($8,000 Famagusta to
+  $34,000 Limassol, 2 to 5 cars). Stop on the marker: Enter buys it, then opens the
+  garage screen (`ui/garage.js`): repair and upgrade the driven car, drive or sell the
+  cars parked there, buy new cars into it. Owned garages are start places in the menu.
+- Career saved in localStorage (`microcity.career.v1`); fixtures play a throw-away one.
+- Checked on the Paris fixture: race won ($1,800 paid), busted in a race ($800 fine for 2
+  stars on the results), garage bought, repair, saloon bought and driven, engine
+  upgraded; on Cyprus: tiers locked in the menu and at the markers. No console error.
+
 ## M7 — Pedestrians & police (2026-12-10)
 
 - Race list in the start menu (follow-up): one button per race of the region (title from

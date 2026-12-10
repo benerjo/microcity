@@ -1,0 +1,205 @@
+/**
+ * The player's career: money, owned cars (with upgrades and damage), properties, race
+ * results, saved in localStorage after every change. No DOM.
+ *
+ * Cars: the one being driven has `garage: null`; the others are parked in a property
+ * (`garage: <property id>`), at most `capacity` per property. A car is bought into the
+ * garage the player stands in, and switching swaps the driven car with a parked one.
+ * Operations return '' or the reason they were refused.
+ */
+import { CAR_MODELS, UPGRADES, modelOf, noUpgrades, upgradeCost, sellPrice, repairCost, impactDamage, tuningOf } from './cars.js';
+import { ECONOMY, prizeFor, entryFee, fineFor, openTier, raceTier } from './economy.js';
+import { propertyOf, PROPERTIES } from './properties.js';
+
+export const CAREER_KEY = 'microcity.career.v1';
+
+/** A new career: the starter car (the cheapest model), the starting money. */
+export function newCareer() {
+  const starter = CAR_MODELS.reduce((a, b) => (b.price < a.price ? b : a));
+  return {
+    version: 1,
+    money: ECONOMY.startMoney,
+    cars: [{ id: 1, model: starter.id, upgrades: noUpgrades(), damage: 0, garage: null }],
+    nextCarId: 2,
+    properties: [],
+    /** race id -> best finishing position */
+    bestPositions: {},
+    earned: 0,
+  };
+}
+
+/**
+ * @param {{ getItem: (k: string) => string|null, setItem: (k: string, v: string) => void } | null} [storage]
+ * @param {import('./properties.js').Property[]} [properties]
+ */
+export function createCareer(storage = globalThis.localStorage || null, properties = PROPERTIES) {
+  let data = load();
+
+  function load() {
+    try {
+      const d = JSON.parse(storage?.getItem(CAREER_KEY) || 'null');
+      if (d && d.version === 1 && Array.isArray(d.cars) && d.cars.some((c) => c.garage === null)) return d;
+    } catch { /* new career */ }
+    return newCareer();
+  }
+  function save() {
+    try { storage?.setItem(CAREER_KEY, JSON.stringify(data)); } catch { /* not saved */ }
+  }
+  const owned = (pid) => data.properties.includes(pid);
+  const carsIn = (pid) => data.cars.filter((c) => c.garage === pid);
+  const pay = (amount) => {
+    if (data.money < amount) return `Not enough money (${amount - data.money} short)`;
+    data.money -= amount;
+    return '';
+  };
+
+  const career = {
+    get money() { return data.money; },
+    get cars() { return data.cars; },
+    get properties() { return data.properties; },
+    get bestPositions() { return data.bestPositions; },
+    /** The car being driven. */
+    get current() { return data.cars.find((c) => c.garage === null); },
+    /** Physics of the car being driven (model, upgrades, damage). */
+    tuning() { return tuningOf(this.current); },
+    owns: owned,
+    carsIn,
+    /** Free places in a property (0 if not owned). */
+    space(pid) {
+      const p = propertyOf(pid, properties);
+      return p && owned(pid) ? p.capacity - carsIn(pid).length : 0;
+    },
+
+    buyProperty(pid) {
+      const p = propertyOf(pid, properties);
+      if (!p) return 'Unknown property';
+      if (owned(pid)) return 'Already yours';
+      const why = pay(p.price);
+      if (why) return why;
+      data.properties.push(pid);
+      save();
+      return '';
+    },
+
+    /** Buy a new car, parked in property `pid`. */
+    buyCar(modelId, pid) {
+      const m = modelOf(modelId);
+      if (this.space(pid) <= 0) return 'No free place in this garage';
+      const why = pay(m.price);
+      if (why) return why;
+      data.cars.push({ id: data.nextCarId++, model: m.id, upgrades: noUpgrades(), damage: 0, garage: pid });
+      save();
+      return '';
+    },
+
+    /** Sell a car parked in a garage (not the one being driven). */
+    sellCar(carId) {
+      const car = data.cars.find((c) => c.id === carId);
+      if (!car) return 'Unknown car';
+      if (car.garage === null) return 'You are driving it';
+      data.money += sellPrice(car);
+      data.cars.splice(data.cars.indexOf(car), 1);
+      save();
+      return '';
+    },
+
+    /** Drive a car parked in `pid`: the current car takes its place. */
+    switchTo(carId) {
+      const car = data.cars.find((c) => c.id === carId);
+      if (!car || car.garage === null) return 'Not in a garage';
+      const cur = this.current;
+      cur.garage = car.garage;
+      car.garage = null;
+      save();
+      return '';
+    },
+
+    /** Next level of an upgrade on the car being driven. */
+    upgrade(kind) {
+      if (!UPGRADES[kind]) return 'Unknown upgrade';
+      const car = this.current;
+      const cost = upgradeCost(car.model, car.upgrades[kind] || 0);
+      if (cost === null) return 'Already at the top level';
+      const why = pay(cost);
+      if (why) return why;
+      car.upgrades[kind] = (car.upgrades[kind] || 0) + 1;
+      save();
+      return '';
+    },
+
+    /** Repair the car being driven. */
+    repair() {
+      const cost = repairCost(this.current);
+      if (!cost) return 'Nothing to repair';
+      const why = pay(cost);
+      if (why) return why;
+      this.current.damage = 0;
+      save();
+      return '';
+    },
+
+    /**
+     * Impact on the driven car (m/s). Not saved here: damage is saved with the next
+     * change, or by `flush()` (races end, leaving the page).
+     * @returns {boolean} the damage changed
+     */
+    damage(speed) {
+      const d = impactDamage(speed);
+      if (d <= 0) return false;
+      const car = this.current;
+      car.damage = Math.min(1, car.damage + d);
+      return true;
+    },
+    flush: save,
+
+    /** Highest race tier open. @param {{ id: string, tier?: number }[]} races */
+    openTier(races) {
+      return openTier(races, data.bestPositions);
+    },
+
+    /** '' or why the race cannot start (locked tier, entry fee). */
+    canRace(def, races) {
+      if (raceTier(def) > this.openTier(races)) {
+        return `Locked: podium ${ECONOMY.unlockPodiums} tier-${raceTier(def) - 1} races first`;
+      }
+      const fee = entryFee(def);
+      return fee > data.money ? `Entry fee $${fee}: not enough money` : '';
+    },
+
+    /** Pay the entry fee of a race being started. */
+    payEntry(def) {
+      const fee = entryFee(def);
+      data.money -= fee;
+      save();
+      return fee;
+    },
+
+    /**
+     * A race was finished at `position` (null: busted): prize money, best position.
+     * @returns {number} prize paid
+     */
+    finishRace(def, position) {
+      const prize = prizeFor(def, position);
+      data.money += prize;
+      data.earned += prize;
+      if (position && position < (data.bestPositions[def.id] || Infinity)) data.bestPositions[def.id] = position;
+      save();
+      return prize;
+    },
+
+    /** Busted with `stars`: the fine (money may go below zero). */
+    busted(stars) {
+      const fine = fineFor(stars);
+      data.money -= fine;
+      save();
+      return fine;
+    },
+
+    /** Start again from scratch. */
+    reset() {
+      data = newCareer();
+      save();
+    },
+  };
+  return career;
+}

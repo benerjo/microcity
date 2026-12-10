@@ -1,0 +1,37 @@
+/**
+ * Properties for sale around the island. Each one is a garage holding `capacity` cars
+ * and a home base: the start menu offers to start there, and stopping on its marker
+ * opens the garage screen (switch, sell, repair and upgrade cars, buy new ones).
+ * Positions are on a drivable road (the car stops on the marker).
+ */
+
+/**
+ * @typedef {{ id: string, region: string, town: string, name: string, lat: number, lon: number,
+ *   price: number, capacity: number }} Property
+ */
+
+/** @type {Property[]} */
+export const PROPERTIES = [
+  { id: 'famagusta-lockup', region: 'cyprus', town: 'Famagusta', name: 'Old town lock-up', lat: 35.12511, lon: 33.94109, price: 8000, capacity: 2 },
+  { id: 'kyrenia-garage', region: 'cyprus', town: 'Kyrenia', name: 'Harbour garage', lat: 35.34000, lon: 33.31909, price: 12000, capacity: 2 },
+  { id: 'larnaca-garage', region: 'cyprus', town: 'Larnaca', name: 'Stasinou garage', lat: 34.91700, lon: 33.63592, price: 15000, capacity: 3 },
+  { id: 'paphos-workshop', region: 'cyprus', town: 'Paphos', name: 'Workshop', lat: 34.75697, lon: 32.41306, price: 18000, capacity: 3 },
+  { id: 'nicosia-garage', region: 'cyprus', town: 'Nicosia', name: 'Tylliria Square garage', lat: 35.17267, lon: 33.36497, price: 26000, capacity: 4 },
+  { id: 'limassol-villa', region: 'cyprus', town: 'Limassol', name: 'Seaside villa', lat: 34.67498, lon: 33.04416, price: 34000, capacity: 5 },
+  // Test fixture (Paris, Marais)
+  { id: 'fixture-garage', region: 'fixture:paris-small', town: 'Marais', name: 'Marais garage', lat: 48.85583, lon: 2.36850, price: 3000, capacity: 2 },
+];
+
+/**
+ * Properties of a map.
+ * @param {string} region static region name or "fixture:<name>"
+ * @param {Property[]} [list]
+ */
+export function propertiesFor(region, list = PROPERTIES) {
+  return list.filter((p) => p.region === region);
+}
+
+/** @param {string} id @param {Property[]} [list] @returns {Property | null} */
+export function propertyOf(id, list = PROPERTIES) {
+  return list.find((p) => p.id === id) || null;
+}
