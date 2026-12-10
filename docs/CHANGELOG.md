@@ -3,6 +3,35 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M6 — Rivals & traffic (2026-12-10)
+
+- AI driving (`ai/driver.js`): pure-pursuit steering, speed targets, per-route speed
+  profile (corner radius → grip limit, braking curves backwards) and racing line (inside
+  of corners, spread ±30 m, kept off the road edges).
+- Rivals (`ai/rivals.js`): 3 per race on a start grid behind the line (the player last),
+  colored sprites, racing line + own lane, overtaking side step around slower cars, rubber
+  banding on the gap to the player, stuck/lost recovery, own checkpoints and laps via
+  `race.js`; leave the map 4 s after finishing (stopped on the line they blocked the
+  others). Live position in the HUD (`2nd/4`), finishing place and standings table in the
+  results, rival dots on the minimap.
+- Vehicle vs vehicle collisions (`world/vehicle-contacts.js`): OBB vs OBB, separation by
+  mass, restitution and friction impulses, spin; sparks, shake and sound for the player.
+- Civilian traffic (`ai/traffic.js`, `ai/fleet.js`): 14 cars around the player on the
+  road graph, left-hand traffic in Cyprus, one-way streets, turn slow-downs, car
+  following, junction priority, spawn/despawn out of sight; `T` toggles it,
+  `?traffic=0` starts without. Color variants of the compact and sedan sprites.
+- Verified: 138 tests pass (new: driver, vehicle contacts, traffic, rivals in the race
+  session). Autopilot runs in the game: fixture race rivals finish in 76–82 s (player
+  autopilot 101 s, 4th); Limassol old town circuit (2 × 2.7 km) rivals finish in
+  250–260 s; traffic in Limassol drives 1.5–2.2 m left of the center on two-way roads,
+  centered on one-way ones. 0.05 ms per simulation step with 3 rivals + 14 traffic cars.
+  No console errors.
+- Found in playtests: a traffic car yielding at a junction to a player that does not move
+  deadlocks; traffic now backs up after 5 s blocked in sight and despawns out of sight.
+- Decisions: rivals drive the player's car type (fair race, colors differ); positions by
+  checkpoints passed, then distance to the next gate (robust on loops); traffic runs in
+  street races and free roam alike until race modes (M7) close the roads.
+
 ## M5 — Road graph & first races (2026-12-10)
 
 - Road graph (`osm/roadgraph.js`) built from the world's de-duplicated roads, so ways of

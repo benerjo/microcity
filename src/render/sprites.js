@@ -68,14 +68,16 @@ export function drawCar(ctx, pose, size, colors, state = {}) {
  * Draw a vehicle (shadow, body, brake lights).
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ x: number, y: number, angle: number }} pose interpolated pose
- * @param {{ type: string, tuning: { length: number, width: number } }} vehicle
+ * @param {{ type: string, sprite?: string, tuning: { length: number, width: number } }} vehicle
+ *   sprite: atlas frame of a color variant (e.g. car.sedan.green), else car.<type>
  * @param {any} atlas loaded atlas or null
  * @param {{ braking?: boolean }} [state]
  */
 export function drawVehicle(ctx, pose, vehicle, atlas, state = {}) {
   const L = vehicle.tuning.length;
   const W = vehicle.tuning.width;
-  if (!atlas || !atlas.frames[`car.${vehicle.type}`]) {
+  const frame = vehicle.sprite && atlas?.frames[vehicle.sprite] ? vehicle.sprite : `car.${vehicle.type}`;
+  if (!atlas || !atlas.frames[frame]) {
     drawCar(ctx, pose, vehicle.tuning, CAR_COLORS[vehicle.type] || CAR_COLORS.player, state);
     return;
   }
@@ -88,7 +90,7 @@ export function drawVehicle(ctx, pose, vehicle, atlas, state = {}) {
   ctx.fill();
   ctx.restore();
 
-  drawSprite(ctx, atlas, `car.${vehicle.type}`, pose.x, pose.y, pose.angle, L, W);
+  drawSprite(ctx, atlas, frame, pose.x, pose.y, pose.angle, L, W);
 
   if (state.braking) {
     ctx.save();

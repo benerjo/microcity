@@ -120,6 +120,7 @@ garages → unlock harder races elsewhere on the island.
 | Handbrake | `Space` |
 | Start a race (stopped on a flag) | `Enter` |
 | Restart race / leave race | `R` / `Backspace` |
+| Civilian traffic on / off | `T` |
 | Map / pause | `M` / `Esc` |
 | Mute sound | `N` |
 

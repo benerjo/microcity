@@ -12,7 +12,7 @@ import { drawMarkers, drawRaceWorld, drawDirectionArrow } from '../render/race-r
 export function createRaceControls({ input, hud }) {
   /** Race to enter as soon as there is a session and a car (?race=). */
   let pending = null;
-  const overlay = { route: null, gate: null, markers: null };
+  const overlay = { route: null, gate: null, markers: null, cars: null };
 
   /** The race being driven (not finished), or null. */
   const running = (s) => (s?.active?.race && s.active.race.phase !== 'finished' ? s.active : null);
@@ -46,8 +46,9 @@ export function createRaceControls({ input, hud }) {
      * Race keys and the race step: call after the car moved this step.
      * @param {ReturnType<import('../gameplay/race-session.js').createRaceSession> | null} s
      * @param {any} car @param {number} dt
+     * @param {any[]} [others] every car on the map (rivals avoid them)
      */
-    update(s, car, dt) {
+    update(s, car, dt, others) {
       if (!s || !car) return;
       if (pending) {
         const def = pending;
@@ -64,7 +65,7 @@ export function createRaceControls({ input, hud }) {
         const finished = s.active.race.phase === 'finished';
         if (input.actionPressed('leave')) return s.leave();
         if (input.actionPressed('restart') || (finished && input.actionPressed('enter'))) return s.restart();
-        const ev = s.step(car.prevX, car.prevY, car.x, car.y, dt);
+        const ev = s.step(car, dt, others);
         if (ev) onEvent(ev, s);
       }
     },
@@ -89,7 +90,13 @@ export function createRaceControls({ input, hud }) {
       overlay.route = a ? a.route : null;
       overlay.gate = a ? a.checkpoints[a.race.next] : null;
       overlay.markers = s?.mode === 'free' ? s.markers : null;
+      overlay.cars = s?.mode === 'racing' ? s.rivalCars : null;
       return overlay;
+    },
+
+    /** Banner message (e.g. "Traffic off"). */
+    flash(text, seconds = 1.5) {
+      hud.flash(text, seconds);
     },
 
     updateHud(s, car, now) {

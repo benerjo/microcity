@@ -5,12 +5,19 @@
  *
  * Modes: free (driving around, markers shown) → preparing (chunks loading, car held)
  * → racing (countdown, running, finished) → free again on leave().
+ *
+ * Rivals (ai/rivals.js) line up on the start grid with the player (at the back) and are
+ * stepped with the race; `active.standings` ranks everyone live.
  */
 import { buildRoadGraph } from '../osm/roadgraph.js';
 import { buildRaceRoute, placeCheckpoints, pointAt, routeName } from './race-route.js';
 import { createRace, stepRace } from './race.js';
 import { chunkIndex, chunkKey } from '../geo/chunks.js';
 import { METERS_PER_DEGREE } from '../geo/projection.js';
+import { createRivals, stepRivals, gridSlots, slotFree, standings, raceProgress, RIVAL_CONFIG } from '../ai/rivals.js';
+import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
+
+const NONE = Object.freeze([]);
 
 export const SESSION_CONFIG = {
   /** Drive within this distance of a start marker to be offered the race (meters). */
@@ -20,6 +27,8 @@ export const SESSION_CONFIG = {
   /** Chunks loaded around the waypoints' bounding box before routing (meters). */
   corridorMarginM: 400,
   maxCorridorChunks: 160,
+  /** Rivals per race (a race definition can override with `rivals`). */
+  rivals: RIVAL_CONFIG.count,
 };
 
 /**
@@ -47,19 +56,21 @@ export function corridorChunks(waypoints, marginM) {
  * @param {{
  *   races: import('./race-catalog.js').RaceDef[],
  *   projection: { toWorld: (lat: number, lon: number) => { x: number, y: number } },
- *   world: { list: (g: string) => any[], flushObstacles: (ms?: number) => number },
+ *   world: { list: (g: string) => any[], flushObstacles: (ms?: number) => number, obstacles: any },
  *   streamer: { pin: (keys: string[]) => Promise<void>, unpin: () => void },
  *   records: ReturnType<import('./records.js').createRecords>,
  *   placeCar: (x: number, y: number, angle: number) => void,
+ *   vehicleType?: string, the player's car type (rivals drive the same)
  *   config?: typeof SESSION_CONFIG,
  * }} deps
  */
-export function createRaceSession({ races, projection, world, streamer, records, placeCar, config = SESSION_CONFIG }) {
+export function createRaceSession({ races, projection, world, streamer, records, placeCar, vehicleType = 'compact', config = SESSION_CONFIG }) {
   const markers = races.map((def) => {
     const p = projection.toWorld(def.waypoints[0][0], def.waypoints[0][1]);
     return { def, x: p.x, y: p.y };
   });
   let token = 0;
+  let rivalCars = NONE;
 
   const session = {
     markers,
@@ -101,7 +112,7 @@ export function createRaceSession({ races, projection, world, streamer, records,
       const mine = ++token;
       this.mode = 'preparing';
       this.error = '';
-      this.active = { def, name: def.town, route: null, checkpoints: [], race: null, start: null, best: records.get(def.id), result: null };
+      this.active = { def, name: def.town, route: null, checkpoints: [], race: null, start: null, best: records.get(def.id), result: null, rivals: null, standings: [], position: 1 };
       const keys = corridorChunks(def.waypoints, config.corridorMarginM);
       if (keys.length > config.maxCorridorChunks) return this.fail('Race area too large', mine);
       await streamer.pin(keys);
@@ -134,9 +145,25 @@ export function createRaceSession({ races, projection, world, streamer, records,
     restart() {
       const a = this.active;
       if (this.mode !== 'racing' || !a) return;
-      a.race = createRace({ checkpoints: a.checkpoints, laps: a.def.type === 'circuit' ? a.def.laps || 1 : 1 });
+      const laps = a.def.type === 'circuit' ? a.def.laps || 1 : 1;
+      a.race = createRace({ checkpoints: a.checkpoints, laps });
       a.result = null;
-      placeCar(a.start.x, a.start.y, Math.atan2(a.start.dirY, a.start.dirX));
+      const count = a.def.rivals ?? config.rivals;
+      const tuning = VEHICLE_TUNING[vehicleType] || VEHICLE_TUNING.compact;
+      const slots = gridSlots(a.route, count + 1, world.obstacles ? slotFree(world.obstacles, tuning) : undefined);
+      const mine = slots[slots.length - 1]; // the player starts at the back
+      a.rivals = count > 0
+        ? createRivals({ route: a.route, checkpoints: a.checkpoints, laps, vehicleType, slots: slots.slice(0, count) })
+        : null;
+      rivalCars = a.rivals ? a.rivals.rivals.map((r) => r.car) : NONE;
+      a.standings = [];
+      a.position = count + 1;
+      placeCar(mine.x, mine.y, mine.angle);
+    },
+
+    /** Rival cars of the current race (empty if none; same array until restart). */
+    get rivalCars() {
+      return this.mode === 'racing' ? rivalCars : NONE;
     },
 
     /** Stop racing (or preparing), back to free driving. */
@@ -148,21 +175,37 @@ export function createRaceSession({ races, projection, world, streamer, records,
     },
 
     /**
-     * One fixed step of the race.
+     * One fixed step of the race: the player's race state (from the car's previous and
+     * current position), the rivals (they keep racing after the player finished), the
+     * standings.
+     * @param {{ prevX: number, prevY: number, x: number, y: number }} car player
+     * @param {number} dt
+     * @param {any[]} [others] every car on the map (rivals avoid them)
      * @returns {null | 'go' | 'checkpoint' | 'lap' | 'finish' | 'missed'}
      */
-    step(px, py, x, y, dt) {
+    step(car, dt, others = []) {
       if (this.mode !== 'racing') return null;
       const a = this.active;
-      const ev = stepRace(a.race, px, py, x, y, dt);
+      const frozen = this.frozen;
+      const ev = stepRace(a.race, car.prevX, car.prevY, car.x, car.y, dt);
+      if (a.rivals) {
+        stepRivals(a.rivals, {
+          dt, frozen, grid: world.obstacles, others, player: car,
+          playerProgress: raceProgress(a.race, car.x, car.y),
+        });
+      }
+      a.standings = standings({ race: a.race, x: car.x, y: car.y }, a.rivals);
+      if (a.rivals && rivalCars.some((c) => c.gone)) rivalCars = rivalCars.filter((c) => !c.gone);
+      a.position = a.standings.findIndex((row) => row.who === 'player') + 1;
       if (ev === 'finish') {
         const r = a.race;
         const { isBest, previous } = records.submit(a.def.id, { time: r.time, splits: r.splits, lapTimes: r.lapTimes });
-        a.result = { time: r.time, lapTimes: r.lapTimes.slice(), isBest, previous };
+        a.result = { time: r.time, lapTimes: r.lapTimes.slice(), isBest, previous, position: a.position };
         a.best = records.get(a.def.id);
       }
       return ev;
     },
+
 
     /** Split time minus the record's at the last checkpoint crossed, or null. */
     lastDelta() {

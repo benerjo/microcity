@@ -4,14 +4,7 @@ What is left to do. Each milestone ends with a runnable, playtested game. When a
 is implemented **and** verified (tests pass, playtest OK), move its items to
 `CHANGELOG.md` and remove it from here. Estimates assume part-time work with Claude Code.
 
-## M6 — Rivals & traffic (≈ 5 days)  ← next
-- [ ] AI rivals: racing line along the route, corner braking, overtaking,
-      difficulty-tuned rubber banding, live race positions in the HUD
-- [ ] Vehicle vs vehicle collisions (OBB vs OBB with impulses)
-- [ ] Optional civilian traffic: lane following on the correct side, oneway,
-      car-following, spawn/despawn around the player
-
-## M7 — Pedestrians & police (≈ 1 week)
+## M7 — Pedestrians & police (≈ 1 week)  ← next
 - [ ] Pedestrian sprites with walk animation, sidewalk/footway navigation, crossings
 - [ ] Pedestrians flee from fast/reckless cars, can be hit (knockback)
 - [ ] Wanted level rules (speeding/racing near police, crashes, hitting pedestrians,
@@ -33,6 +26,10 @@ is implemented **and** verified (tests pass, playtest OK), move its items to
 - [ ] Damage and repair costs, fines when busted; save/load in localStorage
 
 ## M9 — Polish & release (≈ 1 week)
+- [ ] Split `main.js` (~450 lines, over the ~400 guideline): bootstrap and loading apart
+      from the frame loop
+- [ ] Rival difficulty per race tier (skills, rubber band), tuned against human laps;
+      traffic lights or stop signs if junction priority feels too polite
 - [ ] Main menu, pause menu, settings (volume, key rebinding), credits
 - [ ] Balance pass: car types, upgrades, prize money, race difficulty
 - [ ] Edge cases: map data missing or failing to load, offline play (service worker?)

@@ -3,7 +3,7 @@
  *
  * URL params: lat, lon (skip menu), fixture=<name> (offline data instead of the region),
  * region=<name> (another region of data/regions/), vehicle=<type>, race=<id> (start at a race
- * and enter it), debug=1.
+ * and enter it), traffic=0 (no civilian traffic; T toggles it), debug=1.
  * Debug: C toggles a free camera (arrows/WASD to pan, wheel or +/- to zoom).
  */
 import { createLoop } from './core/loop.js';
@@ -13,9 +13,11 @@ import { createFixtureSource, createStaticSource, loadFixture } from './osm/sour
 import { createParser } from './osm/parser-client.js';
 import { createWorld } from './world/world.js';
 import { createStreamer, STREAM_CONFIG } from './world/streamer.js';
-import { boxHitsGrid, resolveVehicleCollisions, IMPACT } from './world/collision.js';
+import { boxHitsGrid, IMPACT } from './world/collision.js';
 import { findRoadSpawn } from './world/spawn.js';
-import { createVehicle, stepVehicle, lerpTransform, resetVehicle, VEHICLE_TUNING } from './entities/vehicle-physics.js';
+import { createVehicle, lerpTransform, resetVehicle, VEHICLE_TUNING } from './entities/vehicle-physics.js';
+import { stepPlayer } from './entities/player.js';
+import { createFleet } from './ai/fleet.js';
 import { createCamera } from './render/camera.js';
 import { drawGround, STYLE } from './render/ground.js';
 import { createGroundTiles } from './render/ground-tiles.js';
@@ -26,7 +28,7 @@ import { createCarAudio } from './audio/engine-audio.js';
 import { chunkBBox } from './geo/chunks.js';
 import { drawVehicle } from './render/sprites.js';
 import { loadAtlas } from './render/atlas.js';
-import { drawChunkGrid, drawDebugText, drawCollisionDebug } from './render/debug.js';
+import { drawChunkGrid, drawDebugText, drawCollisionDebug, debugLines } from './render/debug.js';
 import { createGeocoder } from './ui/nominatim.js';
 import { createMenu } from './ui/menu.js';
 import { createRaceHud } from './ui/race-hud.js';
@@ -34,6 +36,7 @@ import { racesFor } from './gameplay/race-catalog.js';
 import { createRaceSession } from './gameplay/race-session.js';
 import { createRecords } from './gameplay/records.js';
 import { createRaceControls } from './ui/race-controls.js';
+import { createFreeCamera } from './ui/free-camera.js';
 
 export const CONFIG = {
   /** Seconds between two streaming checks (chunks to load/unload). */
@@ -46,9 +49,6 @@ export const CONFIG = {
   /** Render resolution cap (device pixels per CSS pixel): beyond 1.5 the pixel-art look
    * gains little and fill cost grows with the square (a 2× screen = 4× the pixels). */
   maxPixelRatio: 1.5,
-  /** Free camera pan speed in screen pixels per second. */
-  panSpeed: 700,
-  zoomStep: 1.15,
 };
 
 const params = new URLSearchParams(location.search);
@@ -57,6 +57,8 @@ const fixtureName = params.get('fixture');
 const regionName = params.get('region') || CONFIG.region;
 /** ?vehicle=<type> picks the player's vehicle (until garages exist). */
 const playerVehicle = VEHICLE_TUNING[params.get('vehicle')] ? params.get('vehicle') : CONFIG.playerVehicle;
+const trafficOn = params.get('traffic') !== '0';
+const NO_CARS = [];
 /** Races of this map: catalog entries of the region, or of the fixture. */
 const races = racesFor(fixtureName ? `fixture:${fixtureName}` : regionName);
 const records = createRecords();
@@ -132,6 +134,8 @@ const state = {
   session: 0,
   /** @type {ReturnType<typeof createRaceSession> | null} */
   races: null,
+  /** @type {ReturnType<typeof createFleet> | null} AI cars: traffic, collisions */
+  fleet: null,
 };
 
 function setStatus(text) {
@@ -174,6 +178,8 @@ async function startAt(lat, lon) {
   state.streamer?.unpin();
   state.streamer = null;
   state.races = null;
+  state.fleet?.clear();
+  state.fleet = createFleet({ region: fixtureName ? `fixture:${fixtureName}` : regionName, traffic: trafficOn });
   state.parser?.dispose();
   state.parser = null;
   groundTiles.clear();
@@ -225,8 +231,10 @@ async function startAt(lat, lon) {
     world: state.world,
     streamer,
     records,
+    vehicleType: playerVehicle,
     placeCar(x, y, angle) {
       resetVehicle(state.player, x, y, angle);
+      state.fleet.clearAround(x, y);
       camera.x = x;
       camera.y = y;
     },
@@ -283,39 +291,21 @@ const menu = createMenu({
   },
 });
 
-canvas.addEventListener('wheel', (e) => {
-  if (!state.freeCamera && state.player) return;
-  e.preventDefault();
-  camera.zoomBy(e.deltaY < 0 ? CONFIG.zoomStep : 1 / CONFIG.zoomStep);
-}, { passive: false });
+const freeCamera = createFreeCamera({ canvas, camera, input, active: () => state.freeCamera || !state.player });
 
-function updateFreeCamera(dt) {
-  const speed = (CONFIG.panSpeed * dt * (input.action('fast') ? 3 : 1)) / camera.zoom;
-  if (input.action('left')) camera.x -= speed;
-  if (input.action('right')) camera.x += speed;
-  if (input.action('accelerate')) camera.y -= speed;
-  if (input.action('brake')) camera.y += speed;
-  if (input.action('zoomIn')) camera.zoomBy(1 + dt * 2);
-  if (input.action('zoomOut')) camera.zoomBy(1 / (1 + dt * 2));
-}
-
-function updatePlayer(car, dt) {
-  const c = car.controls;
-  c.throttle = input.action('accelerate') ? 1 : 0;
-  c.brake = input.action('brake') ? 1 : 0;
-  c.steer = (input.action('right') ? 1 : 0) - (input.action('left') ? 1 : 0);
-  c.handbrake = input.action('handbrake');
-  if (state.races?.frozen) {
-    // Held on the start line: the engine revs, the car stays put.
-    resetVehicle(car, car.x, car.y, car.angle);
-    effects.update(car, dt, 0, IMPACT);
-    audio.update(car, 0);
-    return;
-  }
-  stepVehicle(car, dt);
-  const impact = resolveVehicleCollisions(car, state.world.obstacles);
+/** Player, race (rivals), traffic, car-car collisions, then effects and sound. */
+function updateCars(car, dt) {
+  const races = state.races;
+  const frozen = !!races?.frozen;
+  let impact = stepPlayer(input, car, dt, state.world.obstacles, frozen);
+  const rivals = races ? races.rivalCars : NO_CARS;
+  raceControls.update(races, car, dt, state.fleet.gather(car, rivals));
+  state.fleet.step(dt, { player: car, rivals: races ? races.rivalCars : NO_CARS, roads: state.world.list('roads'), grid: state.world.obstacles });
+  let at = IMPACT;
+  const hit = state.fleet.playerHit;
+  if (hit.strength > impact) { impact = hit.strength; at = hit; }
   if (impact > 0) state.lastImpact = impact;
-  effects.update(car, dt, impact, IMPACT);
+  effects.update(car, dt, impact, at);
   audio.update(car, impact);
 }
 
@@ -331,11 +321,13 @@ const loop = createLoop({
     const u0 = performance.now();
     if (state.phase !== 'menu') {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
-      if (state.player) updatePlayer(state.player, dt);
+      if (state.player) updateCars(state.player, dt);
       else { effects.update(null, dt); audio.update(null); }
-      raceControls.update(state.races, state.player, dt);
+      if (input.actionPressed('traffic') && state.fleet) {
+        raceControls.flash(state.fleet.toggleTraffic() ? 'Traffic on' : 'Traffic off');
+      }
       if (input.actionPressed('mute')) audio.toggleMute();
-      if (state.freeCamera || !state.player) updateFreeCamera(dt);
+      if (state.freeCamera || !state.player) freeCamera.update(dt);
       updateStreaming(dt);
       state.world.flushObstacles(CONFIG.obstacleBudgetMs);
     }
@@ -368,6 +360,7 @@ const loop = createLoop({
     const races = state.races;
     const now = performance.now() / 1000;
     raceControls.drawWorld(ctx, races, rect, now);
+    state.fleet?.draw(ctx, races ? races.rivalCars : NO_CARS, alpha, rect, state.atlas);
     if (car) {
       drawVehicle(ctx, pose, car, state.atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });
     }
@@ -401,17 +394,7 @@ const loop = createLoop({
       smooth('buildings', b1 - b0);
       smooth('hud', h1 - b1);
       smooth('frame', h1 - r0);
-      const geo = state.projection.toGeo(camera.x, camera.y);
-      const lines = [
-        `FPS ${loop.stats.fps}   buildings ${state.buildingsDrawn}   tiles ${groundTiles.stats.tiles}${groundTiles.stats.fallback ? ` (vectors: ${state.drawn} drawn)` : ''}`,
-        `cam ${camera.x.toFixed(0)}, ${camera.y.toFixed(0)} m   zoom ${camera.zoom.toFixed(2)} px/m${state.freeCamera ? '  FREE (C)' : ''}`,
-        `geo ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)}`,
-        `ms: update ${timing.update.toFixed(2)}/step  render ${timing.frame.toFixed(1)} (ground ${timing.ground.toFixed(1)}  buildings ${timing.buildings.toFixed(1)}  hud+minimap ${timing.hud.toFixed(1)})`,
-        `features ${state.world.byId.size}   chunks ${state.world.chunks.size}/${state.chunkStates.size}   walls ${state.world.obstacles.size}`,
-      ];
-      if (car) {
-        lines.push(`speed ${car.speed.toFixed(1)} m/s  slip ${car.slip.toFixed(1)}  yaw ${car.yawRate.toFixed(2)}  impact ${state.lastImpact.toFixed(1)}`);
-      }
+      const lines = debugLines({ state, camera, loop, groundTiles, timing, car });
       drawDebugText(ctx, lines);
     }
   },

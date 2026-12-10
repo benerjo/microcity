@@ -35,6 +35,8 @@ export function buildRoadGraph(roads, config = ROADGRAPH_CONFIG) {
   const index = new Map();
   const xs = [];
   const ys = [];
+  /** graph node index -> OSM node id */
+  const ids = [];
   /** @type {{ to: number, len: number, cost: number, road: any }[][]} */
   const adj = [];
 
@@ -43,6 +45,7 @@ export function buildRoadGraph(roads, config = ROADGRAPH_CONFIG) {
     if (i === undefined) {
       i = xs.length;
       index.set(osmId, i);
+      ids.push(osmId);
       xs.push(x);
       ys.push(y);
       adj.push([]);
@@ -65,7 +68,7 @@ export function buildRoadGraph(roads, config = ROADGRAPH_CONFIG) {
       prev = cur;
     }
   }
-  return { index, x: xs, y: ys, adj, get size() { return xs.length; } };
+  return { index, ids, x: xs, y: ys, adj, get size() { return xs.length; } };
 }
 
 /**

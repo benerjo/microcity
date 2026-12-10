@@ -1,9 +1,10 @@
 import { test, assert, assertEqual, assertClose } from './runner.js';
-import { createRaceSession, corridorChunks } from '../src/gameplay/race-session.js';
+import { createRaceSession, corridorChunks, SESSION_CONFIG } from '../src/gameplay/race-session.js';
 import { createRecords } from '../src/gameplay/records.js';
 import { chunksAround } from '../src/geo/chunks.js';
 import { createProjection } from '../src/geo/projection.js';
 import { RACES, racesFor } from '../src/gameplay/race-catalog.js';
+import { createSegmentGrid } from '../src/world/spatial-hash.js';
 
 const ORIGIN = { lat: 35, lon: 33 };
 
@@ -16,10 +17,10 @@ function gridWorld() {
   });
   for (let r = 0; r < 5; r++) roads.push(mk(`r${r}`, [0, 1, 2, 3, 4].map((c) => r * 10 + c)));
   for (let c = 0; c < 5; c++) roads.push(mk(`c${c}`, [0, 1, 2, 3, 4].map((r) => r * 10 + c)));
-  return { list: (g) => (g === 'roads' ? roads : []), flushObstacles: () => 0 };
+  return { list: (g) => (g === 'roads' ? roads : []), flushObstacles: () => 0, obstacles: createSegmentGrid() };
 }
 
-function setup(def) {
+function setup(def, rivals = 0) {
   const projection = createProjection(ORIGIN);
   const pinned = [];
   const streamer = { pin: async (keys) => { pinned.push(...keys); }, unpin: () => { pinned.length = 0; } };
@@ -29,6 +30,7 @@ function setup(def) {
   const session = createRaceSession({
     races: [def], projection, world: gridWorld(), streamer, records,
     placeCar: (x, y, angle) => placed.push({ x, y, angle }),
+    config: { ...SESSION_CONFIG, rivals },
   });
   return { session, pinned, placed, projection };
 }
@@ -68,7 +70,7 @@ test('race session: marker -> prepare -> countdown on the start line -> finish -
   for (let i = 0; i < 10000 && session.active.race.phase !== 'finished'; i++) {
     if (!session.frozen) d += 20 / 60;
     const x = d <= 800 ? d : 800, y = d <= 800 ? 0 : Math.min(d - 800, route.length);
-    const ev = session.step(px, py, x, y, 1 / 60);
+    const ev = session.step({ prevX: px, prevY: py, x, y }, 1 / 60);
     if (ev) events.push(ev);
     px = x; py = y;
   }
@@ -104,4 +106,22 @@ test('race catalog: every race has an id, waypoints and a known type', () => {
   }
   assert(racesFor('cyprus').length >= 6);
   assertEqual(racesFor('fixture:paris-small').length, 1);
+});
+
+test('race session: rivals line up ahead of the player, race and are ranked', async () => {
+  const { session, placed } = setup(defAt([[0, 0], [800, 0], [800, 800]]), 3);
+  await session.enter(session.markers[0].def);
+  const a = session.active;
+  assertEqual(session.rivalCars.length, 3);
+  assert(placed[0].x < -5, `player at the back of the grid (${placed[0].x.toFixed(1)})`);
+  for (const car of session.rivalCars) assert(car.x > placed[0].x + 3, 'rivals in front');
+  // The player stays on the grid: every rival must finish ahead of it.
+  const me = { prevX: placed[0].x, prevY: placed[0].y, x: placed[0].x, y: placed[0].y };
+  for (let i = 0; i < 60 * 240 && a.rivals.rivals.some((r) => r.race.phase !== 'finished'); i++) {
+    session.step(me, 1 / 60, [me, ...session.rivalCars]);
+  }
+  for (const r of a.rivals.rivals) assertEqual(r.race.phase, 'finished', `${r.name} finished`);
+  assertEqual(a.position, 4, 'player last');
+  const times = a.rivals.rivals.map((r) => r.race.time);
+  assert(Math.min(...times) > 45 && Math.max(...times) < 150, `rival times ${times.map((t) => t.toFixed(1))}`);
 });

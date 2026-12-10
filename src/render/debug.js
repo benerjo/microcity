@@ -69,3 +69,25 @@ export function drawCollisionDebug(ctx, grid, car, zoom) {
   ctx.strokeRect(-car.halfLength, -car.halfWidth, car.halfLength * 2, car.halfWidth * 2);
   ctx.restore();
 }
+
+/**
+ * Text lines of the debug overlay: frame stats, camera, map, timings, car, AI.
+ * @param {{ state: any, camera: any, loop: any, groundTiles: any, timing: Record<string, number>, car: any }} g
+ * @returns {string[]}
+ */
+export function debugLines({ state, camera, loop, groundTiles, timing, car }) {
+  const geo = state.projection.toGeo(camera.x, camera.y);
+  const t = (k) => timing[k].toFixed(1);
+  const lines = [
+    `FPS ${loop.stats.fps}   buildings ${state.buildingsDrawn}   tiles ${groundTiles.stats.tiles}${groundTiles.stats.fallback ? ` (vectors: ${state.drawn} drawn)` : ''}`,
+    `cam ${camera.x.toFixed(0)}, ${camera.y.toFixed(0)} m   zoom ${camera.zoom.toFixed(2)} px/m${state.freeCamera ? '  FREE (C)' : ''}`,
+    `geo ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)}`,
+    `ms: update ${timing.update.toFixed(2)}/step  render ${t('frame')} (ground ${t('ground')}  buildings ${t('buildings')}  hud+minimap ${t('hud')})`,
+    `features ${state.world.byId.size}   chunks ${state.world.chunks.size}/${state.chunkStates.size}   walls ${state.world.obstacles.size}`,
+    `traffic ${state.fleet ? state.fleet.traffic.cars.length : 0}${state.fleet?.traffic.enabled ? '' : ' (off)'}   rivals ${state.races ? state.races.rivalCars.length : 0}`,
+  ];
+  if (car) {
+    lines.push(`speed ${car.speed.toFixed(1)} m/s  slip ${car.slip.toFixed(1)}  yaw ${car.yawRate.toFixed(2)}  impact ${state.lastImpact.toFixed(1)}`);
+  }
+  return lines;
+}

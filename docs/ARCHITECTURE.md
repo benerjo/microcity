@@ -155,8 +155,9 @@ including default road widths per `highway` value.
   ×1.15): routes prefer real roads. `findRoute` is A* with a binary heap, straight-line
   heuristic (admissible: factors ≥ 1); `notFirst` forbids leaving by a given neighbour
   (no U-turn when a route continues from a waypoint). `nearestNode` snaps a point.
-- Used by race routes now; later by AI rivals (racing line along the route), traffic AI
-  (lane following) and police pursuit.
+- Used by race routes, by civilian traffic (rebuilt by `ai/traffic.js` when the loaded
+  roads change, at most every 2 s: ~1 ms for a town) and later by police pursuit. `ids`
+  maps a graph node back to its OSM id, so AI paths survive a rebuild.
 
 ## Races (`src/gameplay/`)
 
@@ -183,10 +184,44 @@ including default road widths per `highway` value.
   flush obstacles, put the car on the start line (`placeCar`). Racing: the car is held
   during the countdown; R restarts, Backspace leaves (unpins). Measured: 40–320 ms to
   prepare a Cyprus race (local server, warm cache).
+- Rivals: `restart` lines up `gridSlots` behind the start line (two columns when the road
+  is wide enough, a slot hitting a wall moves to the middle or further back), the player
+  last; `step(car, dt, others)` steps the player's race state, then the rivals
+  (`ai/rivals.js`), then `standings` (checkpoints passed, then distance to the next gate;
+  finished cars by time). `rivalCars` is the array of rivals still on the map.
 - `ui/race-controls.js` (keys, events → HUD, drawing calls), `ui/race-hud.js` (DOM panel,
   banner, prompt, results), `render/race-render.js` (markers, dashed route from the last
   gate to the one after next, gates, arrow to the next gate), minimap overlay (route,
   next gate, start markers with rim indicators within 3 km).
+
+## AI cars (`src/ai/`)
+
+- `driver.js` (pure): pure-pursuit steering towards a point `4 m + 0.35 s × speed` ahead
+  (wheel angle of the arc through it), throttle/brake towards a target speed. Route tools:
+  `speedProfile` (per-vertex max speed: corner radius = cut distance / tan(turn/2), v =
+  √(a·r), then braking curves backwards), `racingLine` (lateral offset to the inside of
+  each corner, spread over ±30 m, kept 1.4 m inside the road edge), `projectOnRoute`
+  (closest point within a window around a hint; unwrapped distances on loops).
+- `rivals.js`: each rival = a car + its own `race.js` state (checkpoints, laps, finish
+  are the player's rules). Per step: project on the route, target point on the racing
+  line + its lane + a passing side step when a slower car is ahead within 16 m, speed =
+  profile × √(skill × band); rubber band ±10–12 % on the gap to the player (accel, top
+  speed, cornering); reverse when stuck, back on the route when lost and out of sight;
+  after the finish, cruise 4 s then leave the map. 3 rivals, skills 0.97 / 0.92 / 0.87.
+- `traffic.js`: up to 14 cars spawned 90–240 m from the player (despawn beyond 320 m),
+  following lane points (road edges shifted by ¼ width to the driving side: left in
+  Cyprus, `leftHand` regions; middle of one-way roads), random choice at junctions (no
+  U-turn except at dead ends, mostly straight on, one-way respected by the graph), speed
+  from road class and turn angles, car following (stop gap 6.5 m, 1.1 s time gap),
+  junction priority (the car closest to the center goes, others stop 9 m before),
+  stuck: despawn when out of sight, back up when in sight.
+- `fleet.js`: owns the traffic, collides every pair of cars, draws the AI cars.
+  `world/vehicle-contacts.js` (pure): OBB vs OBB on the 4 box axes, separation by
+  inverse mass (mass = footprint), restitution 0.3, friction, spin from the contact point.
+- Frame step (`main.js` `updateCars`): player physics (`entities/player.js`: keys →
+  controls, held during a countdown) → race (rivals) → traffic → all
+  car pairs → effects and sound with the strongest hit (wall or car). Measured: 0.05 ms
+  per step with 3 rivals and 14 traffic cars.
 
 ## Rendering (`src/render/`)
 
@@ -221,7 +256,7 @@ including default road widths per `highway` value.
 - `camera.js`: `follow()` runs in the render step (it is presentation, and it uses the
   interpolated car pose so it does not jitter). It looks ahead `0.7 s` of velocity (max
   35 m) and zooms from 85 m of visible height at rest to 170 m at 35 m/s: the zoom is set
-  in meters of view, so every screen size sees the same area. Free camera in debug (`C`).
+  in meters of view, so every screen size sees the same area. Free camera in debug (`C`, `ui/free-camera.js`).
 - `minimap.js`: own 180 px canvas, north up; water, parks, buildings, roads rendered into a
   cache covering 1400 m (re-centered when the 500 m view nears its edge, redrawn at most
   once per second when chunks change), player arrow on top.

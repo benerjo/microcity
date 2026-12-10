@@ -66,8 +66,10 @@ export function createRaceHud(els) {
       // Panel.
       if (race && race.phase !== 'finished' && mode === 'racing') {
         const done = race.splits.length;
+        const field = a.standings.length;
         const lines = [
           `<div class="name">${escape(a.name)}</div>`,
+          field > 1 ? `<div class="pos">${ordinal(a.position)}<span>/${field}</span></div>` : '',
           `<div class="time">${formatTime(race.time)}</div>`,
           race.laps > 1 ? `<div>Lap ${race.lap}/${race.laps}</div>` : '',
           `<div>Checkpoint ${Math.min(done + 1, totalCheckpoints(race))}/${totalCheckpoints(race)}</div>`,
@@ -88,8 +90,9 @@ export function createRaceHud(els) {
         const record = r.isBest
           ? `<div class="record">New record!${r.previous !== null ? ` (was ${formatTime(r.previous)})` : ''}</div>`
           : `<div>Best: ${formatTime(r.previous)}</div>`;
-        set(els.results, `<div class="name">${escape(a.name)}</div><div class="time">${formatTime(r.time)}</div>${record}${laps}`
-          + '<div class="keys">Enter: race again · Backspace: free drive</div>');
+        const place = a.standings.length > 1 ? `<div class="pos">${ordinal(r.position)} place</div>` : '';
+        set(els.results, `<div class="name">${escape(a.name)}</div>${place}<div class="time">${formatTime(r.time)}</div>${record}${laps}`
+          + standingsTable(a) + '<div class="keys">Enter: race again · Backspace: free drive</div>');
       } else set(els.results, '');
 
       // Prompt.
@@ -107,6 +110,25 @@ export function createRaceHud(els) {
       set(els.prompt, prompt);
     },
   };
+}
+
+/** 1 -> "1st", 2 -> "2nd"... */
+export function ordinal(n) {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
+  return `${n}${s}`;
+}
+
+/** Finishing order: finished cars with their time, the others still racing. */
+function standingsTable(a) {
+  if (a.standings.length < 2) return '';
+  const rows = a.standings.map((row, i) => {
+    const you = row.who === 'player';
+    const rival = you ? null : a.rivals.rivals[row.who];
+    const name = you ? 'You' : `<i class="dot ${rival.car.color}"></i>${escape(rival.name)}`;
+    const time = row.time !== null ? formatTime(row.time) : 'racing…';
+    return `<tr class="${you ? 'you' : ''}"><td>${i + 1}.</td><td>${name}</td><td>${time}</td></tr>`;
+  });
+  return `<table class="standings">${rows.join('')}</table>`;
 }
 
 function escape(s) {

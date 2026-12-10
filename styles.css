@@ -176,3 +176,14 @@ html, body {
 #race-results .record { color: #5ee06a; font-weight: bold; }
 #race-results .laps { margin-top: 6px; color: #bbb; font-size: 13px; }
 #race-results .keys { margin-top: 12px; color: #999; font-size: 13px; }
+#race-panel .pos { font: bold 22px system-ui, sans-serif; }
+#race-panel .pos span { font-size: 14px; color: #bbb; }
+#race-results .pos { font: bold 20px system-ui, sans-serif; margin-top: 4px; }
+#race-results .standings { margin: 10px auto 0; border-collapse: collapse; font: 14px monospace; text-align: left; }
+#race-results .standings td { padding: 2px 8px; }
+#race-results .standings tr.you { color: #ffd640; font-weight: bold; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; border: 1px solid #000; }
+.dot.blue { background: #5a9cff; }
+.dot.green { background: #58d070; }
+.dot.purple { background: #b585ff; }
+.dot.black { background: #d8d8d8; }

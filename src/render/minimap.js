@@ -25,6 +25,8 @@ export const MINIMAP_CONFIG = {
     player: '#ff4030',
     route: '#ffd640',
     marker: '#ff9a1f',
+    /** Rival dots by car color. */
+    rivals: { blue: '#5a9cff', green: '#58d070', purple: '#b585ff', black: '#d8d8d8' },
     frame: 'rgba(0, 0, 0, 0.55)',
   },
 };
@@ -101,7 +103,8 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
      * @param {number} x @param {number} y player position (meters)
      * @param {number} angle player heading (radians)
      * @param {number} now seconds
-     * @param {{ route?: any, gate?: { x: number, y: number }, markers?: { x: number, y: number }[] }} [overlay]
+     * @param {{ route?: any, gate?: { x: number, y: number }, markers?: { x: number, y: number }[],
+     *   cars?: { x: number, y: number, color?: string }[] }} [overlay]
      *   race route and next gate, or race start markers (off-view ones point from the rim)
      */
     draw(world, x, y, angle, now, overlay) {
@@ -173,6 +176,19 @@ function drawOverlay(ctx, overlay, x, y, scale, w, h, C) {
     ctx.stroke();
   }
   const rim = w / 2 - w / 25;
+  // Rivals: dots, pinned to the rim when out of view.
+  for (const car of overlay.cars || []) {
+    let mx = sx(car.x) - w / 2, my = sy(car.y) - h / 2;
+    const d = Math.hypot(mx, my);
+    if (d > rim) { mx *= rim / d; my *= rim / d; }
+    ctx.fillStyle = C.colors.rivals[car.color] || '#fff';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(w / 2 + mx, h / 2 + my, w / 42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
   for (const m of overlay.markers || []) {
     if (Math.abs(m.x - x) > C.markerRangeM || Math.abs(m.y - y) > C.markerRangeM) continue;
     let mx = sx(m.x) - w / 2, my = sy(m.y) - h / 2;

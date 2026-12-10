@@ -132,6 +132,20 @@ SPRITES = {
     "tree.1": (TREE_ROUND, {"d": "#244a26", "m": "#356a32", "l": "#4c8a40"}),
 }
 
+# Color variants of the common cars (rivals, traffic): name -> (body, dark, light).
+VARIANTS = {
+    "red": ("#d23b2f", "#8f2219", "#e0594c"),
+    "blue": ("#3b6fb6", "#244878", "#5288cf"),
+    "green": ("#3a9a4a", "#22632e", "#56b866"),
+    "purple": ("#7d4bb0", "#502d76", "#9a68cc"),
+    "black": ("#2c2e33", "#16171a", "#454850"),
+    "white": ("#e4e4de", "#9a9a94", "#f4f4ee"),
+    "grey": ("#8a8e94", "#5a5d62", "#a6aab0"),
+}
+for _base, _drawing in (("compact", COMPACT), ("sedan", SEDAN)):
+    for _name, (_b, _d, _l) in VARIANTS.items():
+        SPRITES[f"car.{_base}.{_name}"] = (_drawing, {"b": _b, "d": _d, "l": _l})
+
 PAD = 1  # transparent pixels around each sprite
 
 
