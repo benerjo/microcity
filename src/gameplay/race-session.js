@@ -12,9 +12,14 @@
  * Race modes (`def.mode`): street (default; the game adds police, traffic, a wanted
  * level) or closed: barriers across the side streets (solid, in world.obstacles) and
  * spectator spots along the route (closed-roads.js).
+ *
+ * Tours (`def.tour`, e.g. the island tour) load a route pre-computed at build time instead
+ * of routing their waypoints, pin only the chunks around the start (the rest streams in
+ * around the car as in free driving), and save their progress at every checkpoint and
+ * when the player leaves (tour-save.js): entering the tour again continues from there.
  */
 import { buildRoadGraph } from '../osm/roadgraph.js';
-import { buildRaceRoute, placeCheckpoints, pointAt, routeName } from './race-route.js';
+import { buildRaceRoute, placeCheckpoints, pointAt, routeName, routeFromTour } from './race-route.js';
 import { createRace, stepRace } from './race.js';
 import { chunkIndex, chunkKey } from '../geo/chunks.js';
 import { METERS_PER_DEGREE } from '../geo/projection.js';
@@ -22,6 +27,7 @@ import { createRivals, stepRivals, gridSlots, slotFree, standings, raceProgress,
 import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
 import { closeRoads } from './closed-roads.js';
 import { boxHitsGrid } from '../world/collision.js';
+import { snapshotTour, restoreRace } from './tour-save.js';
 
 /** Owner id of the closed-road barriers in the obstacle grid. */
 const BARRIERS = 'race:barriers';
@@ -64,22 +70,31 @@ export function corridorChunks(waypoints, marginM) {
 /**
  * @param {{
  *   races: import('./race-catalog.js').RaceDef[],
- *   projection: { toWorld: (lat: number, lon: number) => { x: number, y: number } },
+ *   projection: { toWorld: (lat: number, lon: number) => { x: number, y: number },
+ *     toGeo: (x: number, y: number) => { lat: number, lon: number } },
  *   world: { list: (g: string) => any[], flushObstacles: (ms?: number) => number, obstacles: any },
  *   streamer: { pin: (keys: string[]) => Promise<void>, unpin: () => void },
  *   records: ReturnType<import('./records.js').createRecords>,
  *   placeCar: (x: number, y: number, angle: number) => void,
  *   vehicleType?: string, the player's car type (rivals drive the same)
+ *   loadTour?: (id: string) => Promise<any>, a tour's pre-computed route (static region)
+ *   tourSaves?: ReturnType<import('./tour-save.js').createTourSaves>,
  *   config?: typeof SESSION_CONFIG,
  * }} deps
  */
-export function createRaceSession({ races, projection, world, streamer, records, placeCar, vehicleType = 'compact', config = SESSION_CONFIG }) {
+export function createRaceSession({
+  races, projection, world, streamer, records, placeCar, vehicleType = 'compact',
+  loadTour = null, tourSaves = null, config = SESSION_CONFIG,
+}) {
   const markers = races.map((def) => {
     const p = projection.toWorld(def.waypoints[0][0], def.waypoints[0][1]);
     return { def, x: p.x, y: p.y };
   });
   let token = 0;
   let rivalCars = NONE;
+  /** The player's car, as last given to step() (saved when leaving a tour). */
+  let playerCar = null;
+  const toGeo = (x, y) => projection.toGeo(x, y);
 
   const session = {
     markers,
@@ -93,6 +108,11 @@ export function createRaceSession({ races, projection, world, streamer, records,
     /** @param {string} id */
     bestOf(id) {
       return records.get(id);
+    },
+
+    /** Saved progress of a tour, or null. @param {string} id */
+    tourSave(id) {
+      return tourSaves?.get(id) || null;
     },
 
     /** Car held still: preparing, or the countdown. */
@@ -114,10 +134,12 @@ export function createRaceSession({ races, projection, world, streamer, records,
 
     /**
      * Prepare and start a race: load its area, route it, put the car on the start line.
+     * A tour with saved progress continues from it, unless `fresh`.
      * @param {import('./race-catalog.js').RaceDef} def
+     * @param {{ fresh?: boolean }} [opts]
      * @returns {Promise<string>} '' or an error message
      */
-    async enter(def) {
+    async enter(def, { fresh = false } = {}) {
       const mine = ++token;
       this.mode = 'preparing';
       this.error = '';
@@ -125,21 +147,39 @@ export function createRaceSession({ races, projection, world, streamer, records,
         def, name: def.town, mode: def.mode || 'street', route: null, checkpoints: [], race: null, start: null,
         best: records.get(def.id), result: null, rivals: null, standings: [], position: 1, barriers: [], spectators: [],
       };
-      const keys = corridorChunks(def.waypoints, config.corridorMarginM);
-      if (keys.length > config.maxCorridorChunks) return this.fail('Race area too large', mine);
-      await streamer.pin(keys);
-      if (mine !== token) return 'cancelled';
-      const graph = buildRoadGraph(world.list('roads'));
-      const waypoints = def.waypoints.map(([lat, lon]) => projection.toWorld(lat, lon));
-      const { route, error } = buildRaceRoute(graph, waypoints, { loop: def.type === 'circuit' });
-      if (error) return this.fail(`Race unavailable: ${error}`, mine);
       const a = this.active;
-      a.route = route;
+      let graph = null;
+      let save = null;
+      if (def.tour) {
+        if (!loadTour) return this.fail('Race unavailable: no tour data here', mine);
+        let doc;
+        try { doc = await loadTour(def.id); } catch (err) { return this.fail(`Race unavailable: ${err.message}`, mine); }
+        if (mine !== token) return 'cancelled';
+        a.route = routeFromTour(doc, (lat, lon) => projection.toWorld(lat, lon));
+        a.name = def.name || doc.name;
+        if (fresh) tourSaves?.clear(def.id);
+        save = fresh ? null : tourSaves?.get(def.id) || null;
+        // Only the area where the car starts is loaded now; the rest streams in.
+        const geo = save ? save.player.car : (({ x, y }) => projection.toGeo(x, y))(pointAt(a.route, 0));
+        await streamer.pin(corridorChunks([[geo.lat, geo.lon]], config.corridorMarginM));
+        if (mine !== token) return 'cancelled';
+      } else {
+        const keys = corridorChunks(def.waypoints, config.corridorMarginM);
+        if (keys.length > config.maxCorridorChunks) return this.fail('Race area too large', mine);
+        await streamer.pin(keys);
+        if (mine !== token) return 'cancelled';
+        graph = buildRoadGraph(world.list('roads'));
+        const waypoints = def.waypoints.map(([lat, lon]) => projection.toWorld(lat, lon));
+        const { route, error } = buildRaceRoute(graph, waypoints, { loop: def.type === 'circuit' });
+        if (error) return this.fail(`Race unavailable: ${error}`, mine);
+        a.route = route;
+        a.name = routeName(route, def.town);
+      }
+      const route = a.route;
       a.checkpoints = placeCheckpoints(route);
-      a.name = routeName(route, def.town);
       a.start = pointAt(route, 0);
       world.flushObstacles(); // walls around the start must exist before the car lands
-      if (a.mode === 'closed' && world.obstacles) {
+      if (a.mode === 'closed' && graph && world.obstacles) {
         const free = (x, y) => !boxHitsGrid(world.obstacles, x, y, 0, 0.3, 0.3);
         const closed = closeRoads(graph, route, a.checkpoints, free);
         a.barriers = closed.barriers;
@@ -147,7 +187,8 @@ export function createRaceSession({ races, projection, world, streamer, records,
         for (const b of a.barriers) world.obstacles.addPolyline(BARRIERS, b);
       }
       this.mode = 'racing';
-      this.restart();
+      if (save) this.resume(save);
+      else this.restart();
       return '';
     },
 
@@ -161,10 +202,11 @@ export function createRaceSession({ races, projection, world, streamer, records,
       return message;
     },
 
-    /** Back to the start line and the countdown. */
+    /** Back to the start line and the countdown (a tour's saved progress is dropped). */
     restart() {
       const a = this.active;
       if (this.mode !== 'racing' || !a) return;
+      if (a.def.tour) tourSaves?.clear(a.def.id);
       const laps = a.def.type === 'circuit' ? a.def.laps || 1 : 1;
       a.race = createRace({ checkpoints: a.checkpoints, laps });
       a.result = null;
@@ -179,6 +221,54 @@ export function createRaceSession({ races, projection, world, streamer, records,
       a.standings = [];
       a.position = count + 1;
       placeCar(mine.x, mine.y, mine.angle);
+    },
+
+    /**
+     * Continue a tour from its saved progress: race states, cars where they were, a new
+     * countdown.
+     * @param {import('./tour-save.js').TourSave} save
+     */
+    resume(save) {
+      const a = this.active;
+      const laps = a.def.type === 'circuit' ? a.def.laps || 1 : 1;
+      a.race = restoreRace(createRace({ checkpoints: a.checkpoints, laps }), save.player.race);
+      a.result = null;
+      a.rivals = save.rivals.length
+        ? createRivals({
+          route: a.route, checkpoints: a.checkpoints, laps, vehicleType,
+          slots: save.rivals.map((r) => ({ ...this.worldPose(r.car), dist: r.dist })),
+        })
+        : null;
+      if (a.rivals) {
+        a.rivals.rivals.forEach((r, i) => {
+          restoreRace(r.race, save.rivals[i].race);
+          if (save.rivals[i].gone || r.race.phase === 'finished') r.car.gone = true;
+        });
+      }
+      rivalCars = a.rivals ? a.rivals.rivals.map((r) => r.car).filter((c) => !c.gone) : NONE;
+      a.standings = [];
+      a.position = 1;
+      const c = this.worldPose(save.player.car);
+      placeCar(c.x, c.y, c.angle);
+    },
+
+    /** @param {{ lat: number, lon: number, angle: number }} pose saved car @returns world pose */
+    worldPose({ lat, lon, angle }) {
+      const p = projection.toWorld(lat, lon);
+      return { x: p.x, y: p.y, angle };
+    },
+
+    /**
+     * Tours: back on the road at the last checkpoint passed (stuck, lost), the clock
+     * running on. @returns {boolean} done
+     */
+    rejoin() {
+      const a = this.active;
+      if (this.mode !== 'racing' || !a?.race || a.race.phase !== 'running') return false;
+      const d = a.race.next > 0 ? a.checkpoints[a.race.next - 1].dist : 0;
+      const p = pointAt(a.route, d);
+      placeCar(p.x, p.y, Math.atan2(p.dirY, p.dirX));
+      return true;
     },
 
     /** Caught by the police: the race is lost (no record, no position). */
@@ -199,6 +289,10 @@ export function createRaceSession({ races, projection, world, streamer, records,
     /** Stop racing (or preparing), back to free driving. */
     leave() {
       token++;
+      const a = this.active;
+      if (this.mode === 'racing' && a?.def.tour && a.race && a.race.phase === 'running' && playerCar) {
+        tourSaves?.put(a.def.id, snapshotTour(a, playerCar, toGeo));
+      }
       streamer.unpin();
       world.obstacles?.removeOwner(BARRIERS);
       this.mode = 'free';
@@ -218,6 +312,7 @@ export function createRaceSession({ races, projection, world, streamer, records,
       if (this.mode !== 'racing') return null;
       const a = this.active;
       const frozen = this.frozen;
+      playerCar = car;
       const ev = stepRace(a.race, car.prevX, car.prevY, car.x, car.y, dt);
       if (a.rivals) {
         stepRivals(a.rivals, {
@@ -228,7 +323,9 @@ export function createRaceSession({ races, projection, world, streamer, records,
       a.standings = standings({ race: a.race, x: car.x, y: car.y }, a.rivals);
       if (a.rivals && rivalCars.some((c) => c.gone)) rivalCars = rivalCars.filter((c) => !c.gone);
       a.position = a.standings.findIndex((row) => row.who === 'player') + 1;
+      if (a.def.tour && (ev === 'checkpoint' || ev === 'lap')) tourSaves?.put(a.def.id, snapshotTour(a, car, toGeo));
       if (ev === 'finish') {
+        if (a.def.tour) tourSaves?.clear(a.def.id);
         const r = a.race;
         const { isBest, previous } = records.submit(a.def.id, { time: r.time, splits: r.splits, lapTimes: r.lapTimes });
         a.result = { time: r.time, lapTimes: r.lapTimes.slice(), isBest, previous, position: a.position };

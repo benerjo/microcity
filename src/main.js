@@ -37,6 +37,7 @@ import { createRaceHud } from './ui/race-hud.js';
 import { racesFor } from './gameplay/race-catalog.js';
 import { createRaceSession } from './gameplay/race-session.js';
 import { createRecords } from './gameplay/records.js';
+import { createTourSaves } from './gameplay/tour-save.js';
 import { createRaceControls } from './ui/race-controls.js';
 import { createFreeCamera } from './ui/free-camera.js';
 
@@ -64,6 +65,7 @@ const NO_CARS = [];
 /** Races of this map: catalog entries of the region, or of the fixture. */
 const races = racesFor(fixtureName ? `fixture:${fixtureName}` : regionName);
 const records = createRecords();
+const tourSaves = createTourSaves();
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
 const ctx = canvas.getContext('2d');
@@ -243,6 +245,8 @@ async function startAt(lat, lon) {
     streamer,
     records,
     vehicleType: playerVehicle,
+    loadTour: source.loadTour ? (id) => source.loadTour(id) : null,
+    tourSaves,
     placeCar(x, y, angle) {
       resetVehicle(state.player, x, y, angle);
       state.fleet.clearAround(x, y);

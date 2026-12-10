@@ -12,6 +12,8 @@ export const RACE_CONFIG = {
   countdownS: 3,
   /** A missed-checkpoint warning for the same gate is not repeated within this time. */
   missedRepeatS: 4,
+  /** Gates after the next one checked for a missed checkpoint (a tour has ~1000). */
+  missedLookahead: 40,
 };
 
 /**
@@ -82,7 +84,8 @@ export function stepRace(race, px, py, x, y, dt) {
     race.next = 0;
     return 'lap';
   }
-  for (let j = race.next + 1; j < cps.length - 1; j++) {
+  const lastJ = Math.min(cps.length - 1, race.next + 1 + race.config.missedLookahead);
+  for (let j = race.next + 1; j < lastJ; j++) {
     if (!crossesGate(cps[j], px, py, x, y)) continue;
     if (j === race.lastMissed && race.time - race.lastMissedAt < race.config.missedRepeatS) return null;
     race.lastMissed = j;
@@ -122,12 +125,13 @@ export function crossesGate(g, px, py, x, y) {
 }
 
 /**
- * Format seconds as m:ss.t (e.g. 83.42 -> "1:23.4").
+ * Format seconds as m:ss.t (e.g. 83.42 -> "1:23.4"), h:mm:ss.t from an hour.
  * @param {number} s
  */
 export function formatTime(s) {
   const t = Math.max(0, Math.floor(s * 10 + 1e-6));
   const m = Math.floor(t / 600);
-  const sec = Math.floor((t % 600) / 10);
-  return `${m}:${String(sec).padStart(2, '0')}.${t % 10}`;
+  const sec = `${String(Math.floor((t % 600) / 10)).padStart(2, '0')}.${t % 10}`;
+  if (m < 60) return `${m}:${sec}`;
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}:${sec}`;
 }

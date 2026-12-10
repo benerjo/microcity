@@ -48,6 +48,13 @@ export async function createStaticSource(name, { fetchFn = fetch.bind(globalThis
     /** Is a point inside the region's bounding box? */
     contains: (lat, lon) => lat >= b.south && lat <= b.north && lon >= b.west && lon <= b.east,
     center: region.start || { lat: (b.south + b.north) / 2, lon: (b.west + b.east) / 2 },
+    /** A tour's pre-computed route (tools/region_tours.py): tours/<id>.json. */
+    async loadTour(id) {
+      if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`Invalid tour id "${id}"`);
+      const r = await fetchFn(new URL(`tours/${id}.json`, base));
+      if (!r.ok) throw new Error(`tour not built (HTTP ${r.status})`);
+      return r.json();
+    },
     async loadChunks(keys, onChunk, onError) {
       await Promise.all(keys.map(async (key) => {
         if (!exists(key)) return onChunk(key, seaChunk(key));

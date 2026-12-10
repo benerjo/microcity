@@ -111,8 +111,9 @@ export function raceProgress(race, x, y) {
 
 /**
  * @param {{ route: any, checkpoints: any[], laps: number, vehicleType: string,
- *   slots: { x: number, y: number, angle: number }[], config?: typeof RIVAL_CONFIG }} opts
- *   slots: one per rival (the player's slot excluded)
+ *   slots: { x: number, y: number, angle: number, dist?: number }[], config?: typeof RIVAL_CONFIG }} opts
+ *   slots: one per rival (the player's slot excluded); dist: distance along the route
+ *   when known (a resumed tour), else found near the start
  */
 export function createRivals({ route, checkpoints, laps, vehicleType, slots, config = RIVAL_CONFIG }) {
   const rivals = [];
@@ -131,7 +132,7 @@ export function createRivals({ route, checkpoints, laps, vehicleType, slots, con
       baseMaxSpeed: car.tuning.maxSpeed,
       baseAccel: car.tuning.accel,
       race: createRace({ checkpoints, laps }),
-      dist: projectOnRoute(route, s.x, s.y, 0, 80, 30),
+      dist: s.dist ?? projectOnRoute(route, s.x, s.y, 0, 80, 30),
       lane: ((i % 3) - 1) * config.laneSpreadM,
       pass: 0,
       stuck: 0,

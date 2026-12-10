@@ -129,6 +129,9 @@ test('race: time format', () => {
   assertEqual(formatTime(83.42), '1:23.4');
   assertEqual(formatTime(5), '0:05.0');
   assertEqual(formatTime(600.05), '10:00.0');
+  assertEqual(formatTime(3599.9), '59:59.9');
+  assertEqual(formatTime(3600), '1:00:00.0');
+  assertEqual(formatTime(4 * 3600 + 65.25), '4:01:05.2');
 });
 
 test('records: best time kept, worse ignored, survives a reload', () => {

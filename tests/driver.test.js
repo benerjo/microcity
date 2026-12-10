@@ -1,6 +1,6 @@
 import { test, assert, assertEqual, assertClose } from './runner.js';
 import {
-  speedProfile, racingLine, projectOnRoute, routeDistance, offsetPointAt, signedTurnAt, driveTowards,
+  speedProfile, racingLine, projectOnRoute, routeDistance, offsetPointAt, signedTurnAt, driveTowards, pathLookPoint,
 } from '../src/ai/driver.js';
 import { createVehicle, stepVehicle } from '../src/entities/vehicle-physics.js';
 
@@ -64,4 +64,15 @@ test('driver: pure pursuit takes a car around the corner', () => {
   }
   assert(d >= L.length - 5, `reached the end (${d.toFixed(0)} m)`);
   assert(maxOff < 4, `stayed on the 8 m road (max ${maxOff.toFixed(1)} m off)`);
+});
+
+test('driver: pathLookPoint stays finite on repeated path points', () => {
+  const out = { x: 0, y: 0 };
+  const path = [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 10, y: 0 }];
+  pathLookPoint(path, 0, 0, 0, 0, out);
+  assert(Number.isFinite(out.x) && Number.isFinite(out.y), 'zero lookahead on a repeated point');
+  pathLookPoint(path, 0, 0, 0, 4, out);
+  assertClose(out.x, 4, 1e-9);
+  pathLookPoint([{ x: 3, y: 3 }], 0, 3, 3, 5, out);
+  assertEqual(out.x, 3, 'one point, on it');
 });

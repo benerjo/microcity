@@ -162,8 +162,17 @@ function drawOverlay(ctx, overlay, x, y, scale, w, h, C, now) {
     ctx.lineWidth = Math.max(2, w / 70);
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(sx(p[0]), sy(p[1]));
-    for (let i = 2; i < p.length; i += 2) ctx.lineTo(sx(p[i]), sy(p[i + 1]));
+    // Only the segments near the view (a tour's route spans the whole island).
+    const reach = Math.max(w, h) / scale;
+    let pen = false;
+    for (let i = 2; i < p.length; i += 2) {
+      const near = Math.max(Math.abs(p[i] - x), Math.abs(p[i + 1] - y)) < reach
+        || Math.max(Math.abs(p[i - 2] - x), Math.abs(p[i - 1] - y)) < reach;
+      if (!near) { pen = false; continue; }
+      if (!pen) ctx.moveTo(sx(p[i - 2]), sy(p[i - 1]));
+      ctx.lineTo(sx(p[i]), sy(p[i + 1]));
+      pen = true;
+    }
     ctx.stroke();
   }
   if (overlay.gate) {

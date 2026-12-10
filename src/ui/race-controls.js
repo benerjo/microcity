@@ -2,6 +2,9 @@
  * Glue between the race session and the player: race keys (Enter at a start marker,
  * R restart, Backspace leave), race events turned into HUD messages, and the race
  * drawing calls of a frame (world layer, direction arrow, minimap overlay, HUD).
+ * Tours: Enter at the marker continues the saved run (R there starts a new one); in the
+ * race R puts the car back at the last checkpoint, and after being busted Enter
+ * continues from the last save.
  */
 import { drawMarkers, drawRaceWorld, drawDirectionArrow } from '../render/race-render.js';
 
@@ -18,8 +21,8 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
   /** The race being driven (not finished), or null. */
   const running = (s) => (s?.active?.race && s.active.race.phase !== 'finished' ? s.active : null);
 
-  async function enter(session, def) {
-    const err = await session.enter(def);
+  async function enter(session, def, opts) {
+    const err = await session.enter(def, opts);
     if (err && err !== 'cancelled') {
       console.warn(`Race ${def.id}: ${err}`);
       hud.flash(err, 4, 'error');
@@ -58,16 +61,28 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
         return;
       }
       if (s.mode === 'free') {
-        const m = input.actionPressed('enter') && s.markerAt(car);
+        const go = input.actionPressed('enter');
+        // R at a tour marker with a saved run: start the tour over.
+        const fresh = !go && input.actionPressed('restart');
+        const m = (go || fresh) && s.markerAt(car);
+        if (m && fresh && !(m.def.tour && s.tourSave(m.def.id))) return;
         const why = m ? canEnter(m.def) : '';
         if (why) hud.flash(why, 2.5, 'warn');
-        else if (m) enter(s, m.def);
+        else if (m) enter(s, m.def, { fresh });
       } else if (s.mode === 'preparing') {
         if (input.actionPressed('leave')) s.leave();
       } else {
-        const finished = s.active.race.phase === 'finished';
-        if (input.actionPressed('leave')) return s.leave();
-        if (input.actionPressed('restart') || (finished && input.actionPressed('enter'))) return s.restart();
+        const a = s.active;
+        const finished = a.race.phase === 'finished';
+        if (input.actionPressed('leave')) {
+          if (a.def.tour && !finished && a.race.phase === 'running') hud.flash('Tour saved', 2);
+          return s.leave();
+        }
+        if (a.def.tour && !finished) {
+          if (input.actionPressed('restart') && s.rejoin()) hud.flash('Back at the last checkpoint', 1.5);
+        } else if (a.def.tour && a.result?.busted && input.actionPressed('enter')) {
+          return enter(s, a.def);
+        } else if (input.actionPressed('restart') || (finished && input.actionPressed('enter'))) return s.restart();
         const ev = s.step(car, dt, others);
         if (ev) onEvent(ev, s);
       }

@@ -154,7 +154,8 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
       // Patrols keep their lane (offset along the edge leaving this node); a chase takes
       // the middle of the road.
       const off = !chasing && e ? laneOffset(e.road) * side : 0;
-      const a = k < last ? n : nodes[k - 1], b = k < last ? nodes[k + 1] : n;
+      // A one-node route (already at the target) has no edge: no lane offset.
+      const a = k < last ? n : nodes[Math.max(0, k - 1)], b = k < last ? nodes[k + 1] : n;
       const dx = graph.x[b] - graph.x[a], dy = graph.y[b] - graph.y[a], l = Math.hypot(dx, dy) || 1;
       agent.path.push({ x: graph.x[n] - (dy / l) * off, y: graph.y[n] + (dx / l) * off, v: 0 });
     }

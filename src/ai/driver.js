@@ -59,8 +59,12 @@ export function projectOnRoute(route, x, y, hint, back = 30, ahead = 60) {
   const shifts = route.loop ? 3 : 1;
   for (let s = 0; s < shifts; s++) {
     const shift = route.loop ? (s - 1) * L + Math.floor(hint / L) * L : 0;
-    for (let i = 0; i + 1 < n; i++) {
+    const from = hint - back - shift;
+    if (from > L || hint + ahead - shift < 0) continue;
+    // Start at the window (long routes: a tour has thousands of segments).
+    for (let i = Math.max(0, segmentAt(route, Math.max(0, from)) - 1); i + 1 < n; i++) {
       const s0 = cum[i] + shift, s1 = cum[i + 1] + shift;
+      if (s0 > hint + ahead) break;
       if (s1 < hint - back || s0 > hint + ahead || s1 - s0 < 1e-6) continue;
       const ax = p[2 * i], ay = p[2 * i + 1], bx = p[2 * i + 2], by = p[2 * i + 3];
       const dx = bx - ax, dy = by - ay;
@@ -277,7 +281,7 @@ export function pathLookPoint(path, i, x, y, dist, out) {
   let left = dist;
   for (let k = i; k < path.length; k++) {
     const l = Math.hypot(path[k].x - x, path[k].y - y);
-    if (l >= left) { out.x = x + ((path[k].x - x) * left) / l; out.y = y + ((path[k].y - y) * left) / l; return out; }
+    if (l >= left && l > 1e-9) { out.x = x + ((path[k].x - x) * left) / l; out.y = y + ((path[k].y - y) * left) / l; return out; }
     left -= l;
     x = path[k].x; y = path[k].y;
   }

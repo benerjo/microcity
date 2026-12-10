@@ -103,6 +103,45 @@ function makeRoute(graph, nodes, edges, at, loop) {
   };
 }
 
+/**
+ * Route of a tour, routed at build time by tools/region_tours.py (see its format there):
+ * same shape as buildRaceRoute's, without graph nodes (tours are street races, no
+ * closed side streets).
+ * @param {{ loop: boolean, p: number[], w: [number, number][], n: [number, string][], wp: number[] }} doc
+ * @param {(lat: number, lon: number) => { x: number, y: number }} toWorld
+ */
+export function routeFromTour(doc, toWorld) {
+  const count = doc.p.length / 2;
+  const points = new Float32Array(count * 2);
+  const cum = new Float64Array(count);
+  let lat = 0, lon = 0;
+  for (let i = 0; i < count; i++) {
+    lat += doc.p[2 * i];
+    lon += doc.p[2 * i + 1];
+    const q = toWorld(lat / 1e6, lon / 1e6);
+    points[2 * i] = q.x;
+    points[2 * i + 1] = q.y;
+    if (i > 0) cum[i] = cum[i - 1] + Math.hypot(q.x - points[2 * i - 2], q.y - points[2 * i - 1]);
+  }
+  const widths = new Float32Array(Math.max(count - 1, 1));
+  let s = 0;
+  for (const [runs, dm] of doc.w) for (let k = 0; k < runs && s < widths.length; k++) widths[s++] = dm / 10;
+  const names = [];
+  const nameLengths = new Map();
+  doc.n.forEach(([first, name], k) => {
+    const last = k + 1 < doc.n.length ? doc.n[k + 1][0] : count - 1;
+    if (!name) return;
+    if (names[names.length - 1] !== name) names.push(name);
+    nameLengths.set(name, (nameLengths.get(name) || 0) + cum[last] - cum[first]);
+  });
+  return {
+    points, cum, widths, loop: !!doc.loop, nodes: null,
+    length: cum[count - 1],
+    waypointDist: [...doc.wp.map((i) => cum[i]), cum[count - 1]],
+    names, nameLengths,
+  };
+}
+
 /** Heading change (radians, 0..PI) at route vertex i. */
 function turnAt(route, i) {
   const p = route.points;

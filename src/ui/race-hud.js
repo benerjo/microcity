@@ -73,7 +73,9 @@ export function createRaceHud(els) {
           field > 1 ? `<div class="pos">${ordinal(a.position)}<span>/${field}</span></div>` : '',
           `<div class="time">${formatTime(race.time)}</div>`,
           race.laps > 1 ? `<div>Lap ${race.lap}/${race.laps}</div>` : '',
-          `<div>Checkpoint ${Math.min(done + 1, totalCheckpoints(race))}/${totalCheckpoints(race)}</div>`,
+          a.def.tour
+            ? `<div>${km(race.next > 0 ? a.checkpoints[race.next - 1].dist : 0)} / ${km(a.route.length)} km</div>`
+            : `<div>Checkpoint ${Math.min(done + 1, totalCheckpoints(race))}/${totalCheckpoints(race)}</div>`,
           a.best ? `<div class="best">Best ${formatTime(a.best.time)}</div>` : '',
         ];
         if (delta !== null && now < deltaUntil) {
@@ -85,8 +87,9 @@ export function createRaceHud(els) {
 
       // Results.
       if (race && race.phase === 'finished' && a.result?.busted) {
+        const again = a.def.tour ? 'Enter: continue from the last checkpoint saved' : 'Enter: race again';
         set(els.results, `<div class="name">${escape(a.name)}</div><div class="busted">BUSTED</div><div>Race lost</div>`
-          + standingsTable(a) + '<div class="keys">Enter: race again · Backspace: free drive</div>');
+          + standingsTable(a) + `<div class="keys">${again} · Backspace: free drive</div>`);
       } else if (race && race.phase === 'finished' && a.result) {
         const r = a.result;
         const laps = r.lapTimes.length > 1
@@ -103,18 +106,33 @@ export function createRaceHud(els) {
       let prompt = '';
       if (mode === 'free' && session && car) {
         const m = session.markerAt(car);
-        if (m) {
+        if (m && m.def.tour) prompt = tourPrompt(m.def, session.bestOf(m.def.id), session.tourSave(m.def.id));
+        else if (m) {
           const best = session.bestOf(m.def.id);
           const mode = m.def.mode === 'closed' ? 'closed roads' : 'street race';
           prompt = `<b>${escape(m.def.town)} ${m.def.type}</b> · ${mode}${m.def.laps > 1 ? ` · ${m.def.laps} laps` : ''}`
             + `${best ? ` · best ${formatTime(best.time)}` : ''} — <b>Enter</b> to race`;
         }
       } else if (mode === 'racing' && race && race.phase !== 'finished') {
-        prompt = '<b>R</b> restart · <b>Backspace</b> leave race';
+        prompt = a.def.tour
+          ? '<b>R</b> back to the last checkpoint · <b>Backspace</b> leave (progress saved)'
+          : '<b>R</b> restart · <b>Backspace</b> leave race';
       }
       set(els.prompt, prompt);
     },
   };
+}
+
+/** Meters -> whole kilometers. */
+const km = (m) => Math.floor(m / 1000);
+
+/** Start marker prompt of a tour: start, or continue the saved run. */
+function tourPrompt(def, best, save) {
+  const name = `<b>${escape(def.name || def.town)}</b> · street race`;
+  const rec = best ? ` · best ${formatTime(best.time)}` : '';
+  if (!save) return `${name}${rec} — <b>Enter</b> to race (progress is saved)`;
+  return `${name} · saved at km ${km(save.dist)}, ${formatTime(save.player.race.time)}${rec}`
+    + ' — <b>Enter</b> continue · <b>R</b> start over';
 }
 
 /** 1 -> "1st", 2 -> "2nd"... */

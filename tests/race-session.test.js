@@ -102,7 +102,8 @@ test('race catalog: every race has an id, waypoints and a known type', () => {
     assert(!ids.has(r.id), `duplicate ${r.id}`);
     ids.add(r.id);
     assert(r.type === 'sprint' || r.type === 'circuit', r.id);
-    assert(r.waypoints.length >= (r.type === 'circuit' ? 3 : 2), r.id);
+    // A tour stores only its start: its route is pre-computed (tools/region_tours.py).
+    assert(r.waypoints.length >= (r.tour ? 1 : r.type === 'circuit' ? 3 : 2), r.id);
   }
   assert(racesFor('cyprus').length >= 6);
   assertEqual(racesFor('fixture:paris-small').length, 2);

@@ -7,6 +7,7 @@ Static site, native ES modules, no build. Everything below runs in the browser.
 ```
 deploy: Geofabrik cyprus-latest.osm.pbf ──tools/fetch_region.py──▶ data/regions/cyprus/
                                           (region_extract.py, osm_pbf.py)   region.json + c/<iy>/<ix>.json
+                                          (region_tours.py, tours.json)    tours/<id>.json
 
 town button / address ──Nominatim (bounded to the island)──▶ lat/lon (origin)
                           │
@@ -173,7 +174,18 @@ including default road widths per `highway` value.
 
 - `race-catalog.js`: hand-picked races, waypoints only (`[lat, lon]`, region key
   `cyprus` or `fixture:<name>`) and `mode` (`street` or `closed`): 10 on Cyprus (2 per
-  big town, 1 in Famagusta and Kyrenia, 5 of each mode), 2 on the Paris fixture.
+  big town, 1 in Famagusta and Kyrenia, 5 of each mode) plus the Tour of Cyprus, 2 on
+  the Paris fixture. A `tour: true` race lists only its start: its route is pre-computed.
+- Tours (`tools/region_tours.py`, run by `fetch_region.py` after the chunks): routes too
+  long to compute in the browser, from the waypoints in `tools/tours.json`. It reads every
+  chunk (main road classes only, mirroring `classify.js` / `roadgraph.js`, plus
+  `tunnel=building_passage` for the roofs of border checkpoints), routes leg by leg with
+  A* (no U-turn where legs meet), cuts any return to a junction passed less than 5 km
+  before (out-and-backs to a waypoint), and writes `tours/<id>.json` (format 1): `p`
+  lat/lon in 1e-6 degrees, delta-coded; `w` road widths as `[segments, decimeters]` runs;
+  `n` road names as `[first segment, name]`; `wp` vertex index of each waypoint; `length`,
+  `loop`. `--preview out.svg` draws it. Tour of Cyprus: 466.7 km, 12,252 vertices,
+  clockwise from Limassol, crossing at Limnitis and Deryneia, Karpas skipped.
 - `closed-roads.js` (pure): closed-road race furniture from the graph and route nodes:
   side-street barriers (segments, added to `world.obstacles` under `race:barriers`) and
   spectator spots behind barrier pieces at each checkpoint.
@@ -198,6 +210,17 @@ including default road widths per `highway` value.
   during the countdown; R restarts, Backspace leaves (unpins, removes barriers).
   `bust()` ends the race as lost (`result.busted`, ranked last). Measured: 40–320 ms to
   prepare a Cyprus race (local server, warm cache).
+- Tour races: `enter` loads the route with `source.loadTour(id)` (`routeFromTour` in
+  `race-route.js`), pins only the chunks around the start (or the saved car) and lets the
+  streamer follow the car; no road graph is built (no closed roads). Progress is saved by
+  `gameplay/tour-save.js` in localStorage (`microcity.tours.v1`: race state, player and
+  rival poses as lat/lon since world meters depend on the session origin, rival route
+  distances) at every checkpoint and lap and when leaving. At the start marker Enter
+  continues the save (a new countdown, the clock going on) and R starts over; in the race R
+  puts the car back at the last checkpoint passed; busted keeps the last save; finishing
+  clears it. The HUD shows km done / total, times past an hour read `h:mm:ss.t`, the
+  minimap draws only the route near the player, and `projectOnRoute` / the missed-gate
+  check search a window of the route instead of all of it.
 - Rivals: `restart` lines up `gridSlots` behind the start line (two columns when the road
   is wide enough, a slot hitting a wall moves to the middle or further back), the player
   last; `step(car, dt, others)` steps the player's race state, then the rivals

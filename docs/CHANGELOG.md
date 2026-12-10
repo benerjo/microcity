@@ -5,6 +5,18 @@ lives in `ROADMAP.md`; when a milestone is done and verified, its items move her
 
 ## M7 — Pedestrians & police (2026-12-10)
 
+- Tour of Cyprus (follow-up): an 11th race, a 466.7 km loop of the island on main roads
+  (clockwise from Limassol, through Paphos, Polis, Morphou, Kyrenia, Famagusta, Larnaca;
+  Karpas skipped), pre-computed at deploy time by `tools/region_tours.py`
+  (`tours/cyprus-tour.json`, 0 m driven both ways) and streamed during the race. Progress
+  is saved at every checkpoint and when leaving (`gameplay/tour-save.js`), resumed from
+  the start marker after a reload or from another town; R puts the car back at the last
+  checkpoint. Checked by sweeping the whole route in game: map loads ahead of the car, no
+  wall on the race line except a 3.5 m-wide pinch between two buildings in Morphou old
+  town (a car fits). Out-and-back waypoints of nicosia-walls, nicosia-centre and
+  paphos-tombs fixed (0 m retraced on all 10 town races). Police fix found by the sweep:
+  a one-node chase path or two equal path points made a police car's position NaN, which
+  spread to every car it touched.
 - Overlapping ways (follow-up): cars and pedestrians get a `level` (`world/levels.js`),
   so a car on an overpass no longer hits, brakes for, yields to or knocks down what
   passes below, and is drawn above the deck while cars below are hidden by it. Checked
