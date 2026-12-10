@@ -13,6 +13,8 @@ export const MINIMAP_CONFIG = {
   /** Map changes are redrawn at most this often (seconds). */
   redrawEveryS: 1,
   minRoadPx: 1.4,
+  /** Race start markers farther than this (meters) get no rim indicator. */
+  markerRangeM: 3000,
   colors: {
     background: '#5f5b54',
     water: '#3b6a94',
@@ -21,6 +23,8 @@ export const MINIMAP_CONFIG = {
     road: '#d8d4cc',
     majorRoad: '#f0d890',
     player: '#ff4030',
+    route: '#ffd640',
+    marker: '#ff9a1f',
     frame: 'rgba(0, 0, 0, 0.55)',
   },
 };
@@ -97,8 +101,10 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
      * @param {number} x @param {number} y player position (meters)
      * @param {number} angle player heading (radians)
      * @param {number} now seconds
+     * @param {{ route?: any, gate?: { x: number, y: number }, markers?: { x: number, y: number }[] }} [overlay]
+     *   race route and next gate, or race start markers (off-view ones point from the rim)
      */
-    draw(world, x, y, angle, now) {
+    draw(world, x, y, angle, now, overlay) {
       const half = C.viewM / 2;
       const moved = !cache || !cacheCovers(cacheX, cacheY, C.cacheM / 2, x, y, half * Math.SQRT2);
       if (moved || (dirty && now - lastDraw >= C.redrawEveryS)) {
@@ -115,6 +121,7 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
       ctx.clip();
       const cacheHalfPx = (C.cacheM / 2) * scale;
       ctx.drawImage(cache, w / 2 - cacheHalfPx - (x - cacheX) * scale, h / 2 - cacheHalfPx - (y - cacheY) * scale);
+      if (overlay) drawOverlay(ctx, overlay, x, y, scale, w, h, C);
       ctx.restore();
       ctx.lineWidth = 2;
       ctx.strokeStyle = C.colors.frame;
@@ -139,6 +146,55 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     },
   };
+}
+
+/** Race route, next gate and start markers, in minimap pixels around the player. */
+function drawOverlay(ctx, overlay, x, y, scale, w, h, C) {
+  const sx = (wx) => w / 2 + (wx - x) * scale;
+  const sy = (wy) => h / 2 + (wy - y) * scale;
+  const r = overlay.route;
+  if (r) {
+    const p = r.points;
+    ctx.strokeStyle = C.colors.route;
+    ctx.lineWidth = Math.max(2, w / 70);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx(p[0]), sy(p[1]));
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(sx(p[i]), sy(p[i + 1]));
+    ctx.stroke();
+  }
+  if (overlay.gate) {
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(sx(overlay.gate.x), sy(overlay.gate.y), w / 40, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  const rim = w / 2 - w / 25;
+  for (const m of overlay.markers || []) {
+    if (Math.abs(m.x - x) > C.markerRangeM || Math.abs(m.y - y) > C.markerRangeM) continue;
+    let mx = sx(m.x) - w / 2, my = sy(m.y) - h / 2;
+    const d = Math.hypot(mx, my);
+    ctx.fillStyle = C.colors.marker;
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    if (d <= rim) {
+      ctx.arc(w / 2 + mx, h / 2 + my, w / 32, 0, Math.PI * 2);
+    } else {
+      // Off view: a small triangle on the rim pointing at it.
+      const ux = mx / d, uy = my / d, s = w / 28;
+      mx = w / 2 + ux * rim; my = h / 2 + uy * rim;
+      ctx.moveTo(mx + ux * s, my + uy * s);
+      ctx.lineTo(mx - uy * s * 0.7 - ux * s * 0.5, my + ux * s * 0.7 - uy * s * 0.5);
+      ctx.lineTo(mx + uy * s * 0.7 - ux * s * 0.5, my - ux * s * 0.7 - uy * s * 0.5);
+      ctx.closePath();
+    }
+    ctx.fill();
+    ctx.stroke();
+  }
 }
 
 function fillRings(ctx, rings) {

@@ -148,7 +148,7 @@ export function classify(tags, type) {
   if (type === 'node') {
     if (tags.natural === 'tree') return { group: 'point', cls: 'tree' };
     const kind = tags.amenity || tags.shop;
-    if (kind) return { group: 'point', cls: 'poi', kind, name: tags.name || '' };
+    if (kind) return { group: 'point', cls: 'poi', kind, name: tags['name:en'] || tags.name || '' };
     return null;
   }
 
@@ -174,7 +174,7 @@ export function classify(tags, type) {
       passage: tags.tunnel === 'building_passage' || tags.covered === 'yes',
       lanes: roadLanes(tags),
       sidewalk: hasSidewalk(tags),
-      name: tags.name || '',
+      name: tags['name:en'] || tags.name || '',
     };
   }
 

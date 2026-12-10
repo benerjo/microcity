@@ -8,6 +8,7 @@ test('classify: residential road', () => {
   assertEqual(c.width, 7);
   assertEqual(c.drivable, true);
   assertEqual(c.name, 'Rue X');
+  assertEqual(classify({ highway: 'primary', name: 'Οδός', 'name:en': 'Odos Street' }, 'way').name, 'Odos Street');
 });
 
 test('classify: footway is a road but not drivable', () => {

@@ -15,6 +15,9 @@ export const BINDINGS = {
   zoomOut: ['Minus', 'Digit6', 'NumpadSubtract'],
   fast: ['ShiftLeft', 'ShiftRight'],
   mute: ['KeyN'],
+  enter: ['Enter', 'NumpadEnter'],
+  restart: ['KeyR'],
+  leave: ['Backspace'],
 };
 
 /** Keys whose default browser behavior (scrolling) is blocked while playing. */

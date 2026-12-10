@@ -21,7 +21,7 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
      ┌──────────────┬──────────────┼───────────────┬───────────────┐
  obstacle grid  road graph   ground tiles          POIs      collision shapes
  (obstacles.js)     │        (render/ground-tiles)   │               │
- collision.js    ai/*                           race names    entities/*
+ collision.js    races (A*)                     race names    entities/*
 ```
 
 ## Coordinate system (`src/geo/projection.js`)
@@ -85,6 +85,9 @@ IndexedDB cache: 10–50 s per new area, frequent 502/504 and an IP ban. Removed
   `onLoaded` (spawn, ground tile invalidation). Indicator "Loading map (n)…" top-right.
 - A static chunk is ~5 KB (median, 221 KB max) and arrives in ≤ 25 ms from a local
   server: streaming keeps up with any speed (measured 2026-12-10).
+- `pin(keys)` loads chunks whatever the player's position and keeps them until
+  `unpin()` (a race corridor); it returns a promise settled when each of them is loaded or
+  failed (`settled(keys)`).
 
 ## Parser (`src/osm/parser.js`, `parser.worker.js`, `parser-client.js`)
 
@@ -143,11 +146,47 @@ including default road widths per `highway` value.
 
 ## Road graph (`src/osm/roadgraph.js`)
 
-- Nodes = OSM nodes shared by ≥ 2 drivable ways or way endpoints; edges = way segments
-  between them, with length, oneway, speed class, lane count.
-- Graph merges across chunks as they load (shared OSM node ids).
-- Used by race route generation (A*), AI rivals (racing line along the route) and
-  traffic AI (lane following) and police pursuit.
+- `buildRoadGraph(roads)`: every OSM node of a routable way is a node (drivable, not a
+  tunnel, layer ≥ 0: underground ways run under solid buildings), every way segment an
+  edge, both ways unless `oneway`. Ways of different chunks join on shared OSM node ids,
+  so building from the world's de-duplicated road list merges the chunks. Built on demand
+  (a race start), ~0.1 s for a town.
+- Edge cost = length × class factor (service ×3, track and pedestrian ×4, residential
+  ×1.15): routes prefer real roads. `findRoute` is A* with a binary heap, straight-line
+  heuristic (admissible: factors ≥ 1); `notFirst` forbids leaving by a given neighbour
+  (no U-turn when a route continues from a waypoint). `nearestNode` snaps a point.
+- Used by race routes now; later by AI rivals (racing line along the route), traffic AI
+  (lane following) and police pursuit.
+
+## Races (`src/gameplay/`)
+
+- `race-catalog.js`: hand-picked races, waypoints only (`[lat, lon]`, region key
+  `cyprus` or `fixture:<name>`): 10 on Cyprus (2 per big town, 1 in Famagusta and
+  Kyrenia), 1 on the Paris fixture.
+- `race-route.js` (pure): waypoints → route, leg by leg with A*, checked (snap ≤ 80 m,
+  detour ≤ 3× the straight line, 0.5–25 km, no U-turn at a waypoint). Route =
+  `points`, cumulative distances, road width per segment. Checkpoints: 15 m after each
+  waypoint (on the road leaving the junction), the finish at the end (the start line of a
+  circuit), fill-ins so no gap exceeds 450 m; gate half-width = road half-width + 3 m.
+  Names from OSM roads (`name:en` first): "first road → last road" for a sprint (roads
+  under 150 m ignored), "<longest road> circuit" for a loop.
+- `race.js` (pure): countdown 3 s → running → finished. Each fixed step gets the car's
+  previous and current positions; the next gate counts when the motion crosses its line
+  or passes within its half-width of the center (cutting a corner). Crossing a later gate
+  (not the finish) reports a missed checkpoint. Laps restart at the first gate; splits are
+  the race times at each gate.
+- `records.js`: best time, splits and lap times per race in localStorage
+  (`microcity.records.v1`); split deltas against the record are shown at each gate.
+- `race-session.js`: the game side, no DOM. Modes free → preparing → racing. Free: start
+  markers at each race's first waypoint; stopped within 12 m → Enter. Preparing: pin the
+  chunks of the waypoints' bounding box + 400 m, wait for them, build the graph, route,
+  flush obstacles, put the car on the start line (`placeCar`). Racing: the car is held
+  during the countdown; R restarts, Backspace leaves (unpins). Measured: 40–320 ms to
+  prepare a Cyprus race (local server, warm cache).
+- `ui/race-controls.js` (keys, events → HUD, drawing calls), `ui/race-hud.js` (DOM panel,
+  banner, prompt, results), `render/race-render.js` (markers, dashed route from the last
+  gate to the one after next, gates, arrow to the next gate), minimap overlay (route,
+  next gate, start markers with rim indicators within 3 km).
 
 ## Rendering (`src/render/`)
 
@@ -204,6 +243,8 @@ the first key press; `N` mutes; suspended while the page is hidden.
 - Input (`core/input.js`): `BINDINGS` maps actions to `KeyboardEvent.code` (physical keys:
   `KeyW` is Z on AZERTY). `action(name)` = held, `actionPressed(name)` = went down since
   the last step.
+- `loop.advance(n)` runs n steps at once: automated playtests fast-forward a race
+  (an autopilot replacing `input.action` drives the route; the result is deterministic).
 
 ## Vehicle physics (`src/entities/vehicle-physics.js`)
 
@@ -223,7 +264,8 @@ kept for render interpolation (`lerpTransform`).
 - `?debug=1`: FPS, chunk grid with load states, the car's collision box and the wall
   segments near it, speed/slip/yaw/impact readout, `C` toggles a free camera (later: road
   graph, AI targets). `window.__game` exposes `{ state, world, player, camera, input,
-  config, loop, startAt }`.
+  config, loop, startAt, races, records }`.
+- `?race=<id>`: start at a race of the catalog and enter it at once.
 - `?fixture=<name>`: replaces the region with `tests/fixtures/<name>.json` so the game and
   tests run offline and deterministically.
 

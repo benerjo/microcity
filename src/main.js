@@ -2,7 +2,8 @@
  * Bootstrap: URL params, start menu, chunk loading, player car, camera, render loop.
  *
  * URL params: lat, lon (skip menu), fixture=<name> (offline data instead of the region),
- * region=<name> (another region of data/regions/), vehicle=<type>, debug=1.
+ * region=<name> (another region of data/regions/), vehicle=<type>, race=<id> (start at a race
+ * and enter it), debug=1.
  * Debug: C toggles a free camera (arrows/WASD to pan, wheel or +/- to zoom).
  */
 import { createLoop } from './core/loop.js';
@@ -14,7 +15,7 @@ import { createWorld } from './world/world.js';
 import { createStreamer, STREAM_CONFIG } from './world/streamer.js';
 import { boxHitsGrid, resolveVehicleCollisions, IMPACT } from './world/collision.js';
 import { findRoadSpawn } from './world/spawn.js';
-import { createVehicle, stepVehicle, lerpTransform, VEHICLE_TUNING } from './entities/vehicle-physics.js';
+import { createVehicle, stepVehicle, lerpTransform, resetVehicle, VEHICLE_TUNING } from './entities/vehicle-physics.js';
 import { createCamera } from './render/camera.js';
 import { drawGround, STYLE } from './render/ground.js';
 import { createGroundTiles } from './render/ground-tiles.js';
@@ -28,6 +29,11 @@ import { loadAtlas } from './render/atlas.js';
 import { drawChunkGrid, drawDebugText, drawCollisionDebug } from './render/debug.js';
 import { createGeocoder } from './ui/nominatim.js';
 import { createMenu } from './ui/menu.js';
+import { createRaceHud } from './ui/race-hud.js';
+import { racesFor } from './gameplay/race-catalog.js';
+import { createRaceSession } from './gameplay/race-session.js';
+import { createRecords } from './gameplay/records.js';
+import { createRaceControls } from './ui/race-controls.js';
 
 export const CONFIG = {
   /** Seconds between two streaming checks (chunks to load/unload). */
@@ -48,6 +54,9 @@ const fixtureName = params.get('fixture');
 const regionName = params.get('region') || CONFIG.region;
 /** ?vehicle=<type> picks the player's vehicle (until garages exist). */
 const playerVehicle = VEHICLE_TUNING[params.get('vehicle')] ? params.get('vehicle') : CONFIG.playerVehicle;
+/** Races of this map: catalog entries of the region, or of the fixture. */
+const races = racesFor(fixtureName ? `fixture:${fixtureName}` : regionName);
+const records = createRecords();
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
 const ctx = canvas.getContext('2d');
@@ -70,6 +79,12 @@ window.addEventListener('resize', resize);
 resize();
 
 const input = createInput();
+const raceControls = createRaceControls({ input, hud: createRaceHud({
+  panel: document.getElementById('race-panel'),
+  banner: document.getElementById('race-banner'),
+  prompt: document.getElementById('race-prompt'),
+  results: document.getElementById('race-results'),
+}) });
 const camera = createCamera();
 const effects = createEffects();
 const minimap = createMinimap(minimapCanvas);
@@ -111,6 +126,8 @@ const state = {
   lastImpact: 0,
   drawn: 0,
   session: 0,
+  /** @type {ReturnType<typeof createRaceSession> | null} */
+  races: null,
 };
 
 function setStatus(text) {
@@ -150,7 +167,9 @@ async function startAt(lat, lon) {
   state.projection = createProjection({ lat, lon });
   state.world = createWorld({ deferObstacles: true });
   state.player = null;
+  state.streamer?.unpin();
   state.streamer = null;
+  state.races = null;
   state.parser?.dispose();
   state.parser = null;
   groundTiles.clear();
@@ -196,6 +215,18 @@ async function startAt(lat, lon) {
   });
   state.streamer = streamer;
   state.chunkStates = streamer.states;
+  state.races = createRaceSession({
+    races,
+    projection: state.projection,
+    world: state.world,
+    streamer,
+    records,
+    placeCar(x, y, angle) {
+      resetVehicle(state.player, x, y, angle);
+      camera.x = x;
+      camera.y = y;
+    },
+  });
   state.loadStartedAt = performance.now();
   const initial = streamer.update(lat, lon, lat, lon);
   startKey = streamer.states.keys().next().value;
@@ -270,6 +301,13 @@ function updatePlayer(car, dt) {
   c.brake = input.action('brake') ? 1 : 0;
   c.steer = (input.action('right') ? 1 : 0) - (input.action('left') ? 1 : 0);
   c.handbrake = input.action('handbrake');
+  if (state.races?.frozen) {
+    // Held on the start line: the engine revs, the car stays put.
+    resetVehicle(car, car.x, car.y, car.angle);
+    effects.update(car, dt, 0, IMPACT);
+    audio.update(car, 0);
+    return;
+  }
   stepVehicle(car, dt);
   const impact = resolveVehicleCollisions(car, state.world.obstacles);
   if (impact > 0) state.lastImpact = impact;
@@ -287,6 +325,7 @@ const loop = createLoop({
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
       if (state.player) updatePlayer(state.player, dt);
       else { effects.update(null, dt); audio.update(null); }
+      raceControls.update(state.races, state.player, dt);
       if (input.actionPressed('mute')) audio.toggleMute();
       if (state.freeCamera || !state.player) updateFreeCamera(dt);
       updateStreaming(dt);
@@ -314,6 +353,9 @@ const loop = createLoop({
     camera.visibleRect(viewW, viewH, 10, rect);
     groundTiles.draw(ctx, rect, camera.zoom * dpr);
     effects.drawSkids(ctx, rect);
+    const races = state.races;
+    const now = performance.now() / 1000;
+    raceControls.drawWorld(ctx, races, rect, now);
     if (car) {
       drawVehicle(ctx, pose, car, state.atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });
     }
@@ -326,9 +368,11 @@ const loop = createLoop({
     ctx.restore();
 
     if (car) {
+      raceControls.drawScreen(ctx, races, pose, viewW);
       minimapCanvas.hidden = false;
-      minimap.draw(state.world, pose.x, pose.y, pose.angle, performance.now() / 1000);
+      minimap.draw(state.world, pose.x, pose.y, pose.angle, now, raceControls.minimapOverlay(races));
     }
+    raceControls.updateHud(races, car, now);
 
     const kmh = car ? Math.round(Math.abs(car.speed) * 3.6) : -1;
     if (kmh !== shownSpeed) {
@@ -372,6 +416,8 @@ if (debug) {
     config: CONFIG,
     get world() { return state.world; },
     get player() { return state.player; },
+    get races() { return state.races; },
+    records,
     startAt,
   };
 }
@@ -379,6 +425,11 @@ if (debug) {
 (async function boot() {
   const lat = parseFloat(params.get('lat'));
   const lon = parseFloat(params.get('lon'));
+  const raceDef = races.find((r) => r.id === params.get('race'));
+  if (raceDef) {
+    raceControls.queue(raceDef);
+    return startAt(raceDef.waypoints[0][0], raceDef.waypoints[0][1]);
+  }
   if (Number.isFinite(lat) && Number.isFinite(lon)) return startAt(lat, lon);
   let source;
   try {

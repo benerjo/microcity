@@ -122,6 +122,18 @@ export function stepVehicle(car, dt) {
   car.slip = vr;
 }
 
+/**
+ * Put a car somewhere at rest (race start line, restart).
+ * @param {ReturnType<typeof createVehicle>} car
+ * @param {number} x @param {number} y @param {number} angle
+ */
+export function resetVehicle(car, x, y, angle) {
+  car.x = car.prevX = x;
+  car.y = car.prevY = y;
+  car.angle = car.prevAngle = angle;
+  car.vx = car.vy = car.yawRate = car.steer = car.speed = car.slip = 0;
+}
+
 /** Interpolated render transform. alpha in [0, 1). */
 export function lerpTransform(car, alpha, out = { x: 0, y: 0, angle: 0 }) {
   out.x = car.prevX + (car.x - car.prevX) * alpha;

@@ -1,7 +1,8 @@
 /**
  * Chunk streaming around the player: decides which chunks to load (nearest first, plus a
  * prefetch area ahead in the driving direction) and which to unload (hysteresis), and
- * runs the load -> parse -> world.addChunk pipeline. No DOM.
+ * runs the load -> parse -> world.addChunk pipeline. Pinned chunks (a race corridor) are
+ * loaded and kept whatever the player's position. No DOM.
  */
 import { chunksAround, chunkBBox } from '../geo/chunks.js';
 import { METERS_PER_DEGREE } from '../geo/projection.js';
@@ -76,12 +77,27 @@ export function createStreamer({ source, parse, world, config = STREAM_CONFIG, o
   const tokens = new Map();
   const failedAt = new Map();
   let nextToken = 1;
+  /** Keys kept loaded whatever the distance (see pin). */
+  const pinned = new Set();
+  /** @type {{ keys: string[], resolve: () => void }[]} */
+  let waiters = [];
+
+  /** Resolve the settled() promises whose chunks are all loaded or failed. */
+  function checkWaiters() {
+    if (!waiters.length) return;
+    waiters = waiters.filter((w) => {
+      const done = w.keys.every((k) => { const s = states.get(k); return s === 'loaded' || s === 'error'; });
+      if (done) w.resolve();
+      return !done;
+    });
+  }
 
   function fail(key, token, err) {
     if (tokens.get(key) !== token) return;
     states.set(key, 'error');
     failedAt.set(key, clock());
     onFailed?.(key, err);
+    checkWaiters();
   }
 
   function load(keys) {
@@ -102,6 +118,7 @@ export function createStreamer({ source, parse, world, config = STREAM_CONFIG, o
           world.addChunk(key, parsed);
           states.set(key, 'loaded');
           onLoaded?.(key);
+          checkWaiters();
         }, (err) => fail(key, token, err));
       },
       (key, err) => fail(key, mine.get(key), err),
@@ -130,7 +147,9 @@ export function createStreamer({ source, parse, world, config = STREAM_CONFIG, o
         const s = states.get(key);
         if (!s || (s === 'error' && now - failedAt.get(key) > config.retryS * 1000)) fresh.push(key);
       }
+      for (const key of pinned) if (!states.has(key) && !fresh.includes(key)) fresh.push(key);
       for (const key of chunksToUnload(states.keys(), lat, lon, config.unloadRadiusM)) {
+        if (pinned.has(key)) continue;
         const wasLoaded = states.get(key) === 'loaded';
         world.removeChunk(key);
         states.delete(key);
@@ -139,6 +158,31 @@ export function createStreamer({ source, parse, world, config = STREAM_CONFIG, o
         failedAt.delete(key);
       }
       return fresh.length ? load(fresh) : null;
+    },
+
+    /**
+     * Keep these chunks loaded (loading them now if needed) until unpin().
+     * @param {string[]} keys
+     * @returns {Promise<void>} resolves when each of them is loaded or failed
+     */
+    pin(keys) {
+      for (const k of keys) pinned.add(k);
+      const fresh = keys.filter((k) => !states.has(k));
+      if (fresh.length) load(fresh);
+      return this.settled(keys);
+    },
+
+    /** Release the pinned chunks: the next update unloads the far ones. */
+    unpin() {
+      pinned.clear();
+    },
+
+    /** @param {string[]} keys @returns {Promise<void>} */
+    settled(keys) {
+      return new Promise((resolve) => {
+        waiters.push({ keys, resolve });
+        checkWaiters();
+      });
     },
   };
 }

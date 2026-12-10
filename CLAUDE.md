@@ -38,6 +38,8 @@ python tools/serve.py 8000
 - Tests: http://localhost:8000/tests/ (page title becomes `PASS n` or `FAIL n`)
 - Tests headless (same as CI): `python tools/run_tests.py` (exit code 1 on failure)
 - Skip the menu: `http://localhost:8000/?lat=48.8584&lon=2.2945`
+- Jump into a race: `http://localhost:8000/?race=limassol-seafront` (ids in
+  `src/gameplay/race-catalog.js`; `?fixture=paris-small&race=fixture-marais` offline)
 - Debug overlay: add `&debug=1` (FPS, chunk grid, collision shapes, road graph)
 - Offline fixture (no network): add `&fixture=paris-small` (loads `tests/fixtures/*.json`)
 - **Map data first**: `python -I tools/fetch_region.py` downloads the Geofabrik extract

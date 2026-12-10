@@ -13,7 +13,7 @@ export const LOOP_CONFIG = {
  * @param {object} opts
  * @param {(dt: number) => void} opts.update  advances the simulation by dt seconds
  * @param {(alpha: number, frameDt: number) => void} opts.render
- * @returns {{ start: () => void, stop: () => void, stats: { fps: number, steps: number } }}
+ * @returns {{ start: () => void, stop: () => void, advance: (n: number) => void, stats: { fps: number, steps: number } }}
  */
 export function createLoop({ update, render }) {
   const { step, maxStepsPerFrame } = LOOP_CONFIG;
@@ -60,6 +60,11 @@ export function createLoop({ update, render }) {
     stop() {
       cancelAnimationFrame(rafId);
       rafId = 0;
+    },
+    /** Run n simulation steps right now (automated playtests: fast-forward). */
+    advance(n) {
+      for (let i = 0; i < n; i++) update(step);
+      stats.steps += n;
     },
   };
 }

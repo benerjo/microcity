@@ -118,6 +118,7 @@ garages → unlock harder races elsewhere on the island.
 | Accelerate / brake-reverse | `W` / `S` or `↑` / `↓` (also `Z` on AZERTY) |
 | Steer | `A` / `D` or `←` / `→` (also `Q` on AZERTY) |
 | Handbrake | `Space` |
+| Start a race (stopped on a flag) | `Enter` |
 | Restart race / leave race | `R` / `Backspace` |
 | Map / pause | `M` / `Esc` |
 | Mute sound | `N` |

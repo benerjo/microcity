@@ -1,0 +1,99 @@
+/**
+ * Glue between the race session and the player: race keys (Enter at a start marker,
+ * R restart, Backspace leave), race events turned into HUD messages, and the race
+ * drawing calls of a frame (world layer, direction arrow, minimap overlay, HUD).
+ */
+import { drawMarkers, drawRaceWorld, drawDirectionArrow } from '../render/race-render.js';
+
+/**
+ * @param {{ input: ReturnType<import('../core/input.js').createInput>,
+ *   hud: ReturnType<import('./race-hud.js').createRaceHud> }} deps
+ */
+export function createRaceControls({ input, hud }) {
+  /** Race to enter as soon as there is a session and a car (?race=). */
+  let pending = null;
+  const overlay = { route: null, gate: null, markers: null };
+
+  /** The race being driven (not finished), or null. */
+  const running = (s) => (s?.active?.race && s.active.race.phase !== 'finished' ? s.active : null);
+
+  async function enter(session, def) {
+    const err = await session.enter(def);
+    if (err && err !== 'cancelled') {
+      console.warn(`Race ${def.id}: ${err}`);
+      hud.flash(err, 4, 'error');
+    }
+  }
+
+  function onEvent(ev, s) {
+    const race = s.active.race;
+    if (ev === 'go') hud.flash('GO!', 0.8, 'go');
+    else if (ev === 'missed') hud.flash('Missed checkpoint — go back', 2, 'warn');
+    else {
+      const d = s.lastDelta();
+      if (d !== null) hud.showDelta(d);
+      if (ev === 'lap') hud.flash(race.lap === race.laps ? 'Final lap' : `Lap ${race.lap}/${race.laps}`, 1.5);
+    }
+  }
+
+  return {
+    /** Enter this race once the car is on the map. */
+    queue(def) {
+      pending = def;
+    },
+
+    /**
+     * Race keys and the race step: call after the car moved this step.
+     * @param {ReturnType<import('../gameplay/race-session.js').createRaceSession> | null} s
+     * @param {any} car @param {number} dt
+     */
+    update(s, car, dt) {
+      if (!s || !car) return;
+      if (pending) {
+        const def = pending;
+        pending = null;
+        enter(s, def);
+        return;
+      }
+      if (s.mode === 'free') {
+        const m = input.actionPressed('enter') && s.markerAt(car);
+        if (m) enter(s, m.def);
+      } else if (s.mode === 'preparing') {
+        if (input.actionPressed('leave')) s.leave();
+      } else {
+        const finished = s.active.race.phase === 'finished';
+        if (input.actionPressed('leave')) return s.leave();
+        if (input.actionPressed('restart') || (finished && input.actionPressed('enter'))) return s.restart();
+        const ev = s.step(car.prevX, car.prevY, car.x, car.y, dt);
+        if (ev) onEvent(ev, s);
+      }
+    },
+
+    /** World layer (camera transform applied): start markers, or route and gates. */
+    drawWorld(ctx, s, rect, now) {
+      if (s?.mode === 'free') drawMarkers(ctx, s.markers, rect, now);
+      else if (s?.active?.race) drawRaceWorld(ctx, s.active);
+    },
+
+    /** Screen layer (CSS pixels): arrow to the next gate. */
+    drawScreen(ctx, s, pose, viewW) {
+      const a = running(s);
+      if (!a || !pose) return;
+      const g = a.checkpoints[a.race.next];
+      drawDirectionArrow(ctx, viewW / 2, 64, Math.atan2(g.y - pose.y, g.x - pose.x), Math.hypot(g.x - pose.x, g.y - pose.y));
+    },
+
+    /** What the minimap shows on top of the map (reused object). */
+    minimapOverlay(s) {
+      const a = running(s);
+      overlay.route = a ? a.route : null;
+      overlay.gate = a ? a.checkpoints[a.race.next] : null;
+      overlay.markers = s?.mode === 'free' ? s.markers : null;
+      return overlay;
+    },
+
+    updateHud(s, car, now) {
+      hud.update(s, car, now);
+    },
+  };
+}

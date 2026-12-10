@@ -1,0 +1,114 @@
+/**
+ * Race HUD (DOM): the race panel (name, time, lap, checkpoint, split delta), a center
+ * banner (countdown, GO, missed checkpoint), a bottom prompt (start a race, keys) and the
+ * results panel. The DOM is only touched when a text changes.
+ */
+import { formatTime, totalCheckpoints } from '../gameplay/race.js';
+
+export const HUD_CONFIG = {
+  /** Seconds a split delta stays on the panel. */
+  deltaS: 3,
+};
+
+/**
+ * @param {{ panel: HTMLElement, banner: HTMLElement, prompt: HTMLElement, results: HTMLElement }} els
+ */
+export function createRaceHud(els) {
+  const shown = new Map();
+  let flashText = '';
+  let flashClass = '';
+  let flashUntil = 0;
+  let delta = null;
+  let deltaUntil = 0;
+
+  /** Set an element's HTML (hidden when empty), only if it changed. */
+  function set(el, html, cls = '') {
+    const key = html + '|' + cls;
+    if (shown.get(el) === key) return;
+    shown.set(el, key);
+    el.hidden = !html;
+    el.innerHTML = html;
+    el.className = cls;
+  }
+
+  return {
+    /** Show a banner message for a while (e.g. "GO!", "Missed checkpoint"). */
+    flash(text, seconds, cls = '', now = performance.now() / 1000) {
+      flashText = text;
+      flashClass = cls;
+      flashUntil = now + seconds;
+    },
+
+    /** A split delta against the record (seconds, negative = faster), or null. */
+    showDelta(d, now = performance.now() / 1000) {
+      delta = d;
+      deltaUntil = now + HUD_CONFIG.deltaS;
+    },
+
+    /**
+     * @param {ReturnType<import('../gameplay/race-session.js').createRaceSession> | null} session
+     * @param {any} car
+     * @param {number} now seconds
+     */
+    update(session, car, now) {
+      const mode = session ? session.mode : 'free';
+      const a = session?.active;
+      const race = a?.race;
+
+      // Banner.
+      let banner = '';
+      let bannerCls = '';
+      if (now < flashUntil) { banner = flashText; bannerCls = flashClass; }
+      else if (mode === 'preparing') banner = 'Preparing race…';
+      else if (race && race.phase === 'countdown') { banner = String(Math.ceil(race.countdown)); bannerCls = 'count'; }
+      set(els.banner, escape(banner), bannerCls);
+
+      // Panel.
+      if (race && race.phase !== 'finished' && mode === 'racing') {
+        const done = race.splits.length;
+        const lines = [
+          `<div class="name">${escape(a.name)}</div>`,
+          `<div class="time">${formatTime(race.time)}</div>`,
+          race.laps > 1 ? `<div>Lap ${race.lap}/${race.laps}</div>` : '',
+          `<div>Checkpoint ${Math.min(done + 1, totalCheckpoints(race))}/${totalCheckpoints(race)}</div>`,
+          a.best ? `<div class="best">Best ${formatTime(a.best.time)}</div>` : '',
+        ];
+        if (delta !== null && now < deltaUntil) {
+          const sign = delta < 0 ? '−' : '+';
+          lines.push(`<div class="delta ${delta < 0 ? 'ahead' : 'behind'}">${sign}${Math.abs(delta).toFixed(1)} s</div>`);
+        }
+        set(els.panel, lines.join(''));
+      } else set(els.panel, '');
+
+      // Results.
+      if (race && race.phase === 'finished' && a.result) {
+        const r = a.result;
+        const laps = r.lapTimes.length > 1
+          ? `<div class="laps">${r.lapTimes.map((t, i) => `Lap ${i + 1}: ${formatTime(t)}`).join(' · ')}</div>` : '';
+        const record = r.isBest
+          ? `<div class="record">New record!${r.previous !== null ? ` (was ${formatTime(r.previous)})` : ''}</div>`
+          : `<div>Best: ${formatTime(r.previous)}</div>`;
+        set(els.results, `<div class="name">${escape(a.name)}</div><div class="time">${formatTime(r.time)}</div>${record}${laps}`
+          + '<div class="keys">Enter: race again · Backspace: free drive</div>');
+      } else set(els.results, '');
+
+      // Prompt.
+      let prompt = '';
+      if (mode === 'free' && session && car) {
+        const m = session.markerAt(car);
+        if (m) {
+          const best = session.bestOf(m.def.id);
+          prompt = `<b>${escape(m.def.town)} ${m.def.type}</b>${m.def.laps > 1 ? ` · ${m.def.laps} laps` : ''}`
+            + `${best ? ` · best ${formatTime(best.time)}` : ''} — <b>Enter</b> to race`;
+        }
+      } else if (mode === 'racing' && race && race.phase !== 'finished') {
+        prompt = '<b>R</b> restart · <b>Backspace</b> leave race';
+      }
+      set(els.prompt, prompt);
+    },
+  };
+}
+
+function escape(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+}

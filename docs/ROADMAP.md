@@ -4,18 +4,7 @@ What is left to do. Each milestone ends with a runnable, playtested game. When a
 is implemented **and** verified (tests pass, playtest OK), move its items to
 `CHANGELOG.md` and remove it from here. Estimates assume part-time work with Claude Code.
 
-## M5 — Road graph & first races (≈ 5 days)  ← next
-- [ ] Road graph built from drivable ways and merged across chunks (tested on fixture)
-- [ ] A* routing on the road graph; route generator for sprint and circuit races
-      (waypoints → drivable route, length/turn checks, works when chunks stream in)
-- [ ] A few hand-picked races per quick-start town (start, waypoints, laps), named
-      from OSM; start markers on the map, drive into one to enter it
-- [ ] Checkpoint gates, direction arrow, route on the minimap
-- [ ] Countdown, timer, laps and splits, missed-checkpoint rule, results screen,
-      best times in localStorage, restart / leave race keys
-- Not in M5: money, cars to buy, upgrades, properties (see M8)
-
-## M6 — Rivals & traffic (≈ 5 days)
+## M6 — Rivals & traffic (≈ 5 days)  ← next
 - [ ] AI rivals: racing line along the route, corner braking, overtaking,
       difficulty-tuned rubber banding, live race positions in the HUD
 - [ ] Vehicle vs vehicle collisions (OBB vs OBB with impulses)

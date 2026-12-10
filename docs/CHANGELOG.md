@@ -3,6 +3,38 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M5 — Road graph & first races (2026-12-10)
+
+- Road graph (`osm/roadgraph.js`) built from the world's de-duplicated roads, so ways of
+  different chunks join on shared OSM nodes; A* with road-class costs and oneway.
+- Race routes (`gameplay/race-route.js`): waypoints → route leg by leg, without turning
+  back at a waypoint (falls back to a U-turn only at a dead end, then rejected), checks
+  for snapping, detours, length and U-turns; checkpoints every ≤ 450 m, waypoint gates
+  15 m after the junction; names from OSM roads (`name:en` preferred, now also in
+  `classify.js`).
+- 10 hand-picked races on Cyprus (sprints and circuits, 2.6–5.5 km; Limassol, Nicosia,
+  Larnaca, Paphos, Famagusta, Kyrenia) + 1 on the Paris fixture, each checked in the
+  game (route found, prepared in 40–320 ms).
+- Race flow: start markers (pulsing ring + chequered flag, minimap dots and rim arrows),
+  Enter to race, corridor chunks pinned in the streamer (`pin`/`unpin`), car placed on
+  the start line, 3-2-1-GO with the car held, timer, laps, checkpoint counter, split
+  deltas against the record, missed-checkpoint warning, results with lap times and new
+  record, best times in localStorage; R restart, Backspace leave, `?race=<id>`.
+- Visuals: dashed route from the last gate to the one after next, gates with posts
+  (chequered finish), arrow + distance to the next gate, route and next gate on the
+  minimap.
+- Verified: 127 tests pass. Autopilot playtests through the real game loop
+  (`loop.advance`): the fixture race and the Limassol seafront race (2.8 km, 8 gates)
+  finish, records saved, split deltas shown; the same run gives the same time to the
+  millisecond. A first gate placed on a junction was missed by a car cutting the corner:
+  fixed by the gate offset and the near-center rule. No console errors.
+- Decisions: races are computed in the game from waypoints (no pre-baked routes), so
+  the same code will serve AI rivals and police; the graph is rebuilt per race instead of
+  maintained incrementally (fast enough); routes respect oneway even in street races.
+- Not done: `main.js` is ~450 lines (over the ~400 guideline; the race glue already moved
+  to `ui/race-controls.js`); frame rate not measured in a visible window during races
+  (the browser pane was hidden: rAF throttled).
+
 ## Direction change — racing game (2026-12-10)
 
 - MicroCity becomes a racing game, not a GTA-like: races on routes generated on the real

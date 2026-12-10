@@ -1,0 +1,164 @@
+/**
+ * Race visuals on the main canvas: start markers, the route ahead, checkpoint gates (world
+ * space, camera transform applied) and the direction arrow to the next gate (screen space).
+ */
+import { pointAt } from '../gameplay/race-route.js';
+
+export const RACE_STYLE = {
+  markerRadius: 9,
+  marker: '#ff9a1f',
+  route: 'rgba(255, 214, 64, 0.55)',
+  routeWidth: 1.6,
+  gate: '#ffd640',
+  gateNext: 'rgba(255, 214, 64, 0.35)',
+  post: '#f4f4f4',
+  arrow: '#ffd640',
+};
+
+const pa = { x: 0, y: 0, dirX: 1, dirY: 0, seg: 0 };
+
+/**
+ * Start markers: a pulsing ring with a chequered flag.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ x: number, y: number }[]} markers
+ * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect visible world rect
+ * @param {number} t seconds (animation)
+ */
+export function drawMarkers(ctx, markers, rect, t) {
+  const R = RACE_STYLE.markerRadius;
+  for (const m of markers) {
+    if (m.x + R < rect.minX || m.x - R > rect.maxX || m.y + R < rect.minY || m.y - R > rect.maxY) continue;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+    ctx.fillStyle = `rgba(255, 154, 31, ${0.18 + 0.12 * pulse})`;
+    ctx.strokeStyle = RACE_STYLE.marker;
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.arc(m.x, m.y, R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Flag: pole + 3 x 2 chequered cloth.
+    ctx.fillStyle = '#222';
+    ctx.fillRect(m.x - 1.6, m.y - 3, 0.3, 5.5);
+    const s = 0.9;
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 2; j++) {
+        ctx.fillStyle = (i + j) % 2 ? '#111' : '#fff';
+        ctx.fillRect(m.x - 1.3 + i * s, m.y - 3 + j * s, s, s);
+      }
+    }
+  }
+}
+
+/**
+ * The route between two distances, as a dashed line on the road.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {any} route
+ * @param {number} from @param {number} to meters along the route
+ */
+export function drawRouteSection(ctx, route, from, to) {
+  if (to <= from) return;
+  const { points: p, cum } = route;
+  ctx.strokeStyle = RACE_STYLE.route;
+  ctx.lineWidth = RACE_STYLE.routeWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  pointAt(route, from, pa);
+  ctx.moveTo(pa.x, pa.y);
+  for (let i = pa.seg + 1; i < cum.length && cum[i] < to; i++) ctx.lineTo(p[2 * i], p[2 * i + 1]);
+  pointAt(route, to, pa);
+  ctx.lineTo(pa.x, pa.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+/**
+ * A checkpoint gate across the road: two posts and a banner (chequered for the finish).
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ x: number, y: number, dirX: number, dirY: number, halfWidth: number }} g
+ * @param {{ next?: boolean, finish?: boolean }} kind
+ */
+export function drawGate(ctx, g, { next = false, finish = false } = {}) {
+  const nx = -g.dirY, ny = g.dirX;
+  const ax = g.x + nx * g.halfWidth, ay = g.y + ny * g.halfWidth;
+  const bx = g.x - nx * g.halfWidth, by = g.y - ny * g.halfWidth;
+  ctx.lineCap = 'butt';
+  if (finish && next) {
+    const n = Math.max(4, Math.round(g.halfWidth));
+    ctx.lineWidth = 1.4;
+    for (let i = 0; i < n; i++) {
+      ctx.strokeStyle = i % 2 ? '#111' : '#fff';
+      ctx.beginPath();
+      ctx.moveTo(ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n);
+      ctx.lineTo(ax + ((bx - ax) * (i + 1)) / n, ay + ((by - ay) * (i + 1)) / n);
+      ctx.stroke();
+    }
+  } else {
+    ctx.strokeStyle = next ? RACE_STYLE.gate : RACE_STYLE.gateNext;
+    ctx.lineWidth = next ? 1.2 : 0.8;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+  }
+  ctx.fillStyle = next ? RACE_STYLE.post : 'rgba(244, 244, 244, 0.5)';
+  for (const [x, y] of [[ax, ay], [bx, by]]) {
+    ctx.beginPath();
+    ctx.arc(x, y, 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Everything of a running race in world space: the route from the last gate passed to the
+ * one after next, and those two gates.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ route: any, checkpoints: any[], race: any }} active
+ */
+export function drawRaceWorld(ctx, active) {
+  const { route, checkpoints: cps, race } = active;
+  if (!race || race.phase === 'finished') return;
+  const i = race.next;
+  const from = i > 0 ? cps[i - 1].dist : 0;
+  const after = i + 1 < cps.length ? i + 1 : -1;
+  drawRouteSection(ctx, route, from, after >= 0 ? cps[after].dist : cps[i].dist);
+  const lastLap = race.lap >= race.laps;
+  if (after >= 0) drawGate(ctx, cps[after], { finish: lastLap && after === cps.length - 1 });
+  drawGate(ctx, cps[i], { next: true, finish: lastLap && i === cps.length - 1 });
+}
+
+/**
+ * Arrow at the top of the screen pointing at a world target, with its distance.
+ * @param {CanvasRenderingContext2D} ctx in CSS pixels
+ * @param {number} cx @param {number} cy arrow center on screen
+ * @param {number} angle world direction (camera is north up, so screen = world)
+ * @param {number} distM
+ */
+export function drawDirectionArrow(ctx, cx, cy, angle, distM) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.save();
+  ctx.rotate(angle);
+  ctx.fillStyle = RACE_STYLE.arrow;
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(22, 0);
+  ctx.lineTo(-12, 14);
+  ctx.lineTo(-4, 0);
+  ctx.lineTo(-12, -14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  ctx.font = 'bold 14px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';
+  ctx.lineWidth = 3;
+  const label = distM >= 1000 ? `${(distM / 1000).toFixed(1)} km` : `${Math.round(distM / 10) * 10} m`;
+  ctx.strokeText(label, 0, 38);
+  ctx.fillText(label, 0, 38);
+  ctx.restore();
+}

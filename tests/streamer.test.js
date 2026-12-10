@@ -86,6 +86,23 @@ test('streamer: a failed chunk is retried only after retryS', async () => {
   assertEqual(s.states.get(near[0]), 'loaded');
 });
 
+test('streamer: pinned chunks load, settle, and survive moving away until unpinned', async () => {
+  const d = fakeDeps();
+  const s = createStreamer({ ...d, clock: () => 0 });
+  const lon2 = LON + 5000 / (METERS_PER_DEGREE * Math.cos((LAT * Math.PI) / 180));
+  const far = chunksAround(LAT, lon2, 300);
+  const failing = far[1];
+  d.source.fail.add(failing);
+  await s.pin(far);
+  for (const k of far) assert(s.states.get(k) === (k === failing ? 'error' : 'loaded'), `${k} settled`);
+  await s.update(LAT, LON, LAT, LON); // player 5 km away
+  assert(d.world.added.has(far[0]), 'kept while pinned');
+  s.unpin();
+  s.update(LAT, LON, LAT, LON);
+  assert(!d.world.added.has(far[0]) && !s.states.has(far[0]), 'unloaded after unpin');
+  await s.settled([]); // nothing to wait for
+});
+
 test('parser worker: same output as the main thread, buffers transferred', async () => {
   const fixture = await (await fetch(new URL('./fixtures/paris-small.json', import.meta.url))).json();
   const raw = Object.values(fixture.chunks)[0];
