@@ -44,3 +44,25 @@ test('input: unknown action throws', () => {
   assert(threw);
   input.dispose();
 });
+
+test('input: rebind sets the first key, moves a key from another action, swaps if needed', async () => {
+  const { rebind, keyLabel } = await import('../src/core/input.js');
+  const b = { accelerate: ['ArrowUp', 'KeyW'], brake: ['ArrowDown', 'KeyS'], handbrake: ['Space'] };
+  const r1 = rebind(b, 'accelerate', 'KeyI');
+  assertEqual(r1.accelerate.join(), 'KeyI,KeyW');
+  assertEqual(b.accelerate.join(), 'ArrowUp,KeyW', 'input not changed');
+  const r2 = rebind(b, 'brake', 'KeyW');
+  assertEqual(r2.brake.join(), 'KeyW,KeyS');
+  assertEqual(r2.accelerate.join(), 'ArrowUp', 'W left accelerate');
+  const r3 = rebind(b, 'handbrake', 'ArrowDown');
+  assertEqual(r3.handbrake.join(), 'ArrowDown');
+  assertEqual(r3.brake.join(), 'KeyS');
+  const r4 = rebind({ a: ['KeyA'], b: ['KeyB'] }, 'a', 'KeyB');
+  assertEqual(r4.a.join(), 'KeyB');
+  assertEqual(r4.b.join(), 'KeyA', 'swapped');
+  assertEqual(keyLabel('KeyW'), 'W');
+  assertEqual(keyLabel('KeyW', new Map([['KeyW', 'z']])), 'Z');
+  assertEqual(keyLabel('ArrowUp'), '↑');
+  assertEqual(keyLabel('ShiftLeft'), 'Shift');
+  assertEqual(keyLabel('Space'), 'Space');
+});

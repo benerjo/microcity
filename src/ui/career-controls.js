@@ -76,6 +76,20 @@ export function createCareerControls({ career, properties, races, input, flash, 
     /** Damage of the car being driven, 0..1 (drawn on the car). */
     get damage() { return career.current.damage; },
 
+    /** Garages as points of interest of the map screen. */
+    mapPois() {
+      return markers.map((m) => {
+        const p = m.p;
+        const mine = career.owns(p.id);
+        return {
+          kind: 'garage', mine, x: m.x, y: m.y, label: p.name,
+          detail: mine
+            ? `your garage · ${career.carsIn(p.id).length}/${p.capacity} cars · dealer, repairs, upgrades`
+            : `${p.town} · for sale ${formatMoney(p.price)} · ${p.capacity} cars · dealer inside once it is yours`,
+        };
+      });
+    },
+
     /** Property markers for the minimap: { x, y, mine } (same objects every call). */
     minimapHomes() {
       for (const m of markers) m.mine = career.owns(m.p.id);

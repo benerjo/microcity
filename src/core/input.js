@@ -20,7 +20,56 @@ export const BINDINGS = {
   leave: ['Backspace'],
   traffic: ['KeyT'],
   pause: ['Escape', 'KeyP'],
+  map: ['KeyM'],
 };
+
+/** Actions the player may rebind (pause menu), with their names. The others (Enter, R,
+ * Backspace, M, Esc...) are named in the game's texts and stay fixed. */
+export const REBINDABLE = {
+  accelerate: 'Accelerate',
+  brake: 'Brake / reverse',
+  left: 'Steer left',
+  right: 'Steer right',
+  handbrake: 'Handbrake',
+  mute: 'Mute sound',
+  traffic: 'Traffic on / off',
+};
+
+/**
+ * Bindings with `code` as the first key of `action`. A key used by another action moves
+ * here; if that leaves the other action without a key, it gets this action's old first
+ * key (a swap). Returns a new object; arrays are new where they changed.
+ * @param {Record<string, string[]>} bindings @param {string} action @param {string} code
+ * @returns {Record<string, string[]>}
+ */
+export function rebind(bindings, action, code) {
+  const out = { ...bindings };
+  const old = bindings[action] || [];
+  const replaced = old[0];
+  out[action] = [code, ...old.slice(1).filter((c) => c !== code)];
+  for (const [other, keys] of Object.entries(bindings)) {
+    if (other === action || !keys.includes(code)) continue;
+    const left = keys.filter((c) => c !== code);
+    out[other] = left.length || !replaced ? left : [replaced];
+  }
+  return out;
+}
+
+/**
+ * Short label of a physical key: "W", "↑", "Space"... With the browser's layout map
+ * (navigator.keyboard.getLayoutMap), letters follow the player's layout (Z on AZERTY).
+ * @param {string} code KeyboardEvent.code @param {Map<string, string> | null} [layout]
+ */
+export function keyLabel(code, layout = null) {
+  const arrows = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+  if (arrows[code]) return arrows[code];
+  const mapped = layout?.get(code);
+  if (mapped) return mapped.length === 1 ? mapped.toUpperCase() : mapped;
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (/^Numpad/.test(code)) return `Num ${code.slice(6)}`;
+  return code.replace(/(Left|Right)$/, '');
+}
 
 /** Keys whose default browser behavior (scrolling) is blocked while playing. */
 const BLOCKED_DEFAULTS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);

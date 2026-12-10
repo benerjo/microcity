@@ -1,9 +1,12 @@
 /**
- * Pause menu (DOM): resume, volume, back to the start menu, new career (asks twice),
- * credits. Opened with Esc or P while driving; the game is paused while it is open.
- * Keyboard: Tab / Shift+Tab between buttons, Enter to press, Esc or P to resume.
+ * Pause menu (DOM): resume, volume, controls (rebind the driving keys), back to the
+ * start menu, new career (asks twice), credits. Opened with Esc or P while driving; the
+ * game is paused while it is open.
+ * Keyboard: Tab / Shift+Tab between buttons, Enter to press, Esc or P to resume (Esc in
+ * the controls view: back).
  */
 import { SETTINGS_CONFIG } from './settings.js';
+import { REBINDABLE, rebind, keyLabel } from '../core/input.js';
 
 const CREDITS = `Map data © OpenStreetMap contributors (ODbL), Cyprus extract by Geofabrik,
 address search by Nominatim. Cars, map and sound are drawn and synthesized in code
@@ -12,19 +15,57 @@ address search by Nominatim. Cars, map and sound are drawn and synthesized in co
 /**
  * @param {{ el: HTMLElement, settings: ReturnType<import('./settings.js').createSettings>,
  *   audio: { setVolume: (v: number) => void, setMuted: (m: boolean) => void, setPaused: (p: boolean) => void },
- *   onQuit: () => void, onNewCareer: () => void }} deps
+ *   onQuit: () => void, onNewCareer: () => void,
+ *   bindings: Record<string, string[]>, defaults: Record<string, string[]> }} deps
+ *   bindings: the object the input reads (changed in place); defaults: core/input.js BINDINGS
  */
-export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer }) {
+export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bindings, defaults }) {
   let open = false;
   let confirmReset = false;
   let focusKey = 'resume';
+  /** 'main' or 'controls'. */
+  let view = 'main';
+  /** Action waiting for its new key, or ''. */
+  let waiting = '';
+  let note = '';
+  /** Keyboard layout (letters as printed on the player's keys), when the browser tells. */
+  let layout = null;
+  /** @type {any} */ (navigator).keyboard?.getLayoutMap?.().then((m) => { layout = m; }, () => {});
+
+  /** Keys of the fixed actions (Enter, R, Backspace, M, Esc...): not available. */
+  function reserved(code) {
+    for (const [action, codes] of Object.entries(bindings)) if (!REBINDABLE[action] && codes.includes(code)) return action;
+    return '';
+  }
 
   el.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // not a game key while the menu is open
+    if (waiting) {
+      e.preventDefault();
+      if (e.code === 'Escape') {
+        waiting = '';
+      } else if (reserved(e.code)) {
+        note = `${keyLabel(e.code, layout)} is kept for "${reserved(e.code)}"`;
+        return render();
+      } else {
+        Object.assign(bindings, rebind(bindings, waiting, e.code));
+        settings.saveBindings(bindings, defaults);
+        focusKey = `key-${waiting}`;
+        waiting = '';
+      }
+      note = '';
+      return render();
+    }
+    if (e.code === 'Escape' && view === 'controls') {
+      e.preventDefault();
+      view = 'main';
+      focusKey = 'controls';
+      return render();
+    }
     if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
       close();
     }
-    e.stopPropagation(); // not a game key while the menu is open
   });
 
   function button(key, label, onClick, cls = '') {
@@ -37,7 +78,38 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer }) {
     return b;
   }
 
+  function renderControls() {
+    const title = document.createElement('h2');
+    title.textContent = 'Controls';
+    const rows = Object.entries(REBINDABLE).map(([action, name]) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const label = document.createElement('span');
+      label.textContent = name;
+      const keys = waiting === action ? 'Press a key… (Esc: cancel)' : bindings[action].map((c) => keyLabel(c, layout)).join(' / ');
+      row.append(label, button(`key-${action}`, keys, () => { waiting = action; note = ''; render(); }, waiting === action ? 'primary' : ''));
+      return row;
+    });
+    const help = document.createElement('p');
+    help.className = 'credits';
+    help.textContent = note || 'Press a button, then the new key. A key taken from another action swaps with it. '
+      + 'Enter, R, Backspace, M and Esc stay as they are.';
+    el.replaceChildren(
+      title,
+      ...rows,
+      button('reset-keys', 'Default keys', () => {
+        Object.assign(bindings, defaults);
+        settings.saveBindings(bindings, defaults);
+        render();
+      }),
+      button('back', 'Back', () => { view = 'main'; focusKey = 'controls'; render(); }),
+      help,
+    );
+    /** @type {HTMLElement | null} */ (el.querySelector(`[data-key="${waiting ? `key-${waiting}` : focusKey}"]`) || el.querySelector('button'))?.focus();
+  }
+
   function render() {
+    if (view === 'controls') return renderControls();
     const title = document.createElement('h2');
     title.textContent = 'Paused';
     const volume = document.createElement('div');
@@ -58,6 +130,7 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer }) {
       title,
       button('resume', 'Resume', close, 'primary'),
       volume,
+      button('controls', 'Controls', () => { view = 'controls'; focusKey = `key-${Object.keys(REBINDABLE)[0]}`; render(); }),
       button('quit', 'Back to the start menu', () => { close(); onQuit(); }),
       button('reset', confirmReset ? 'Erase my career? Press again to confirm' : 'New career', () => {
         if (!confirmReset) { confirmReset = true; render(); return; }
@@ -79,6 +152,8 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer }) {
     if (!open) return;
     open = false;
     confirmReset = false;
+    view = 'main';
+    waiting = '';
     el.hidden = true;
     el.replaceChildren();
     audio.setPaused(false);

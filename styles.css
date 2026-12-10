@@ -122,7 +122,8 @@ html, body {
   right: 14px;
   width: 180px;
   height: 180px;
-  pointer-events: none;
+  border-radius: 50%;
+  cursor: pointer; /* click: the map screen */
 }
 #minimap[hidden] { display: none; }
 
@@ -257,20 +258,84 @@ html, body {
 .dot.purple { background: #b585ff; }
 .dot.black { background: #d8d8d8; }
 
+/* Wanted stars: top center, large, on a plate flashing red / blue while chased. */
 #wanted {
   position: absolute;
-  top: 204px;
-  right: 16px;
-  width: 180px;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 16px 6px;
   text-align: center;
-  font: bold 24px system-ui, sans-serif;
-  letter-spacing: 2px;
-  color: rgba(255, 255, 255, 0.25);
-  text-shadow: 1px 1px 2px #000;
+  background: rgba(12, 12, 16, 0.78);
+  border: 3px solid rgba(255, 214, 64, 0.6);
+  border-radius: 10px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+  color: rgba(255, 255, 255, 0.18);
   pointer-events: none;
 }
-#wanted .on { color: #ffd640; }
-#wanted .on.dim { color: rgba(255, 214, 64, 0.35); }
+#wanted .caption { font: bold 12px system-ui, sans-serif; letter-spacing: 4px; text-transform: uppercase; color: #ffd640; }
+#wanted.search .caption { color: #c9c9d2; }
+#wanted .stars { font: bold 40px/1 system-ui, sans-serif; letter-spacing: 4px; }
+#wanted .on { color: #ffd640; text-shadow: 0 0 10px rgba(255, 190, 30, 0.9), 0 2px 2px #000; }
+#wanted .on.dim { color: rgba(255, 214, 64, 0.3); text-shadow: none; }
+#wanted.chase { animation: siren 0.5s steps(1) infinite; }
+#wanted.search { border-color: rgba(200, 200, 210, 0.45); }
+#wanted.up .stars { animation: star-pop 0.5s ease-out; }
+@keyframes siren {
+  0% { border-color: #ff3a30; box-shadow: 0 0 18px rgba(255, 58, 48, 0.7); }
+  50% { border-color: #3a6aff; box-shadow: 0 0 18px rgba(58, 106, 255, 0.7); }
+}
+@keyframes star-pop {
+  0% { transform: scale(1.5); }
+  100% { transform: scale(1); }
+}
+
+/* Road line: speed-limit sign, street name, wrong way. Above the speedometer. */
+#road {
+  position: absolute;
+  left: 16px;
+  bottom: 60px;
+  max-width: min(420px, 60vw);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px 3px 4px;
+  background: rgba(0, 0, 0, 0.45);
+  border-radius: 14px;
+  font: 13px system-ui, sans-serif;
+  color: #e8e8ec;
+  text-shadow: 1px 1px 1px #000;
+  pointer-events: none;
+}
+#road[hidden] { display: none; }
+#road .limit {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  line-height: 18px;
+  box-sizing: border-box;
+  border: 3px solid #d8262a;
+  border-radius: 50%;
+  background: #fff;
+  color: #111;
+  font: bold 11px system-ui, sans-serif;
+  text-align: center;
+  text-shadow: none;
+}
+#road .limit.guess { opacity: 0.6; }
+#road .limit.over { background: #ff4a3a; color: #fff; opacity: 1; }
+#road .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#road .wrong {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: #d8262a;
+  color: #fff;
+  font-weight: bold;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
 
 /* Career line of the start menu. */
 .menu .career-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; color: #b9bcc4; }
@@ -295,5 +360,20 @@ html, body {
 .pause .row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .pause .row span { flex: 1; }
 .pause .row button { width: auto; margin: 0; padding: 7px 12px; }
+.pause .row button[data-key^="key-"] { min-width: 120px; text-align: center; }
 .pause .credits { margin: 14px 0 0; font-size: 12px; line-height: 1.45; color: #9a9ea8; }
+
+/* Map screen. */
+.map-screen { position: fixed; inset: 0; z-index: 9; background: #2c4d6b; outline: none; }
+.map-screen[hidden] { display: none; }
+.map-screen canvas { display: block; cursor: crosshair; }
+.map-screen .info, .map-screen .help {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  padding: 6px 12px; border-radius: 6px; background: rgba(20, 22, 27, 0.85);
+  color: #e8e8ec; font: 13px system-ui, sans-serif; text-align: center; pointer-events: none;
+}
+.map-screen .info { top: 12px; max-width: 80vw; line-height: 1.45; }
+.map-screen .info[hidden] { display: none; }
+.map-screen .help { bottom: 12px; white-space: nowrap; }
+.map-screen b { color: #ffd640; }
 

@@ -25,15 +25,18 @@ import { chunkBBox } from '../geo/chunks.js';
  * @param {any} deps.careerControls @param {any} deps.camera @param {any} deps.groundTiles
  * @param {any} deps.effects @param {any} deps.minimap
  * @param {{ minimapCanvas: HTMLElement, streaming: HTMLElement, setStatus: (text: string) => void,
- *   hideMenu: () => void, showMenu: (source: any, note?: string) => void, viewH: () => number }} deps.ui
+ *   hideMenu: () => void, showMenu: (source: any, note?: string) => void, viewH: () => number,
+ *   loadFailed: (err: Error) => void }} deps.ui
  */
 export function createLoader({ state, config, map, careerControls, camera, groundTiles, effects, minimap, ui }) {
   let sourcePromise = null;
+  /** The map source once loaded (the map screen reads its region and overview). */
+  let source = null;
 
   function getSource() {
     sourcePromise ||= (async () => {
-      if (map.fixtureName) return createFixtureSource(await loadFixture(map.fixtureName));
-      return createStaticSource(map.regionName);
+      source = map.fixtureName ? createFixtureSource(await loadFixture(map.fixtureName)) : await createStaticSource(map.regionName);
+      return source;
     })();
     return sourcePromise;
   }
@@ -117,7 +120,13 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     state.life = createStreetLife({ side: state.fleet.traffic.side });
     camera.snapTo(0, 0, ui.viewH());
 
-    const source = await getSource();
+    let source;
+    try {
+      source = await getSource();
+    } catch (err) {
+      if (session === state.session) ui.loadFailed(err);
+      return;
+    }
     if (session !== state.session) return;
     if (source.contains && !source.contains(lat, lon)) {
       ui.setStatus('');
@@ -222,5 +231,5 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     if (!ui.streaming.hidden) ui.streaming.textContent = `Loading map (${pending})…`;
   }
 
-  return { getSource, startAt, stop, updateStreaming, replaceCar };
+  return { getSource, startAt, stop, updateStreaming, replaceCar, get source() { return source; } };
 }

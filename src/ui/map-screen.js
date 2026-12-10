@@ -1,0 +1,218 @@
+/**
+ * Map screen (DOM + canvas): a light map of the region with its points of interest
+ * (races, tours, garages: for sale, or yours with the dealer inside), where the player
+ * sets a waypoint; the game then shows the straight-line direction to it. Opened with M
+ * or a click on the minimap; the game is paused while it is open.
+ *
+ * Keyboard: arrows / WASD move the map (Shift: faster), + / - zoom, Enter sets the
+ * waypoint at the crosshair (snapped to a point of interest near it), Delete clears it,
+ * C centers on the car, M or Esc closes. Mouse: click sets the waypoint, wheel zooms,
+ * drag moves the map.
+ */
+import { createMapView, decodeOverview, landRects, pickPoi, WORLD_MAP_CONFIG } from '../gameplay/world-map.js';
+import { drawMap } from '../render/map-render.js';
+
+export const MAP_SCREEN = {
+  /** Keyboard pan per key press (px), ×3 with Shift. */
+  panPx: 90,
+  zoomStep: 1.4,
+  /** A press-and-move beyond this (px) is a drag, not a click. */
+  dragPx: 5,
+};
+
+const HELP = '<b>Arrows</b> move · <b>+ / −</b> zoom · <b>Enter</b> or click: set marker · '
+  + '<b>Delete</b> clear · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
+
+/**
+ * @param {{ el: HTMLElement, waypoint: ReturnType<import('../gameplay/world-map.js').createWaypoint>,
+ *   context: () => { source: any, projection: any, player: any, roads: any[] },
+ *   pois: (projection: any) => any[], onClose?: () => void }} deps
+ *   context: the running game; pois: points of interest in world meters
+ *   ({ kind: 'race' | 'tour' | 'garage', x, y, label, detail, locked?, mine? })
+ */
+export function createMapScreen({ el, waypoint, context, pois, onClose = () => {} }) {
+  const canvas = document.createElement('canvas');
+  const info = document.createElement('div');
+  info.className = 'info';
+  const help = document.createElement('div');
+  help.className = 'help';
+  help.innerHTML = HELP;
+  el.append(canvas, info, help);
+  el.tabIndex = 0;
+  const ctx = canvas.getContext('2d');
+  const view = createMapView();
+
+  let open = false;
+  let overviewDoc = null;
+  let overviewLoading = null;
+  let decodedFor = null;
+  const data = { land: null, sea: [], roads: [], towns: [], pois: [], player: null, waypoint: null, hover: null, cursor: true };
+  let game = null;
+  let drag = null;
+
+  /** Main roads and coast: the region's overview, or (fixtures) the loaded streets. */
+  function decode(projection) {
+    if (overviewDoc) {
+      const o = decodeOverview(overviewDoc, projection);
+      data.roads = o.roads;
+      data.sea = o.sea;
+      return;
+    }
+    const rank = { motorway: 0, trunk: 1, primary: 2, secondary: 3 };
+    data.roads = (game.roads || []).filter((r) => r.drivable).map((r) => ({ rank: rank[r.cls] ?? 3, points: r.points }));
+    data.sea = [];
+  }
+
+  function prepare() {
+    game = context();
+    const { source, projection, player } = game;
+    if (decodedFor !== projection || !overviewDoc) {
+      decodedFor = projection;
+      data.land = source?.region?.rows ? landRects(source.region.rows, projection) : null;
+      data.towns = (source?.region?.places || []).map((p) => ({ ...projection.toWorld(p.lat, p.lon), label: p.label }));
+      decode(projection);
+    }
+    data.pois = pois(projection);
+    data.player = player ? { x: player.x, y: player.y, angle: player.angle } : null;
+    if (!overviewDoc && !overviewLoading && source?.loadOverview) {
+      overviewLoading = source.loadOverview().then((doc) => {
+        overviewDoc = doc;
+        decodedFor = null;
+        if (open) { prepare(); draw(); }
+      }, (err) => console.warn('Map overview unavailable:', err.message));
+    }
+  }
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = el.clientWidth, h = el.clientHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+    view.w = w;
+    view.h = h;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  const km = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
+
+  function draw() {
+    if (!open) return;
+    const t = waypoint.target;
+    data.waypoint = t ? game.projection.toWorld(t.lat, t.lon) : null;
+    drawMap(ctx, view, data);
+    const lines = [];
+    if (data.hover) lines.push(`<b>${esc(data.hover.label)}</b> · ${esc(data.hover.detail)}`);
+    if (t && data.player) {
+      const d = Math.hypot(data.waypoint.x - data.player.x, data.waypoint.y - data.player.y);
+      lines.push(`Marker: ${esc(t.label || 'here')} · ${km(d)} as the crow flies`);
+    }
+    if (!overviewDoc && overviewLoading) lines.push('Loading the island map…');
+    info.innerHTML = lines.join('<br>');
+    info.hidden = !lines.length;
+  }
+
+  /** Waypoint at a screen point, snapped to a point of interest near it. */
+  function setWaypointAt(sx, sy) {
+    const poi = pickPoi(data.pois, view, sx, sy, WORLD_MAP_CONFIG);
+    const w = poi || view.toWorld(sx, sy);
+    const geo = game.projection.toGeo(w.x, w.y);
+    waypoint.set(geo.lat, geo.lon, poi ? poi.label : '');
+    data.hover = poi;
+    draw();
+  }
+
+  function hoverAt(sx, sy) {
+    const poi = pickPoi(data.pois, view, sx, sy, WORLD_MAP_CONFIG);
+    if (poi !== data.hover) { data.hover = poi; return true; }
+    return false;
+  }
+
+  el.addEventListener('keydown', (e) => {
+    e.stopPropagation(); // not a game key while the map is open
+    const step = MAP_SCREEN.panPx * (e.shiftKey ? 3 : 1);
+    const keys = {
+      ArrowLeft: () => view.pan(-step, 0), KeyA: () => view.pan(-step, 0),
+      ArrowRight: () => view.pan(step, 0), KeyD: () => view.pan(step, 0),
+      ArrowUp: () => view.pan(0, -step), KeyW: () => view.pan(0, -step),
+      ArrowDown: () => view.pan(0, step), KeyS: () => view.pan(0, step),
+      Equal: () => view.zoomAt(MAP_SCREEN.zoomStep), NumpadAdd: () => view.zoomAt(MAP_SCREEN.zoomStep),
+      Minus: () => view.zoomAt(1 / MAP_SCREEN.zoomStep), Digit6: () => view.zoomAt(1 / MAP_SCREEN.zoomStep),
+      NumpadSubtract: () => view.zoomAt(1 / MAP_SCREEN.zoomStep),
+      Enter: () => setWaypointAt(view.w / 2, view.h / 2), NumpadEnter: () => setWaypointAt(view.w / 2, view.h / 2),
+      Delete: () => waypoint.clear(), Backspace: () => waypoint.clear(),
+      KeyC: () => { if (data.player) { view.x = data.player.x; view.y = data.player.y; } },
+      KeyM: close, Escape: close,
+    };
+    const fn = keys[e.code];
+    if (!fn) return;
+    e.preventDefault();
+    fn();
+    if (!open) return;
+    data.cursor = true;
+    hoverAt(view.w / 2, view.h / 2);
+    draw();
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    drag = { x: e.clientX, y: e.clientY, moved: false };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    if (drag) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (drag.moved || Math.hypot(dx, dy) > MAP_SCREEN.dragPx) {
+        drag.moved = true;
+        view.pan(-dx, -dy);
+        drag.x = e.clientX;
+        drag.y = e.clientY;
+        draw();
+      }
+      return;
+    }
+    data.cursor = false;
+    if (hoverAt(e.clientX - r.left, e.clientY - r.top)) draw();
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    const r = canvas.getBoundingClientRect();
+    if (drag && !drag.moved) setWaypointAt(e.clientX - r.left, e.clientY - r.top);
+    drag = null;
+  });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    view.zoomAt(e.deltaY < 0 ? MAP_SCREEN.zoomStep : 1 / MAP_SCREEN.zoomStep, e.clientX - r.left, e.clientY - r.top);
+    draw();
+  }, { passive: false });
+  window.addEventListener('resize', () => { if (open) { resize(); draw(); } });
+
+  function close() {
+    if (!open) return;
+    open = false;
+    el.hidden = true;
+    onClose();
+  }
+
+  return {
+    get open() { return open; },
+    show() {
+      if (open) return;
+      game = context();
+      if (!game.projection) return;
+      open = true;
+      el.hidden = false;
+      resize();
+      prepare();
+      const p = data.player || { x: 0, y: 0 };
+      view.open(p.x, p.y, view.w, view.h);
+      data.hover = null;
+      data.cursor = true;
+      el.focus();
+      draw();
+    },
+    close,
+  };
+}

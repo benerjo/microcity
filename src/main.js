@@ -9,9 +9,11 @@
  * Debug: C toggles a free camera (arrows/WASD to pan, wheel or +/- to zoom).
  */
 import { createLoop } from './core/loop.js';
-import { createInput } from './core/input.js';
+import { createInput, BINDINGS } from './core/input.js';
 import { VEHICLE_TUNING } from './entities/vehicle-physics.js';
 import { createWantedHud } from './ui/wanted-hud.js';
+import { createRoadHud } from './ui/road-hud.js';
+import { createRoadInfo } from './gameplay/road-info.js';
 import { createCamera } from './render/camera.js';
 import { drawGround, STYLE } from './render/ground.js';
 import { createGroundTiles } from './render/ground-tiles.js';
@@ -36,6 +38,8 @@ import { createSettings } from './ui/settings.js';
 import { createPauseMenu } from './ui/pause-menu.js';
 import { createLoader } from './app/loader.js';
 import { createFrame } from './app/frame.js';
+import { createMapScreen } from './ui/map-screen.js';
+import { createWaypoint } from './gameplay/world-map.js';
 import { createWorld } from './world/world.js';
 
 export const CONFIG = {
@@ -106,7 +110,9 @@ const state = {
   life: null,
 };
 
-const input = createInput();
+/** Key bindings the input reads: the defaults with the player's changes (pause menu). */
+const bindings = settings.applyBindings(BINDINGS);
+const input = createInput(window, bindings);
 const wantedHud = createWantedHud(document.getElementById('wanted'));
 const careerControls = createCareerControls({
   career,
@@ -126,7 +132,11 @@ const raceControls = createRaceControls({
     banner: document.getElementById('race-banner'),
     prompt: document.getElementById('race-prompt'),
     results: document.getElementById('race-results'),
-  }, { raceInfo: (def) => careerControls.raceInfo(def), hint: (car) => careerControls.hint(car) }),
+  }, {
+    raceInfo: (def) => careerControls.raceInfo(def),
+    hint: (car) => careerControls.hint(car),
+    locked: (def) => careerControls.canRace(def).startsWith('Locked'),
+  }),
 });
 const camera = createCamera();
 const effects = createEffects();
@@ -161,6 +171,7 @@ const loader = createLoader({
     },
     hideMenu: () => menu.hide(),
     showMenu,
+    loadFailed,
     viewH: () => view.h,
   },
 });
@@ -191,6 +202,8 @@ const pause = createPauseMenu({
     loader.stop();
     frame.hideHud();
   },
+  bindings,
+  defaults: BINDINGS,
   onNewCareer() {
     career.reset();
     loader.replaceCar('switch');
@@ -198,11 +211,31 @@ const pause = createPauseMenu({
   },
 });
 
+const waypoint = createWaypoint();
+const mapScreen = createMapScreen({
+  el: document.getElementById('map-screen'),
+  waypoint,
+  context: () => ({ source: loader.source, projection: state.projection, player: state.player, roads: state.world.list('roads') }),
+  pois: (projection) => [
+    ...races.map((def) => ({
+      kind: def.tour ? 'tour' : 'race',
+      ...projection.toWorld(def.waypoints[0][0], def.waypoints[0][1]),
+      label: raceTitle(def),
+      detail: `${raceKind(def)} · ${careerControls.menuInfo(def)}`,
+      locked: careerControls.canRace(def).startsWith('Locked'),
+    })),
+    ...careerControls.mapPois(),
+  ],
+});
+// A click on the minimap opens the map screen (M from the keyboard).
+minimapCanvas.addEventListener('click', () => { if (state.player && !pause.open && !careerControls.paused) mapScreen.show(); });
+
 const freeCamera = createFreeCamera({ canvas, camera, input, active: () => state.freeCamera || !state.player });
 
 const frame = createFrame({
   state, config: CONFIG, debug, input, canvas, ctx, view, camera, effects, audio, settings, groundTiles,
-  minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader,
+  minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader, mapScreen, waypoint,
+  roadInfo: createRoadInfo(), roadHud: createRoadHud(document.getElementById('road')),
   speedo: document.getElementById('speedo'),
   loop: () => loop,
 });
@@ -230,6 +263,8 @@ if (debug) {
     careerControls,
     settings,
     pause,
+    mapScreen,
+    waypoint,
     startAt: loader.startAt,
     stop: loader.stop,
   };
@@ -248,13 +283,20 @@ if (debug) {
   try {
     source = await loader.getSource();
   } catch (err) {
-    hud.hidden = false;
-    hud.textContent = `Cannot load map data: ${err.message}`;
+    loadFailed(err);
     return;
   }
   if (fixtureName) return loader.startAt(source.center.lat, source.center.lon);
   showMenu(source);
 })();
+
+/** No map (offline, data not built, server down): say so; Enter tries again. */
+function loadFailed(err) {
+  const why = navigator.onLine === false ? 'you are offline' : err.message;
+  hud.hidden = false;
+  hud.textContent = `Cannot load the map (${why}). Press Enter to try again.`;
+  window.addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') location.reload(); });
+}
 
 /** Start menu for a static region: quick-start places, races, career and address search. */
 function showMenu(source, note) {

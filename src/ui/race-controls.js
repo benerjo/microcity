@@ -55,9 +55,13 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
     update(s, car, dt, others) {
       if (!s || !car) return;
       if (pending) {
+        // A race asked for in the URL (?race=): same rules as at its marker (locked tier,
+        // entry fee); refused, the player waits on the marker with the reason.
         const def = pending;
         pending = null;
-        enter(s, def);
+        const why = canEnter(def);
+        if (why) hud.flash(why, 3, 'warn');
+        else enter(s, def);
         return;
       }
       if (s.mode === 'free') {
@@ -99,7 +103,7 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
       const a = running(s);
       if (!a || !pose) return;
       const g = a.checkpoints[a.race.next];
-      drawDirectionArrow(ctx, viewW / 2, 64, Math.atan2(g.y - pose.y, g.x - pose.x), Math.hypot(g.x - pose.x, g.y - pose.y));
+      drawDirectionArrow(ctx, viewW / 2, 112, Math.atan2(g.y - pose.y, g.x - pose.x), Math.hypot(g.x - pose.x, g.y - pose.y));
     },
 
     /** What the minimap shows on top of the map (reused object). */

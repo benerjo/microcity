@@ -89,7 +89,7 @@ src/audio/            procedural engine / sfx with Web Audio
 assets/               static assets loaded by modules (the art itself is vector, drawn in code)
 tests/                in-browser test runner, *.test.js, fixtures/
 tools/                dev scripts (python, stdlib only): serve.py, run_tests.py,
-                      build_site.py, region_tours.py
+                      build_site.py, region_tours.py, region_overview.py
 docs/                 design, architecture, roadmap, changelog
 ```
 

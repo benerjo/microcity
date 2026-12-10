@@ -77,6 +77,24 @@ export function parseOneway(tags) {
   return 0;
 }
 
+/** Implicit limits of `maxspeed=<country>:<zone>` (km/h). */
+const ZONE_LIMITS = { urban: 50, rural: 80, motorway: 100, trunk: 80, living_street: 20, walk: 6 };
+
+/**
+ * Speed limit from `maxspeed`, in km/h ("50", "30 mph", "CY:urban", "walk"); 0 when
+ * unknown or none.
+ * @param {Record<string,string>} tags @returns {number}
+ */
+export function parseMaxspeed(tags) {
+  const v = (tags.maxspeed || '').trim();
+  if (!v) return 0;
+  if (v === 'walk') return ZONE_LIMITS.walk;
+  const m = /^(\d+(?:\.\d+)?)\s*(mph|km\/h|kmh)?$/.exec(v);
+  if (m) return Math.round(parseFloat(m[1]) * (m[2] === 'mph' ? 1.609 : 1));
+  const zone = /^[A-Z]{2}:(\w+)$/.exec(v);
+  return zone ? ZONE_LIMITS[zone[1]] || 0 : 0;
+}
+
 /** @param {Record<string,string>} tags @returns {number} meters */
 export function roadWidth(tags) {
   const explicit = parseMeters(tags.width);
@@ -174,6 +192,8 @@ export function classify(tags, type) {
       passage: tags.tunnel === 'building_passage' || tags.covered === 'yes',
       lanes: roadLanes(tags),
       sidewalk: hasSidewalk(tags),
+      /** Speed limit (km/h), 0 if not tagged. */
+      maxspeed: parseMaxspeed(tags),
       name: tags['name:en'] || tags.name || '',
     };
   }

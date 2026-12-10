@@ -13,11 +13,12 @@ export const HUD_CONFIG = {
 
 /**
  * @param {{ panel: HTMLElement, banner: HTMLElement, prompt: HTMLElement, results: HTMLElement }} els
- * @param {{ raceInfo?: (def: any) => string, hint?: (car: any) => string }} [extra]
+ * @param {{ raceInfo?: (def: any) => string, hint?: (car: any) => string, locked?: (def: any) => boolean }} [extra]
  *   raceInfo: HTML added to a start marker's prompt (entry fee, prize, locked);
- *   hint: prompt HTML when no race prompt is shown (e.g. a property marker)
+ *   hint: prompt HTML when no race prompt is shown (e.g. a property marker);
+ *   locked: the race cannot be started yet (its prompt does not offer Enter)
  */
-export function createRaceHud(els, { raceInfo = () => '', hint = () => '' } = {}) {
+export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locked = () => false } = {}) {
   const shown = new Map();
   let flashText = '';
   let flashClass = '';
@@ -112,7 +113,9 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '' } = {}
       let prompt = '';
       if (mode === 'free' && session && car) {
         const m = session.markerAt(car);
-        if (m && m.def.tour) prompt = tourPrompt(m.def, session.bestOf(m.def.id), session.tourSave(m.def.id), raceInfo(m.def));
+        if (m && locked(m.def)) {
+          prompt = `<b>${escape(m.def.name || m.def.town)}</b>${raceInfo(m.def)}`;
+        } else if (m && m.def.tour) prompt = tourPrompt(m.def, session.bestOf(m.def.id), session.tourSave(m.def.id), raceInfo(m.def));
         else if (m) {
           const best = session.bestOf(m.def.id);
           const mode = m.def.mode === 'closed' ? 'closed roads' : 'street race';

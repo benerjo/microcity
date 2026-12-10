@@ -1,14 +1,16 @@
 /**
- * The frame loop's two halves: the fixed simulation step (driving, races, career,
- * streaming, pause) and the render (ground tiles, cars, effects, buildings, minimap, HUD,
+ * The frame loop's two halves: the fixed simulation step (driving, races, career, road
+ * under the car, streaming, pause) and the render (ground tiles, cars, effects, buildings, minimap, HUD,
  * debug text).
  */
 import { lerpTransform } from '../entities/vehicle-physics.js';
 import { stepDriving } from '../gameplay/drive-step.js';
 import { drawRaisedRoads, STYLE } from '../render/ground.js';
 import { drawBuildings } from '../render/buildings.js';
+import { drawTreeCrowns } from '../render/trees.js';
 import { drawVehicle } from '../render/sprites.js';
 import { drawChunkGrid, drawDebugText, drawCollisionDebug, debugLines } from '../render/debug.js';
+import { drawWaypointArrow } from '../render/map-render.js';
 
 const NO_CARS = [];
 
@@ -21,11 +23,15 @@ const NO_CARS = [];
  * @param {any} deps.groundTiles @param {any} deps.minimap @param {HTMLElement} deps.minimapCanvas
  * @param {any} deps.raceControls @param {any} deps.careerControls @param {any} deps.wantedHud
  * @param {any} deps.freeCamera @param {any} deps.pause @param {any} deps.loader
+ * @param {ReturnType<import('../gameplay/road-info.js').createRoadInfo>} deps.roadInfo
+ * @param {ReturnType<import('../ui/road-hud.js').createRoadHud>} deps.roadHud
+ * @param {ReturnType<import('../ui/map-screen.js').createMapScreen>} deps.mapScreen
+ * @param {ReturnType<import('../gameplay/world-map.js').createWaypoint>} deps.waypoint
  * @param {HTMLElement} deps.speedo @param {() => any} deps.loop the loop (debug FPS)
  */
 export function createFrame(deps) {
   const { state, config, debug, input, canvas, ctx, view, camera, effects, audio, settings, groundTiles,
-    minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader, speedo } = deps;
+    minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader, roadInfo, roadHud, mapScreen, waypoint, speedo } = deps;
   /** Debug timings (ms, smoothed): where the frame goes. */
   const timing = { update: 0, ground: 0, buildings: 0, hud: 0, frame: 0 };
   const smooth = (key, ms) => { timing[key] += (ms - timing[key]) * 0.1; };
@@ -33,20 +39,26 @@ export function createFrame(deps) {
   const pose = { x: 0, y: 0, angle: 0 };
   const playerLook = { braking: false, damage: 0 };
   let shownSpeed = -1;
+  /** Waypoint bearing from the car this step (world-map.js), or null. */
+  let toWaypoint = null;
 
   function update(dt) {
     const u0 = performance.now();
     // Esc / P: pause (the menu's own key handler closes it while it has the focus).
-    if (input.actionPressed('pause') && state.phase !== 'menu' && !careerControls.paused) {
+    if (input.actionPressed('pause') && state.phase !== 'menu' && !careerControls.paused && !mapScreen.open) {
       if (pause.open) pause.close(); else pause.show();
     }
-    if (state.phase !== 'menu' && !pause.open && !careerControls.paused) {
+    if (input.actionPressed('map') && state.player && !pause.open && !careerControls.paused) mapScreen.show();
+    if (state.phase !== 'menu' && !pause.open && !careerControls.paused && !mapScreen.open) {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
       if (state.player) {
         const impact = stepDriving({ input, car: state.player, dt, races: state.races, fleet: state.fleet, life: state.life,
           raceControls, world: state.world, effects, audio, onBusted: (stars, active) => careerControls.busted(stars, active) });
         if (impact > 0) state.lastImpact = impact;
         careerControls.update(state.races, state.player, dt, impact);
+        roadInfo.update(state.world.list('roads'), state.player, dt);
+        toWaypoint = waypoint.from(state.projection, state.player);
+        if (toWaypoint?.arrived) raceControls.flash(`Arrived${toWaypoint.label ? `: ${toWaypoint.label}` : ''}`, 2);
       }
       else { effects.update(null, dt); audio.update(null); }
       if (input.actionPressed('traffic') && state.fleet) {
@@ -103,6 +115,8 @@ export function createFrame(deps) {
     }
     effects.drawParticles(ctx);
     const b0 = performance.now();
+    // Tree crowns over the cars (their shadows are in the ground tiles), under the buildings.
+    drawTreeCrowns(ctx, state.world.list('points'), rect);
     state.buildingsDrawn = drawBuildings(ctx, state.world.list('buildings'), rect, camera.x, camera.y);
     const b1 = performance.now();
     if (debug) {
@@ -113,10 +127,15 @@ export function createFrame(deps) {
 
     if (car) {
       raceControls.drawScreen(ctx, races, pose, viewW);
+      if (toWaypoint && !toWaypoint.arrived) {
+        drawWaypointArrow(ctx, viewW / 2 + (pose.x - camera.x) * camera.zoom, viewH / 2 + (pose.y - camera.y) * camera.zoom,
+          Math.atan2(toWaypoint.y - pose.y, toWaypoint.x - pose.x), Math.hypot(toWaypoint.x - pose.x, toWaypoint.y - pose.y));
+      }
       minimapCanvas.hidden = false;
       const overlay = raceControls.minimapOverlay(races);
       overlay.police = state.life.police.cars;
       overlay.homes = races?.mode === 'free' ? careerControls.minimapHomes() : null;
+      overlay.waypoint = toWaypoint && !toWaypoint.arrived ? toWaypoint : null;
       minimap.draw(state.world, pose.x, pose.y, pose.angle, now, overlay);
     }
     raceControls.updateHud(races, car, now);
@@ -130,6 +149,7 @@ export function createFrame(deps) {
       speedo.hidden = kmh < 0;
       speedo.textContent = `${kmh} km/h`;
     }
+    roadHud.update(car ? roadInfo.info : null, kmh);
 
     if (debug) {
       smooth('ground', g1 - g0);
@@ -146,6 +166,7 @@ export function createFrame(deps) {
     careerControls.updateHud(false);
     speedo.hidden = true;
     shownSpeed = -1;
+    roadHud.update(null, 0);
     wantedHud.update({ stars: 0, unseen: 0 }, 0);
   }
 

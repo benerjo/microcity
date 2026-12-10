@@ -8,6 +8,7 @@ Static site, native ES modules, no build. Everything below runs in the browser.
 deploy: Geofabrik cyprus-latest.osm.pbf ──tools/fetch_region.py──▶ data/regions/cyprus/
                                           (region_extract.py, osm_pbf.py)   region.json + c/<iy>/<ix>.json
                                           (region_tours.py, tours.json)    tours/<id>.json
+                                          (region_overview.py)             overview.json
 
 town button / address ──Nominatim (bounded to the island)──▶ lat/lon (origin)
                           │
@@ -37,8 +38,28 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
 - `app/frame.js`: the loop's `update(dt)` (pause key, driving, career, traffic toggle,
   mute, free camera, streaming, obstacle budget; nothing while the garage or the pause
   menu is open) and `render(alpha, frameDt)`, plus `hideHud()` for the start menu.
-- `ui/settings.js` (pure, storage injected): volume and mute in localStorage
-  (`microcity.settings.v1`). `ui/pause-menu.js`: the pause screen (DOM, its keys do not
+- Road line: `gameplay/road-info.js` (pure) looks up the drivable road under the car
+  4 times a second (closest segment within half the width + 1.5 m, the car's level
+  first, the better aligned with the heading at junctions): name, speed limit (OSM
+  `maxspeed`, parsed by `classify.js` into km/h, else the usual limit of the class,
+  flagged as a guess), wrong way (moving > 3 m/s against a one-way road for 0.6 s).
+  `ui/road-hud.js` draws it above the speedometer; `ui/wanted-hud.js` the wanted plate
+  at the top center.
+- Map screen: `gameplay/world-map.js` (pure: overview decoding, land rectangles from
+  region.json `rows`, the view with pan / zoom / screen <-> world, picking the point of
+  interest under the cursor, the waypoint in lat/lon with its straight-line bearing,
+  cleared within 25 m), `render/map-render.js` (land, then the sea rings even-odd over
+  it for the coast, main roads by class, towns, races / tours / garages, the player, the
+  waypoint pin and a dashed straight line; the waypoint arrow on a ring around the car
+  in the game view), `ui/map-screen.js` (DOM overlay, keyboard and mouse; the game is
+  paused while it is open). Fixtures have no overview: the loaded streets are drawn.
+  The minimap shows the waypoint as a diamond (pinned to the rim when out of view); the
+  race arrow moved down to 112 px under the wanted plate.
+- `ui/settings.js` (pure, storage injected): volume, mute and rebound keys (`keys`:
+  only the actions that differ from `BINDINGS`) in localStorage
+  (`microcity.settings.v1`). main.js builds the bindings object the input reads from
+  it; the pause menu's Controls view changes that object in place (`rebind` and
+  `keyLabel` in `core/input.js`, `REBINDABLE` lists the actions offered). `ui/pause-menu.js`: the pause screen (DOM, its keys do not
   reach the game's input).
 
 ## Coordinate system (`src/geo/projection.js`)
@@ -192,6 +213,11 @@ including default road widths per `highway` value.
   `cyprus` or `fixture:<name>`) and `mode` (`street` or `closed`): 10 on Cyprus (2 per
   big town, 1 in Famagusta and Kyrenia, 5 of each mode) plus the Tour of Cyprus, 2 on
   the Paris fixture. A `tour: true` race lists only its start: its route is pre-computed.
+- Overview (`tools/region_overview.py`, run by `fetch_region.py` after the tours): the
+  map screen's `overview.json` (format 1, ~670 KB for Cyprus, loaded on the first opening
+  of the map): motorway / trunk / primary / secondary ways (links with their class),
+  Douglas-Peucker at 25 m, `roads: [[class, lat0, lon0, dlat, dlon, ...]]` in 1e-5 deg;
+  `sea`: the coastal chunks' sea rings (`s`), simplified at 15 m, same encoding.
 - Tours (`tools/region_tours.py`, run by `fetch_region.py` after the chunks): routes too
   long to compute in the browser, from the waypoints in `tools/tours.json`. It reads every
   chunk (main road classes only, mirroring `classify.js` / `roadgraph.js`, plus
@@ -346,10 +372,13 @@ including default road widths per `highway` value.
   gain did not justify it.
 - **Ground content** (`ground.js`): areas, waterways, then roads layer by layer (bridge
   shadow, sidewalks, footways, casing or bridge parapets, surface, dashed lane markings
-  from `lanes`, tunnel walls), barriers, building shadows, trees (vector: shadow, a crown
-  of five lobes around a disc with a darker rim, two greens and a highlight, size and
-  lobe angle from the id; one path per pass). Draw order per frame: ground tiles → skid marks → vehicles →
-  smoke/sparks → buildings → debug.
+  from `lanes`, tunnel walls), barriers, building shadows, tree shadows. Draw order per
+  frame: ground tiles → skid marks → vehicles → smoke/sparks → tree crowns → buildings →
+  debug.
+- **Trees** (`trees.js`): shadows in the ground tiles, crowns every frame above the cars
+  (a car passes under a tree): five lobes around a disc, a darker rim, two greens and a
+  highlight, size and lobe angle from the id. The tree list (typed array) is rebuilt only
+  when the world's point list changes; one path per pass, no per-frame allocation.
 - **Effects** (`effects.js`): fixed pools, updated in the simulation step: skid segments
   ring buffer (2000, fade over 25 s, 4 alpha buckets), smoke and spark particles, screen
   shake (view offset only, the camera state is untouched).

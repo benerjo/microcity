@@ -1,0 +1,71 @@
+import { test, assert, assertEqual, assertClose } from './runner.js';
+import { decodeOverview, landRects, createMapView, pickPoi, bearingTo, createWaypoint, WORLD_MAP_CONFIG } from '../src/gameplay/world-map.js';
+import { createProjection } from '../src/geo/projection.js';
+
+const projection = createProjection({ lat: 35, lon: 33 });
+
+test('world map: overview roads decode from 1e-5 degree deltas to world meters', () => {
+  // A road from (35, 33) going 0.001 deg north then 0.001 deg east.
+  const doc = { classes: ['motorway', 'trunk'], roads: [[1, 3500000, 3300000, 100, 0, 0, 100]], sea: [[3500000, 3300000, 0, 100, 100, 0]] };
+  const { roads: [road], sea } = decodeOverview(doc, projection);
+  assertEqual(sea.length, 1);
+  assertEqual(sea[0].length, 6, 'three sea ring points');
+  assertEqual(road.cls, 'trunk');
+  assertEqual(road.rank, 1);
+  assertEqual(road.points.length, 6);
+  assertClose(road.points[0], 0, 0.01);
+  assertClose(road.points[1], 0, 0.01);
+  assert(road.points[3] < -100 && road.points[3] > -120, 'north is -y, about 111 m');
+  assert(road.points[4] > 85 && road.points[4] < 95, 'east is +x, about 91 m at 35°N');
+});
+
+test('world map: land rows become rectangles covering their chunks', () => {
+  const iy = Math.floor(35 / 0.005);
+  const rects = landRects({ [iy]: [[6600, 6601]] }, projection);
+  assertEqual(rects.length, 4);
+  assertClose(rects[2], 2 * 0.005 * 111320 * Math.cos((35 * Math.PI) / 180), 20, 'two chunks wide');
+  assert(rects[3] > 540 && rects[3] < 570, 'one chunk tall');
+});
+
+test('world map: view maps screen and world both ways; zoom keeps the point under the cursor', () => {
+  const view = createMapView();
+  view.open(100, 200, 800, 600);
+  const s = view.toScreen(150, 180);
+  const w = view.toWorld(s.x, s.y);
+  assertClose(w.x, 150, 1e-6);
+  assertClose(w.y, 180, 1e-6);
+  const before = view.toWorld(700, 100);
+  view.zoomAt(2, 700, 100);
+  const after = view.toWorld(700, 100);
+  assertClose(after.x, before.x, 1e-6);
+  assertClose(after.y, before.y, 1e-6);
+  for (let i = 0; i < 40; i++) view.zoomAt(0.5);
+  assertEqual(view.scale, WORLD_MAP_CONFIG.minScale, 'zoom clamped');
+});
+
+test('world map: pick the point of interest under the cursor', () => {
+  const view = createMapView();
+  view.open(0, 0, 400, 400);
+  const pois = [{ x: 0, y: 0, label: 'a' }, { x: 50, y: 0, label: 'b' }];
+  const sb = view.toScreen(50, 0);
+  assertEqual(pickPoi(pois, view, sb.x + 5, sb.y)?.label, 'b');
+  assertEqual(pickPoi(pois, view, 200 + 3, 200)?.label, 'a');
+  assertEqual(pickPoi(pois, view, 10, 10), null);
+});
+
+test('world map: waypoint bearing as the crow flies, cleared on arrival', () => {
+  const b = bearingTo(0, 0, 0, -100);
+  assertClose(b.angle, -Math.PI / 2, 1e-9);
+  assertClose(b.dist, 100, 1e-9);
+  const wp = createWaypoint();
+  assertEqual(wp.from(projection, { x: 0, y: 0 }), null);
+  const target = projection.toGeo(300, 400);
+  wp.set(target.lat, target.lon, 'Garage');
+  const far = wp.from(projection, { x: 0, y: 0 });
+  assertClose(far.dist, 500, 0.5);
+  assertEqual(far.arrived, false);
+  assertEqual(far.label, 'Garage');
+  const near = wp.from(projection, { x: 290, y: 395 });
+  assert(near.arrived, 'within 25 m');
+  assertEqual(wp.target, null, 'cleared');
+});

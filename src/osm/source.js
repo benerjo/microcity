@@ -48,6 +48,12 @@ export async function createStaticSource(name, { fetchFn = fetch.bind(globalThis
     /** Is a point inside the region's bounding box? */
     contains: (lat, lon) => lat >= b.south && lat <= b.north && lon >= b.west && lon <= b.east,
     center: region.start || { lat: (b.south + b.north) / 2, lon: (b.west + b.east) / 2 },
+    /** Main roads of the whole region (tools/region_overview.py), for the map screen. */
+    async loadOverview() {
+      const r = await fetchFn(new URL('overview.json', base));
+      if (!r.ok) throw new Error(`overview not built (HTTP ${r.status})`);
+      return r.json();
+    },
     /** A tour's pre-computed route (tools/region_tours.py): tours/<id>.json. */
     async loadTour(id) {
       if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`Invalid tour id "${id}"`);

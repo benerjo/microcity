@@ -3,6 +3,55 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M10: key rebinding, URL races, map loading errors (2026-12-10)
+
+- Pause menu > Controls: accelerate, brake, steer, handbrake, mute and traffic can be
+  rebound (press the button, then the key; Esc cancels). A key taken from another
+  action moves; an action left without a key gets the old one (swap). Enter, R,
+  Backspace, M, Esc and P stay fixed: the game's texts name them. Labels follow the
+  keyboard layout when the browser exposes it (`navigator.keyboard.getLayoutMap`).
+  Saved in the settings as the differences from the defaults; fixtures do not save.
+- `?race=<id>` follows the marker's rules: a locked race or one the player cannot pay
+  is refused with the reason, and no fee is charged. A locked marker's prompt shows the
+  lock and no longer offers Enter.
+- Map data missing or failing (not built, server down, offline): "Cannot load the map
+  (reason). Press Enter to try again." instead of a stuck loading screen, from the menu
+  and from a game start.
+- Not done, moved to M11: rival and balance tuning (needs human laps), offline play,
+  performance / compatibility pass, README screenshots, deploy with an open page.
+- The map screen, the road line, the wanted plate and the trees over cars (below) are
+  part of this commit.
+
+## Map screen and waypoint (2026-12-10)
+
+- `M` or a click on the minimap opens a light map of the island (game paused): the
+  coastline (the coastal chunks' sea rings over region.json's land chunks), main roads
+  by class, towns, races and tours (grey when locked), garages (blue for sale, green
+  yours, dealer inside). Arrows / + − / Enter / Delete / C / M or Esc, or the mouse
+  (click, wheel, drag).
+- A marker set on the map (snapped to a point of interest near it) shows in the game as
+  a magenta arrow on a ring around the car, pointing as the crow flies, with the
+  distance; a diamond on the minimap rim; "Arrived" within 25 m.
+- `tools/region_overview.py` (run by `fetch_region.py`) writes `overview.json`: 15,573
+  main roads simplified from 123,410 to 37,730 points, 4,034 sea rings, 674 KB, ~6 s.
+- The race arrow moved below the wanted plate (both were at the top center).
+
+## HUD: road line and wanted stars; trees over cars (2026-12-10)
+
+- Tree crowns are drawn above the cars (`render/trees.js`), their shadows stay in the
+  ground tiles: cars pass under trees instead of over them. Frame render 1.0 → 1.2 ms in
+  the tree-lined Marais fixture.
+
+- A small line above the speedometer: a speed-limit sign (OSM `maxspeed`, parsed in
+  `classify.js`; untagged roads show their class's usual Cyprus limit, dimmed; red when
+  more than 10 km/h over), the street name, and a red "Wrong way" tag after 0.6 s against
+  a one-way street (`gameplay/road-info.js`, `ui/road-hud.js`). No chunk format change:
+  the chunks already carry every tag. 109 of 130 drivable ways of the Paris fixture are
+  tagged.
+- Wanted stars moved to the top center, 40 px on a dark plate with a "Wanted" /
+  "Searching" caption; the plate's border flashes red and blue while the police see the
+  player, the stars blink while they search, a new star pops.
+
 ## M9 — Polish (2026-12-10)
 
 - Career follow-ups: owned and for-sale garages on the minimap (houses; owned ones also

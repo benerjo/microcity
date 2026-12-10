@@ -1,5 +1,5 @@
 import { test, assert, assertEqual, assertClose } from './runner.js';
-import { classify, roadWidth, parseOneway, buildingHeight, parseMeters, TUNING } from '../src/osm/classify.js';
+import { classify, roadWidth, parseOneway, parseMaxspeed, buildingHeight, parseMeters, TUNING } from '../src/osm/classify.js';
 
 test('classify: residential road', () => {
   const c = classify({ highway: 'residential', name: 'Rue X' }, 'way');
@@ -112,4 +112,15 @@ test('classify: lanes from tag or width, sidewalks by tag or class', async () =>
   assertEqual(hasSidewalk({ highway: 'service' }), false);
   assertEqual(hasSidewalk({ highway: 'service', sidewalk: 'both' }), true);
   assertEqual(hasSidewalk({ highway: 'motorway' }), false);
+});
+
+test('classify: maxspeed in km/h, mph, zones; 0 when unknown', () => {
+  assertEqual(parseMaxspeed({ maxspeed: '50' }), 50);
+  assertEqual(parseMaxspeed({ maxspeed: '30 mph' }), 48);
+  assertEqual(parseMaxspeed({ maxspeed: 'CY:urban' }), 50);
+  assertEqual(parseMaxspeed({ maxspeed: 'CY:rural' }), 80);
+  assertEqual(parseMaxspeed({ maxspeed: 'walk' }), 6);
+  assertEqual(parseMaxspeed({ maxspeed: 'none' }), 0);
+  assertEqual(parseMaxspeed({}), 0);
+  assertEqual(classify({ highway: 'primary', maxspeed: '65' }, 'way').maxspeed, 65);
 });

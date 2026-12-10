@@ -45,6 +45,15 @@ garages → unlock harder races elsewhere on the island.
 - Minimap with the player, the race route, the next checkpoint, the rivals and nearby
   police.
 
+### Map screen
+- A light map of the whole island (`M` or a click on the minimap; the game pauses):
+  coastline, main roads, towns, and the points of interest: races and tours (locked
+  ones in grey), garages for sale and the player's own (with the dealer inside).
+- The player sets a marker (click, or Enter at the crosshair; it snaps to a point of
+  interest): in the game an arrow around the car points at it as the crow flies, with
+  the distance, and the minimap shows it. No GPS route: finding the roads is the game.
+  Reached within 25 m, it clears itself.
+
 ### Races
 - Routes are generated on the OSM road graph (A* between waypoints), so every race follows
   real, drivable streets and respects the road network.
@@ -111,7 +120,9 @@ garages → unlock harder races elsewhere on the island.
   all drawn as vector shapes (no bitmap sprites).
 - Procedural engine sound (pitch by RPM), tire screech, crash, countdown beeps with
   Web Audio, police siren.
-- HUD: speed, race position, lap, timer, money, wanted stars, minimap (with nearby
+- HUD: speed, a small road line above it (speed-limit sign, street name, "Wrong way" on a
+  one-way street), race position, lap, timer, money, wanted stars (large, top center,
+  flashing red / blue while chased), minimap (with nearby
   police, owned garages). Pause menu (`Esc` / `P`): volume, back to the start menu, new
   career, credits with OSM attribution; key bindings later.
 
@@ -126,9 +137,11 @@ garages → unlock harder races elsewhere on the island.
 | Restart race / leave race | `R` / `Backspace` |
 | Civilian traffic on / off | `T` |
 | Pause menu | `Esc` or `P` |
+| Map screen (also a click on the minimap) | `M` |
 | Mute sound | `N` |
 
 Key bindings use `KeyboardEvent.code` (physical keys) so they work on QWERTY and AZERTY.
+The driving keys, mute and traffic can be rebound in the pause menu (Controls).
 
 ## Out of scope
 

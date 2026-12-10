@@ -25,6 +25,7 @@ export const MINIMAP_CONFIG = {
     player: '#ff4030',
     route: '#ffd640',
     marker: '#ff9a1f',
+    waypoint: '#ff4fd8',
     /** Property markers: for sale, owned. */
     home: '#4696ff',
     myHome: '#50c878',
@@ -108,7 +109,7 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
      * @param {number} now seconds
      * @param {{ route?: any, gate?: { x: number, y: number }, markers?: { x: number, y: number }[],
      *   cars?: { x: number, y: number, color?: string }[], police?: { x: number, y: number, siren?: boolean }[],
-     *   homes?: { x: number, y: number, mine?: boolean }[] }} [overlay]
+     *   homes?: { x: number, y: number, mine?: boolean }[], waypoint?: { x: number, y: number } | null }} [overlay]
      *   race route and next gate, or race start markers (off-view ones point from the rim);
      *   homes: properties (houses in view; owned ones also point from the rim)
      */
@@ -196,6 +197,21 @@ function drawOverlay(ctx, overlay, x, y, scale, w, h, C, now) {
     if (d > rim && (!m.mine || Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) > C.markerRangeM)) continue;
     if (d > rim) { mx *= rim / d; my *= rim / d; }
     drawHouse(ctx, w / 2 + mx, h / 2 + my, w / 26, m.mine ? C.colors.myHome : C.colors.home);
+  }
+  if (overlay.waypoint) {
+    // The player's waypoint: a diamond, pinned to the rim when out of view.
+    let mx = sx(overlay.waypoint.x) - w / 2, my = sy(overlay.waypoint.y) - h / 2;
+    const d = Math.hypot(mx, my);
+    if (d > rim) { mx *= rim / d; my *= rim / d; }
+    const s = w / 22, cx = w / 2 + mx, cy = h / 2 + my;
+    ctx.fillStyle = C.colors.waypoint;
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - s); ctx.lineTo(cx + s, cy); ctx.lineTo(cx, cy + s); ctx.lineTo(cx - s, cy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
   }
   // Police in view: flashing red / blue squares.
   const flash = Math.floor(now * 4) % 2 === 0;

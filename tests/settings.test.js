@@ -38,6 +38,22 @@ test('settings: corrupt or missing storage falls back to the defaults', () => {
   assertClose(none.volume, 0.2, 1e-9);
 });
 
+test('settings: key bindings saved as differences from the defaults', () => {
+  const storage = memStorage();
+  const defaults = { accelerate: ['ArrowUp', 'KeyW'], brake: ['ArrowDown', 'KeyS'] };
+  const s = createSettings(storage);
+  const live = s.applyBindings(defaults);
+  assertEqual(live.accelerate.join(), 'ArrowUp,KeyW');
+  live.accelerate = ['KeyI', 'KeyW'];
+  s.saveBindings(live, defaults);
+  assertEqual(JSON.parse(storage.getItem(SETTINGS_KEY)).keys.brake, undefined, 'only changes saved');
+  const again = createSettings(storage).applyBindings(defaults, live);
+  assertEqual(again, live, 'written into the same object');
+  assertEqual(again.accelerate.join(), 'KeyI,KeyW');
+  storage.setItem(SETTINGS_KEY, JSON.stringify({ keys: { brake: [3], accelerate: 'x' } }));
+  assertEqual(createSettings(storage).applyBindings(defaults).brake.join(), 'ArrowDown,KeyS', 'bad entries ignored');
+});
+
 /** A straight 800 m road, for a rival field. */
 function straightRoute() {
   const road = {
