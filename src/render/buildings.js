@@ -2,8 +2,13 @@
  * Fake-3D buildings, drawn above vehicles. A perspective camera at `cameraHeight` meters
  * above the screen center sees a roof at height h scaled about the camera point by
  * k = H / (H - h): roofs lean away from the center of the screen, GTA style. Walls are
- * the quads between the footprint and the roof, shaded by their orientation to the light;
- * walls facing away end up under the roof, which is drawn last.
+ * the quads between the footprint and the roof, shaded by their orientation to the light.
+ *
+ * Draw order: every wall of every visible building first, then the roofs from the lowest
+ * to the tallest. A wall facing the camera only covers its own footprint, so the roof of
+ * a lower neighbour that leans over it must hide it: drawing a building's walls and roof
+ * together (by height) let a tall building's wall paint over the next building's roof.
+ * Walls facing away end up under their own roof.
  * Must be called with the camera transform applied (units = meters).
  */
 
@@ -87,6 +92,9 @@ function byHeight(list) {
   return sorted;
 }
 
+/** Visible buildings of the current frame (reused). */
+const visible = [];
+
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {any[]} buildings world.list('buildings')
@@ -97,10 +105,7 @@ function byHeight(list) {
 export function drawBuildings(ctx, buildings, rect, camX, camY, style = BUILDING_STYLE) {
   const lx = style.light.x, ly = style.light.y;
   const shades = style.shades;
-  let drawn = 0;
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 0.3;
-  ctx.strokeStyle = style.roofEdge;
+  visible.length = 0;
   for (const f of byHeight(buildings)) {
     const b = f.bbox;
     const k = roofScale(f.height, style);
@@ -109,10 +114,15 @@ export function drawBuildings(ctx, buildings, rect, camX, camY, style = BUILDING
     const ry0 = camY + (b.minY - camY) * k, ry1 = camY + (b.maxY - camY) * k;
     if (Math.max(b.maxX, rx1) < rect.minX || Math.min(b.minX, rx0) > rect.maxX ||
         Math.max(b.maxY, ry1) < rect.minY || Math.min(b.minY, ry0) > rect.maxY) continue;
-    const m = metaOf(f, style);
-    const ox = camX * (1 - k), oy = camY * (1 - k); // roof point = p * k + o
+    visible.push(f);
+  }
 
-    // Walls, one path per shade bucket.
+  // Walls of every visible building, one small path per building and shade (a single
+  // huge path per color was measured 5-8x slower: big paths fall off the fast raster path).
+  for (const f of visible) {
+    const m = metaOf(f, style);
+    const k = roofScale(f.height, style);
+    const ox = camX * (1 - k), oy = camY * (1 - k); // roof point = p * k + o
     for (let s = 0; s < shades; s++) {
       let any = false;
       ctx.beginPath();
@@ -142,8 +152,16 @@ export function drawBuildings(ctx, buildings, rect, camX, camY, style = BUILDING
         ctx.fill();
       }
     }
+  }
 
-    // Roof.
+  // Roofs, lowest first: a tall roof leaning over a low one covers it.
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 0.3;
+  ctx.strokeStyle = style.roofEdge;
+  for (const f of visible) {
+    const m = metaOf(f, style);
+    const k = roofScale(f.height, style);
+    const ox = camX * (1 - k), oy = camY * (1 - k);
     ctx.beginPath();
     for (const ring of f.rings) {
       ctx.moveTo(ring[0] * k + ox, ring[1] * k + oy);
@@ -153,7 +171,6 @@ export function drawBuildings(ctx, buildings, rect, camX, camY, style = BUILDING
     ctx.fillStyle = m.roof;
     ctx.fill('evenodd');
     ctx.stroke();
-    drawn++;
   }
-  return drawn;
+  return visible.length;
 }

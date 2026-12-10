@@ -43,6 +43,9 @@ export const CONFIG = {
   playerVehicle: 'compact',
   /** The map: a static region under data/regions/ (tools/fetch_region.py). */
   region: 'cyprus',
+  /** Render resolution cap (device pixels per CSS pixel): beyond 1.5 the pixel-art look
+   * gains little and fill cost grows with the square (a 2× screen = 4× the pixels). */
+  maxPixelRatio: 1.5,
   /** Free camera pan speed in screen pixels per second. */
   panSpeed: 700,
   zoomStep: 1.15,
@@ -64,12 +67,13 @@ const hud = document.getElementById('hud');
 const speedo = document.getElementById('speedo');
 const streaming = document.getElementById('streaming');
 const minimapCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById('minimap'));
-minimapCanvas.width = minimapCanvas.height = Math.round(180 * (window.devicePixelRatio || 1));
+const pixelRatio = () => Math.min(window.devicePixelRatio || 1, CONFIG.maxPixelRatio);
+minimapCanvas.width = minimapCanvas.height = Math.round(180 * pixelRatio());
 
 let viewW = 0;
 let viewH = 0;
 function resize() {
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = pixelRatio();
   viewW = canvas.clientWidth;
   viewH = canvas.clientHeight;
   canvas.width = Math.round(viewW * dpr);
@@ -315,12 +319,16 @@ function updatePlayer(car, dt) {
   audio.update(car, impact);
 }
 
+/** Debug timings (ms, smoothed): where the frame goes. */
+const timing = { update: 0, ground: 0, buildings: 0, hud: 0, frame: 0 };
+const smooth = (key, ms) => { timing[key] += (ms - timing[key]) * 0.1; };
 const rect = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
 const pose = { x: 0, y: 0, angle: 0 };
 let shownSpeed = -1;
 
 const loop = createLoop({
   update(dt) {
+    const u0 = performance.now();
     if (state.phase !== 'menu') {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
       if (state.player) updatePlayer(state.player, dt);
@@ -332,8 +340,10 @@ const loop = createLoop({
       state.world.flushObstacles(CONFIG.obstacleBudgetMs);
     }
     input.endStep();
+    if (debug) smooth('update', performance.now() - u0);
   },
   render(alpha, frameDt) {
+    const r0 = performance.now();
     const dpr = canvas.width / viewW;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = state.phase === 'menu' ? '#1b1d22' : STYLE.background;
@@ -351,7 +361,9 @@ const loop = createLoop({
     ctx.translate(-effects.shake.x * camera.zoom, -effects.shake.y * camera.zoom);
     camera.apply(ctx, viewW, viewH);
     camera.visibleRect(viewW, viewH, 10, rect);
+    const g0 = performance.now();
     groundTiles.draw(ctx, rect, camera.zoom * dpr);
+    const g1 = performance.now();
     effects.drawSkids(ctx, rect);
     const races = state.races;
     const now = performance.now() / 1000;
@@ -360,7 +372,9 @@ const loop = createLoop({
       drawVehicle(ctx, pose, car, state.atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });
     }
     effects.drawParticles(ctx);
+    const b0 = performance.now();
     state.buildingsDrawn = drawBuildings(ctx, state.world.list('buildings'), rect, camera.x, camera.y);
+    const b1 = performance.now();
     if (debug) {
       drawChunkGrid(ctx, state.chunkStates, state.projection, camera.zoom);
       if (car) drawCollisionDebug(ctx, state.world.obstacles, car, camera.zoom);
@@ -373,6 +387,7 @@ const loop = createLoop({
       minimap.draw(state.world, pose.x, pose.y, pose.angle, now, raceControls.minimapOverlay(races));
     }
     raceControls.updateHud(races, car, now);
+    const h1 = performance.now();
 
     const kmh = car ? Math.round(Math.abs(car.speed) * 3.6) : -1;
     if (kmh !== shownSpeed) {
@@ -382,11 +397,16 @@ const loop = createLoop({
     }
 
     if (debug) {
+      smooth('ground', g1 - g0);
+      smooth('buildings', b1 - b0);
+      smooth('hud', h1 - b1);
+      smooth('frame', h1 - r0);
       const geo = state.projection.toGeo(camera.x, camera.y);
       const lines = [
         `FPS ${loop.stats.fps}   buildings ${state.buildingsDrawn}   tiles ${groundTiles.stats.tiles}${groundTiles.stats.fallback ? ` (vectors: ${state.drawn} drawn)` : ''}`,
         `cam ${camera.x.toFixed(0)}, ${camera.y.toFixed(0)} m   zoom ${camera.zoom.toFixed(2)} px/m${state.freeCamera ? '  FREE (C)' : ''}`,
         `geo ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)}`,
+        `ms: update ${timing.update.toFixed(2)}/step  render ${timing.frame.toFixed(1)} (ground ${timing.ground.toFixed(1)}  buildings ${timing.buildings.toFixed(1)}  hud+minimap ${timing.hud.toFixed(1)})`,
         `features ${state.world.byId.size}   chunks ${state.world.chunks.size}/${state.chunkStates.size}   walls ${state.world.obstacles.size}`,
       ];
       if (car) {
@@ -414,6 +434,7 @@ if (debug) {
     minimap,
     audio,
     config: CONFIG,
+    timing,
     get world() { return state.world; },
     get player() { return state.player; },
     get races() { return state.races; },

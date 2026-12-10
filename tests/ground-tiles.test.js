@@ -1,10 +1,12 @@
 import { test, assert, assertEqual } from './runner.js';
 import { lodScale, tileRange, createGroundTiles, TILE_CONFIG } from '../src/render/ground-tiles.js';
 
-test('ground tiles: LOD scale is the next power of two, clamped', () => {
-  assertEqual(lodScale(9), 16);
+test('ground tiles: LOD scale is the nearest power of two (log scale), clamped', () => {
+  assertEqual(lodScale(9), 8);
+  assertEqual(lodScale(12), 16);
   assertEqual(lodScale(16), 16);
-  assertEqual(lodScale(0.7), 1);
+  assertEqual(lodScale(0.7), 0.5);
+  assertEqual(lodScale(0.75), 1);
   assertEqual(lodScale(0.01), TILE_CONFIG.minScale);
   assertEqual(lodScale(500), TILE_CONFIG.maxScale);
 });
@@ -16,12 +18,13 @@ test('ground tiles: tileRange covers the rect, negative coordinates included', (
 
 /** Fake 2D context recording drawImage calls. */
 function fakeCtx() {
-  return { images: 0, drawImage() { this.images++; } };
+  const nop = () => {};
+  return { images: 0, drawImage() { this.images++; }, save: nop, restore: nop, beginPath: nop, rect: nop, clip: nop, fillRect: nop };
 }
 
 test('ground tiles: renders a few tiles per frame, vectors until complete, then cached', () => {
   const calls = [];
-  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 2, maxTiles: 100 };
+  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 2, budgetMs: 1e9, maxTiles: 100 };
   const tiles = createGroundTiles({ background: '#000', config, drawWorld: (c, r) => calls.push({ ...r }) });
   const rect = { minX: 0, minY: 0, maxX: 15, maxY: 7 }; // scale 8 -> tiles of 8 m: 2 x 1
   assertEqual(tiles.draw(fakeCtx(), rect, 8), true, '2 tiles fit the budget');
@@ -35,7 +38,8 @@ test('ground tiles: renders a few tiles per frame, vectors until complete, then 
   const wide = { minX: 0, minY: 0, maxX: 31, maxY: 15 }; // 4 x 2 tiles, 6 missing
   calls.length = 0;
   assertEqual(tiles.draw(fakeCtx(), wide, 8), false, 'missing tiles');
-  assertEqual(calls.length, 3, '2 tile renders + 1 full vector pass');
+  assertEqual(calls.length, 3, '2 tile renders + one vector pass for the tiles still missing');
+  assert(calls[2].minY >= 8 - 1e-9, 'vector pass limited to the missing row (y >= 8)');
   tiles.draw(fakeCtx(), wide, 8);
   assertEqual(tiles.draw(fakeCtx(), wide, 8), true, 'complete after 3 frames');
 
@@ -47,7 +51,7 @@ test('ground tiles: renders a few tiles per frame, vectors until complete, then 
 });
 
 test('ground tiles: least recently used tiles are evicted', () => {
-  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 100, maxTiles: 4 };
+  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 100, budgetMs: 1e9, maxTiles: 4, keepVisibleTimes: 1 };
   const tiles = createGroundTiles({ background: '#000', config, drawWorld: () => {} });
   tiles.draw(fakeCtx(), { minX: 0, minY: 0, maxX: 31, maxY: 7 }, 8); // 4 tiles
   tiles.draw(fakeCtx(), { minX: 100, minY: 0, maxX: 107, maxY: 7 }, 8); // 1 more

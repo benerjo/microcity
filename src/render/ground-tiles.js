@@ -1,30 +1,35 @@
 /**
  * Ground layer cache: the static map (areas, roads, barriers, buildings, trees) is
  * pre-rendered into fixed world tiles at a power-of-two scale (level of detail), and
- * each frame only blits the visible tiles. Tiles are rendered a few per frame; while
- * some visible tile is missing the frame falls back to drawing vectors directly.
+ * each frame only blits the visible tiles. Tiles are rendered within a time budget per
+ * frame; a visible tile still missing is drawn as vectors clipped to its square (only
+ * that tile, not the whole screen).
  * Tiles overlapping a chunk that loads or unloads are invalidated.
  */
 
 export const TILE_CONFIG = {
   /** Tile bitmap size in device pixels (plus a 1 px overlap border, see below). */
   tilePx: 512,
-  /** Least recently used tiles beyond this are dropped (~1 MB each). */
+  /** Least recently used tiles beyond this are dropped (~1 MB each)... */
   maxTiles: 48,
-  /** Tile renders allowed per frame. */
+  /** ...but always keep this many times the tiles visible in a frame (big screens). */
+  keepVisibleTimes: 2,
+  /** Tile renders allowed per frame: at least one, more while within budgetMs. */
   rendersPerFrame: 3,
+  budgetMs: 4,
   /** LOD scales (device px per meter) are powers of two in this range. */
   minScale: 0.5,
   maxScale: 32,
 };
 
 /**
- * Smallest power-of-two scale >= the screen scale, so tiles are only ever drawn at or
- * below their resolution (never blurry).
+ * Nearest power-of-two scale to the screen scale (in log terms): tiles are drawn at most
+ * √2 bigger than their resolution, and at most √2 smaller (rounding up would render and
+ * blit up to 4 times the pixels).
  * @param {number} devicePxPerM @returns {number}
  */
 export function lodScale(devicePxPerM, cfg = TILE_CONFIG) {
-  const s = 2 ** Math.ceil(Math.log2(Math.max(devicePxPerM, 1e-6)));
+  const s = 2 ** Math.round(Math.log2(Math.max(devicePxPerM, 1e-6)));
   return Math.min(cfg.maxScale, Math.max(cfg.minScale, s));
 }
 
@@ -55,6 +60,7 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
   /** Released canvases, reused for new tiles (allocation is the slow part). */
   const spare = [];
   let frame = 0;
+  let maxTiles = config.maxTiles;
   const tileRect = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   const stats = { tiles: 0, rendered: 0, fallback: false };
 
@@ -76,9 +82,9 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
   }
 
   function evict() {
-    if (tiles.size <= config.maxTiles) return;
+    if (tiles.size <= maxTiles) return;
     const byAge = [...tiles].sort((a, b) => a[1].used - b[1].used);
-    for (let i = 0; tiles.size > config.maxTiles && i < byAge.length; i++) {
+    for (let i = 0; tiles.size > maxTiles && i < byAge.length; i++) {
       if (byAge[i][1].used === frame) break; // never drop what this frame shows
       tiles.delete(byAge[i][0]);
       spare.push(byAge[i][1].canvas);
@@ -100,28 +106,56 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
       const scale = lodScale(devicePxPerM, config);
       const sizeM = config.tilePx / scale;
       const { tx0, ty0, tx1, ty1 } = tileRange(rect, sizeM);
-      let budget = config.rendersPerFrame;
+      maxTiles = Math.max(config.maxTiles, (tx1 - tx0 + 1) * (ty1 - ty0 + 1) * config.keepVisibleTimes);
+      const end = now() + config.budgetMs;
+      let rendered = 0;
       let complete = true;
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx++) {
           const key = `${scale}:${tx}:${ty}`;
           const tile = tiles.get(key);
-          if (tile) tile.used = frame;
-          else if (budget > 0) { budget--; render(key, scale, tx, ty, sizeM); }
-          else complete = false;
-        }
-      }
-      stats.rendered = config.rendersPerFrame - budget;
-      stats.fallback = !complete;
-      if (complete) {
-        for (let ty = ty0; ty <= ty1; ty++) {
-          for (let tx = tx0; tx <= tx1; tx++) {
-            const t = tiles.get(`${scale}:${tx}:${ty}`);
-            ctx.drawImage(t.canvas, t.x, t.y, t.sizeM, t.sizeM);
+          if (tile) {
+            tile.used = frame;
+          } else if (rendered < config.rendersPerFrame && (rendered === 0 || now() < end)) {
+            rendered++;
+            render(key, scale, tx, ty, sizeM);
+          } else {
+            complete = false;
           }
         }
-      } else {
-        drawWorld(ctx, rect);
+      }
+      stats.rendered = rendered;
+      stats.fallback = !complete;
+      // Missing tiles: one vector pass over their bounding box, clipped to their squares.
+      let mx0 = Infinity, my0 = Infinity, mx1 = -Infinity, my1 = -Infinity;
+      if (!complete) {
+        ctx.save();
+        ctx.beginPath();
+      }
+      for (let ty = ty0; ty <= ty1; ty++) {
+        for (let tx = tx0; tx <= tx1; tx++) {
+          const t = tiles.get(`${scale}:${tx}:${ty}`);
+          if (t) {
+            ctx.drawImage(t.canvas, t.x, t.y, t.sizeM, t.sizeM);
+            continue;
+          }
+          ctx.rect(tx * sizeM, ty * sizeM, sizeM, sizeM);
+          mx0 = Math.min(mx0, tx * sizeM);
+          my0 = Math.min(my0, ty * sizeM);
+          mx1 = Math.max(mx1, (tx + 1) * sizeM);
+          my1 = Math.max(my1, (ty + 1) * sizeM);
+        }
+      }
+      if (!complete) {
+        ctx.clip();
+        tileRect.minX = Math.max(mx0, rect.minX);
+        tileRect.minY = Math.max(my0, rect.minY);
+        tileRect.maxX = Math.min(mx1, rect.maxX);
+        tileRect.maxY = Math.min(my1, rect.maxY);
+        ctx.fillStyle = background;
+        ctx.fillRect(tileRect.minX, tileRect.minY, tileRect.maxX - tileRect.minX, tileRect.maxY - tileRect.minY);
+        drawWorld(ctx, tileRect);
+        ctx.restore();
       }
       evict();
       stats.tiles = tiles.size;
@@ -145,6 +179,8 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
     },
   };
 }
+
+const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 function defaultCanvas(w, h) {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
