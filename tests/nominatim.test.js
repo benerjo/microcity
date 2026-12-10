@@ -35,7 +35,7 @@ test('nominatim: requests are throttled', async () => {
   });
   await Promise.all([geo.search('a'), geo.search('b'), geo.search('c')]);
   assertEqual(times.length, 3);
-  assert(times[1] - times[0] >= 50 && times[2] - times[1] >= 50, `gaps ${times.map((t) => t.toFixed(0))}`);
+  assert(times[1] - times[0] >= 60 && times[2] - times[1] >= 60, `gaps ${times.map((t) => t.toFixed(0))}`);
   assert(urls[0].includes('format=jsonv2') && urls[0].includes('q=a'), urls[0]);
 });
 

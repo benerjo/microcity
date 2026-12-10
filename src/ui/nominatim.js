@@ -42,14 +42,17 @@ export function parseResults(json, bounds = null) {
  */
 export function createGeocoder({ fetchFn = fetch.bind(globalThis), minIntervalMs = NOMINATIM_CONFIG.minIntervalMs, bounds = () => null } = {}) {
   // Requests are chained: each one is sent at least minIntervalMs after the previous
-  // one was actually sent, whatever the timer jitter.
+  // one was actually sent, whatever the timer jitter. Monotonic clock (Date.now() can be
+  // coarse or adjusted), checked again after waiting (a timer can fire early).
   let chain = Promise.resolve();
   let lastSent = -Infinity;
+  const now = () => performance.now();
 
   async function send(q) {
-    const wait = lastSent + minIntervalMs - Date.now();
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    lastSent = Date.now();
+    for (let wait; (wait = lastSent + minIntervalMs - now()) > 0;) {
+      await new Promise((r) => setTimeout(r, Math.ceil(wait)));
+    }
+    lastSent = now();
     const params = new URLSearchParams({ q, format: 'jsonv2', limit: String(NOMINATIM_CONFIG.limit) });
     const b = bounds();
     if (b) {
