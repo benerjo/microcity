@@ -5,6 +5,13 @@ lives in `ROADMAP.md`; when a milestone is done and verified, its items move her
 
 ## M7 — Pedestrians & police (2026-12-10)
 
+- Overlapping ways (follow-up): cars and pedestrians get a `level` (`world/levels.js`),
+  so a car on an overpass no longer hits, brakes for, yields to or knocks down what
+  passes below, and is drawn above the deck while cars below are hidden by it. Checked
+  at Linopetra Junction (Limassol, roundabout bridges over the A1): level changes
+  exactly at the deck ends, motorway traffic passes under a car stopped on the bridge
+  at full speed with no contact.
+
 - Pedestrians (`ai/pedestrians.js`, drawn procedurally by `render/pedestrians-render.js`):
   up to 36 around the player, walking footways and the sidewalks of streets tagged with
   one (`roadgraph.js` `walkable`), sidewalks stop at block corners so junctions become

@@ -171,6 +171,34 @@ function drawRoadLayer(ctx, roads, i0, i1, rect) {
   return drawn;
 }
 
+/**
+ * Draw again the raised ways (layer > 0: bridges, footbridges) in view, over what
+ * passes below them (cars under an overpass are drawn before the decks).
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {any[]} roads world roads, sorted by layer
+ * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect
+ * @returns {boolean} something was drawn
+ */
+export function drawRaisedRoads(ctx, roads, rect) {
+  let i = roads.length;
+  while (i > 0 && roads[i - 1].layer > 0) i--;
+  let any = false;
+  for (let k = i; k < roads.length && !any; k++) any = visible(roads[k].bbox, rect, roads[k].width + 6);
+  if (!any) return false;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let j = i; j < roads.length;) {
+    const layer = roads[j].layer;
+    let e = j;
+    while (e < roads.length && roads[e].layer === layer) e++;
+    drawRoadLayer(ctx, roads, j, e, rect);
+    j = e;
+  }
+  ctx.globalAlpha = 1;
+  ctx.setLineDash([]);
+  return true;
+}
+
 /** @type {WeakMap<object, Path2D>} */
 const paths = new WeakMap();
 

@@ -112,6 +112,7 @@ export function resolveAllPairs(cars, onImpact) {
     const ra = a.halfLength + a.halfWidth;
     for (let k = i + 1; k < cars.length; k++) {
       const b = cars[k];
+      if ((a.level || 0) !== (b.level || 0)) continue; // a bridge over a road
       const r = ra + b.halfLength + b.halfWidth;
       if (Math.abs(a.x - b.x) > r || Math.abs(a.y - b.y) > r) continue;
       const s = resolveCarPair(a, b);

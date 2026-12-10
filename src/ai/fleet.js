@@ -10,6 +10,7 @@ import { createRng } from '../core/rng.js';
 import { resolveAllPairs, CAR_IMPACT } from '../world/vehicle-contacts.js';
 import { lerpTransform } from '../entities/vehicle-physics.js';
 import { drawVehicle } from '../render/sprites.js';
+import { createLevels } from '../world/levels.js';
 
 const NONE = Object.freeze([]);
 
@@ -24,6 +25,8 @@ export const FLEET_CONFIG = {
  */
 export function createFleet({ region, traffic: trafficOn = true, config = FLEET_CONFIG }) {
   const traffic = createTraffic({ region, rng: createRng(config.trafficSeed) });
+  /** Which deck each car is on (bridges over roads): set every step. */
+  const levels = createLevels();
   traffic.enabled = trafficOn;
   /** Player, rivals, police, traffic: rebuilt every step (reused array). */
   const all = [];
@@ -51,6 +54,7 @@ export function createFleet({ region, traffic: trafficOn = true, config = FLEET_
 
   return {
     traffic,
+    levels,
     all,
     others,
     playerHit,
@@ -67,6 +71,8 @@ export function createFleet({ region, traffic: trafficOn = true, config = FLEET_
     step(dt, { player, rivals, police = NONE, peds = NONE, roads, grid }) {
       traffic.update(dt, { roads, grid, player, others: gather(player, rivals, police, peds) });
       gather(player, rivals, police, peds);
+      levels.update(roads);
+      levels.assign(all); // after every car moved, before car-to-car contacts
       playerHit.strength = 0;
       playerHit.other = null;
       resolveAllPairs(all, (a, b, strength) => {
@@ -103,9 +109,11 @@ export function createFleet({ region, traffic: trafficOn = true, config = FLEET_
      * @param {any[]} rivals @param {number} alpha interpolation
      * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect
      */
-    draw(ctx, rivals, alpha, rect, atlas) {
+    /** high: draw the cars on raised decks (else the others), see levels.js. */
+    draw(ctx, rivals, alpha, rect, atlas, high = false) {
       for (const list of [traffic.cars, rivals]) {
         for (const car of list) {
+          if ((car.level > 0) !== high) continue;
           if (car.x < rect.minX - 5 || car.x > rect.maxX + 5 || car.y < rect.minY - 5 || car.y > rect.maxY + 5) continue;
           lerpTransform(car, alpha, pose);
           drawVehicle(ctx, pose, car, atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });

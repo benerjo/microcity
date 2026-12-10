@@ -21,7 +21,7 @@ import { createStreetLife } from './gameplay/street-life.js';
 import { stepDriving } from './gameplay/drive-step.js';
 import { createWantedHud } from './ui/wanted-hud.js';
 import { createCamera } from './render/camera.js';
-import { drawGround, STYLE } from './render/ground.js';
+import { drawGround, drawRaisedRoads, STYLE } from './render/ground.js';
 import { createGroundTiles } from './render/ground-tiles.js';
 import { drawBuildings } from './render/buildings.js';
 import { createEffects } from './render/effects.js';
@@ -359,10 +359,14 @@ const loop = createLoop({
     const races = state.races;
     const now = performance.now() / 1000;
     raceControls.drawWorld(ctx, races, rect, now);
-    state.life?.draw(ctx, alpha, rect, state.atlas, now);
-    state.fleet?.draw(ctx, races ? races.rivalCars : NO_CARS, alpha, rect, state.atlas);
-    if (car) {
-      drawVehicle(ctx, pose, car, state.atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });
+    // Below the decks, the decks of bridges again (over what passes under), on the decks.
+    for (const high of [false, true]) {
+      if (high) drawRaisedRoads(ctx, state.world.list('roads'), rect);
+      state.life?.draw(ctx, alpha, rect, state.atlas, now, high);
+      state.fleet?.draw(ctx, races ? races.rivalCars : NO_CARS, alpha, rect, state.atlas, high);
+      if (car && (car.level > 0) === high) {
+        drawVehicle(ctx, pose, car, state.atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });
+      }
     }
     effects.drawParticles(ctx);
     const b0 = performance.now();

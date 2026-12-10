@@ -21,6 +21,10 @@ export function stepDriving({ input, car, dt, races, fleet, life, raceControls, 
   const race = races?.mode === 'racing' ? races.active : null;
   const peds = life.roadPeds();
   const others = fleet.gather(car, rivals, life.police.cars, peds);
+  // Decks (bridges over roads) before the AI decides and pedestrians step.
+  fleet.levels.update(roads);
+  fleet.levels.assign(fleet.all);
+  fleet.levels.assign(life.pedestrians.peds, true);
   raceControls.update(races, car, dt, others);
 
   const ev = life.step(dt, { player: car, cars: fleet.all, others, roads, grid, race });

@@ -13,6 +13,7 @@ import {
   speedProfile, racingLine, projectOnRoute, routeDistance, profileSpeedAt, offsetPointAt,
   valueAt, lookahead, driveTowards, reverseOut,
 } from './driver.js';
+import { sameLevel } from '../world/levels.js';
 
 export const RIVAL_CONFIG = {
   count: 3,
@@ -245,7 +246,7 @@ function carAhead(car, others, range) {
   const cos = Math.cos(car.angle), sin = Math.sin(car.angle);
   let best = null, bestD = range;
   for (const o of others) {
-    if (o === car) continue;
+    if (o === car || !sameLevel(o, car)) continue;
     const dx = o.x - car.x, dy = o.y - car.y;
     const f = dx * cos + dy * sin;
     if (f <= 0 || f >= bestD) continue;

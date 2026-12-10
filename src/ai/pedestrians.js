@@ -13,6 +13,7 @@
  */
 import { buildRoadGraph, walkable } from '../osm/roadgraph.js';
 import { boxHitsGrid } from '../world/collision.js';
+import { sameLevel } from '../world/levels.js';
 
 export const PEDESTRIAN_CONFIG = {
   maxPeds: 36,
@@ -155,10 +156,10 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
   }
 
   /** Is a car about to drive through the segment a -> b (crossing)? */
-  function trafficComing(ax, ay, bx, by, cars) {
+  function trafficComing(ped, ax, ay, bx, by, cars) {
     const mx = (ax + bx) / 2, my = (ay + by) / 2;
     for (const c of cars) {
-      if (Math.abs(c.speed) < config.gapSpeed) continue;
+      if (Math.abs(c.speed) < config.gapSpeed || !sameLevel(c, ped)) continue;
       const dx = mx - c.x, dy = my - c.y;
       const d = Math.hypot(dx, dy);
       if (d > Math.abs(c.speed) * config.gapS + 8) continue;
@@ -187,7 +188,7 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
     ped.onRoad = target.cross;
     if (target.cross && ped.state === 'walk' && !ped.crossing) {
       const prev = p[ped.i - 1] || target;
-      if (ped.t < config.maxWaitS && trafficComing(prev.x, prev.y, target.x, target.y, cars)) {
+      if (ped.t < config.maxWaitS && trafficComing(ped, prev.x, prev.y, target.x, target.y, cars)) {
         ped.t += dt; // waiting at the kerb
         ped.speed = 0;
         ped.onRoad = false;
@@ -212,7 +213,7 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
   /** A fast car heading at the pedestrian nearby, or null. */
   function threat(ped, cars) {
     for (const c of cars) {
-      if (Math.abs(c.speed) < config.fleeSpeed) continue;
+      if (Math.abs(c.speed) < config.fleeSpeed || !sameLevel(c, ped)) continue;
       const dx = ped.x - c.x, dy = ped.y - c.y;
       const d = Math.hypot(dx, dy);
       if (d > config.fleeM) continue;
@@ -224,7 +225,7 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
   /** Car overlapping the pedestrian (in the car's frame), or null. */
   function hitBy(ped, cars) {
     for (const c of cars) {
-      if (c.pedestrian) continue;
+      if (c.pedestrian || !sameLevel(c, ped)) continue;
       const dx = ped.x - c.x, dy = ped.y - c.y;
       const r = c.halfLength + config.radius;
       if (Math.abs(dx) > r || Math.abs(dy) > r) continue;

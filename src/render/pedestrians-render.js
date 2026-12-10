@@ -17,9 +17,11 @@ export const PED_STYLE = {
  * @param {any[]} peds
  * @param {number} alpha render interpolation
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect
+ * @param {boolean} [high] draw those on raised decks (else the others)
  */
-export function drawPedestrians(ctx, peds, alpha, rect, style = PED_STYLE) {
+export function drawPedestrians(ctx, peds, alpha, rect, high = false, style = PED_STYLE) {
   for (const p of peds) {
+    if ((p.level > 0) !== high) continue;
     const x = p.prevX + (p.x - p.prevX) * alpha;
     const y = p.prevY + (p.y - p.prevY) * alpha;
     if (x < rect.minX - 2 || x > rect.maxX + 2 || y < rect.minY - 2 || y > rect.maxY + 2) continue;

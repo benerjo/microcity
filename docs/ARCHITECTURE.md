@@ -140,6 +140,16 @@ including default road widths per `highway` value.
   strength (m/s) for damage/sound/shake. At 42 m/s a step moves 0.7 m, less than the
   car's width, so walls cannot be tunnelled through. Dynamic vs dynamic (OBB vs OBB with
   impulse exchange) comes with traffic in M5.
+- `levels.js` (pure): which deck a car or pedestrian is on where ways overlap (the map
+  is flat). Way level = `layer`, else 1 for bridges, -1 for tunnels. Only cells (32 m)
+  holding a way off level 0 are indexed. Off raised ways an entity is on the ground;
+  where ways of different levels overlap it follows the way best aligned with its
+  heading (keeping its level within 0.25 of cosine), and a way stops at its end node,
+  so a car goes up exactly where a ramp joins its deck. `fleet.levels.assign` sets
+  `level` on every car and pedestrian each step; contacts (`resolveAllPairs`), car
+  following, junction yielding, overtaking, pedestrian hits / fleeing / crossings and
+  busted only involve the same level (`sameLevel`). Drawing: entities below decks,
+  then the raised ways again (`ground.js` `drawRaisedRoads`), then entities on decks.
 - `spawn.js`: `findRoadSpawn` puts a vehicle on the closest drivable road to a point
   (excluding tunnels and negative layers, which often run under buildings), aligned with
   the road (reversed for `oneway=-1`), at the first candidate where the box is free.

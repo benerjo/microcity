@@ -11,6 +11,7 @@ import { buildRoadGraph, findRoute, nearestNode } from '../osm/roadgraph.js';
 import { driveTowards, lookahead, reverseOut, advancePath, pathLookPoint, pathSpeed, limitTurns } from './driver.js';
 import { laneOffset } from './traffic.js';
 import { drawVehicle } from '../render/sprites.js';
+import { sameLevel } from '../world/levels.js';
 
 export const POLICE_CONFIG = {
   /** Police cars around the player by stars (0-5). */
@@ -249,7 +250,7 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
     const cos = Math.cos(car.angle), sin = Math.sin(car.angle);
     let v = Infinity;
     for (const o of others) {
-      if (o === car) continue;
+      if (o === car || !sameLevel(o, car)) continue;
       const dx = o.x - car.x, dy = o.y - car.y;
       const f = dx * cos + dy * sin;
       if (f <= 0 || f > 25 || Math.abs(-dx * sin + dy * cos) > 2.4) continue;
@@ -330,7 +331,7 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
 
       // Busted: stopped next to a police car.
       let near = false;
-      for (const c of cars) if (Math.hypot(c.x - player.x, c.y - player.y) < config.bustM) { near = true; break; }
+      for (const c of cars) if (sameLevel(c, player) && Math.hypot(c.x - player.x, c.y - player.y) < config.bustM) { near = true; break; }
       if (stars > 0 && near && Math.abs(player.speed) < config.bustSpeed) bustT += dt;
       else bustT = Math.max(0, bustT - dt);
       if (bustT >= config.bustS) { bustT = 0; state.busted = true; }
@@ -349,8 +350,9 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
     },
 
     /** Draw the police cars in view with their light bars. */
-    draw(ctx, alpha, rect, atlas, now) {
+    draw(ctx, alpha, rect, atlas, now, high = false) {
       for (const car of cars) {
+        if ((car.level > 0) !== high) continue;
         if (car.x < rect.minX - 5 || car.x > rect.maxX + 5 || car.y < rect.minY - 5 || car.y > rect.maxY + 5) continue;
         lerpTransform(car, alpha, pose);
         drawVehicle(ctx, pose, car, atlas, { braking: car.controls.brake > 0 && car.speed > 0.5 });

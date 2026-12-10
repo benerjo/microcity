@@ -96,11 +96,12 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
       police.standDown();
     },
 
-    /** Pedestrians and spectators, then police cars (camera transform applied). */
-    draw(ctx, alpha, rect, atlas, now) {
-      drawPedestrians(ctx, pedestrians.peds, alpha, rect);
-      drawPedestrians(ctx, pedestrians.spectators, alpha, rect);
-      police.draw(ctx, alpha, rect, atlas, now);
+    /** Pedestrians and spectators, then police cars (camera transform applied); high:
+     * those on raised decks. */
+    draw(ctx, alpha, rect, atlas, now, high = false) {
+      drawPedestrians(ctx, pedestrians.peds, alpha, rect, high);
+      drawPedestrians(ctx, pedestrians.spectators, alpha, rect, high);
+      police.draw(ctx, alpha, rect, atlas, now, high);
     },
 
     clear() {

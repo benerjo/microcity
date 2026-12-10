@@ -13,6 +13,7 @@ import { createVehicle, stepVehicle } from '../entities/vehicle-physics.js';
 import { resolveVehicleCollisions, boxHitsGrid } from '../world/collision.js';
 import { buildRoadGraph, routable } from '../osm/roadgraph.js';
 import { driveTowards, lookahead, reverseOut } from './driver.js';
+import { sameLevel } from '../world/levels.js';
 
 export const TRAFFIC_CONFIG = {
   maxCars: 14,
@@ -283,7 +284,7 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
       if (mine > config.junctionLookM) return Infinity;
       if (mine < config.junctionStopM - 2) return Infinity; // committed
       for (const o of others) {
-        if (o === car) continue;
+        if (o === car || !sameLevel(o, car)) continue;
         const ox = jx - o.x, oy = jy - o.y;
         const d = Math.hypot(ox, oy);
         if (d > config.yieldRadiusM || d >= mine) continue;
@@ -304,7 +305,7 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
     const cos = Math.cos(car.angle), sin = Math.sin(car.angle);
     let v = Infinity;
     for (const o of others) {
-      if (o === car) continue;
+      if (o === car || !sameLevel(o, car)) continue;
       const dx = o.x - car.x, dy = o.y - car.y;
       const f = dx * cos + dy * sin;
       if (f <= 0 || f > config.followRangeM) continue;
