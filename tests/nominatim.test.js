@@ -35,7 +35,8 @@ test('nominatim: requests are throttled', async () => {
   });
   await Promise.all([geo.search('a'), geo.search('b'), geo.search('c')]);
   assertEqual(times.length, 3);
-  assert(times[1] - times[0] >= 60 && times[2] - times[1] >= 60, `gaps ${times.map((t) => t.toFixed(0))}`);
+  // 1 ms for the browser's coarsened clock (the test and the geocoder read it apart).
+  assert(times[1] - times[0] >= 59 && times[2] - times[1] >= 59, `gaps ${times.map((t) => t.toFixed(1))}`);
   assert(urls[0].includes('format=jsonv2') && urls[0].includes('q=a'), urls[0]);
 });
 
