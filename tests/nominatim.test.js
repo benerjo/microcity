@@ -23,20 +23,24 @@ test('nominatim: same label at the same place is merged', () => {
 });
 
 test('nominatim: requests are throttled', async () => {
+  // Simulated clock: the gaps do not depend on the machine (timer jitter, GC pauses).
+  let t = 1000;
   const times = [];
   const urls = [];
   const geo = createGeocoder({
     minIntervalMs: 60,
+    now: () => t,
+    sleep: async (ms) => { t += ms; },
     fetchFn: async (url) => {
-      times.push(performance.now());
+      times.push(t);
+      t += 7; // the request itself takes time
       urls.push(url);
       return { ok: true, json: async () => [] };
     },
   });
   await Promise.all([geo.search('a'), geo.search('b'), geo.search('c')]);
   assertEqual(times.length, 3);
-  // 1 ms for the browser's coarsened clock (the test and the geocoder read it apart).
-  assert(times[1] - times[0] >= 59 && times[2] - times[1] >= 59, `gaps ${times.map((t) => t.toFixed(1))}`);
+  assertEqual(times.join(','), '1000,1060,1120', 'sent 60 ms apart, the first at once');
   assert(urls[0].includes('format=jsonv2') && urls[0].includes('q=a'), urls[0]);
 });
 

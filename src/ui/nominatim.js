@@ -39,27 +39,30 @@ export function parseResults(json, bounds = null) {
  * @param {number} [opts.minIntervalMs]
  * @param {() => ({ south: number, west: number, north: number, east: number } | null)} [opts.bounds]
  *   region to search in (read at each search)
+ * @param {() => number} [opts.now] clock in ms (monotonic; injectable for tests)
+ * @param {(ms: number) => Promise<void>} [opts.sleep]
  */
-export function createGeocoder({ fetchFn = fetch.bind(globalThis), minIntervalMs = NOMINATIM_CONFIG.minIntervalMs, bounds = () => null } = {}) {
+export function createGeocoder({
+  fetchFn = fetch.bind(globalThis), minIntervalMs = NOMINATIM_CONFIG.minIntervalMs, bounds = () => null,
+  now = () => performance.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+} = {}) {
   // Requests are chained: each one is sent at least minIntervalMs after the previous
   // one was actually sent, whatever the timer jitter. Monotonic clock (Date.now() can be
   // coarse or adjusted), checked again after waiting (a timer can fire early).
   let chain = Promise.resolve();
   let lastSent = -Infinity;
-  const now = () => performance.now();
 
   async function send(q) {
-    for (let wait; (wait = lastSent + minIntervalMs - now()) > 0;) {
-      await new Promise((r) => setTimeout(r, Math.ceil(wait)));
-    }
-    lastSent = now();
     const params = new URLSearchParams({ q, format: 'jsonv2', limit: String(NOMINATIM_CONFIG.limit) });
     const b = bounds();
     if (b) {
       params.set('viewbox', [b.west, b.north, b.east, b.south].join(','));
       params.set('bounded', '1');
     }
-    const res = await fetchFn(`${NOMINATIM_CONFIG.url}?${params}`, { headers: { Accept: 'application/json' } });
+    const url = `${NOMINATIM_CONFIG.url}?${params}`;
+    for (let wait; (wait = lastSent + minIntervalMs - now()) > 0;) await sleep(Math.ceil(wait));
+    lastSent = now();
+    const res = await fetchFn(url, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`Address search failed (HTTP ${res.status})`);
     return parseResults(await res.json(), b);
   }
