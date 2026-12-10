@@ -19,6 +19,11 @@ export const RIVAL_CONFIG = {
   count: 3,
   /** Skill of each rival (index 0 first): scales cornering grip and top speed. */
   skills: [0.97, 0.92, 0.87],
+  /** Skill multiplier per race tier (index = tier, gameplay/economy.js raceTier): easy
+   * first races, harder ones once the player has a faster, upgraded car. */
+  tierSkill: [1, 0.95, 1, 1.03],
+  /** Rubber band boost per tier (rivals far behind catch up harder in late tiers). */
+  tierBoost: [0.1, 0.08, 0.1, 0.13],
   /** Body colors (render/sprites.js CAR_PAINT), by rival index. */
   colors: ['blue', 'green', 'purple', 'black'],
   /** Lateral acceleration the AI dares in corners at skill 1 (m/s²). */
@@ -110,17 +115,18 @@ export function raceProgress(race, x, y) {
 }
 
 /**
- * @param {{ route: any, checkpoints: any[], laps: number, vehicleType: string,
+ * @param {{ route: any, checkpoints: any[], laps: number, vehicleType: string, tier?: number,
  *   slots: { x: number, y: number, angle: number, dist?: number }[], config?: typeof RIVAL_CONFIG }} opts
  *   slots: one per rival (the player's slot excluded); dist: distance along the route
  *   when known (a resumed tour), else found near the start
  */
-export function createRivals({ route, checkpoints, laps, vehicleType, slots, config = RIVAL_CONFIG }) {
+export function createRivals({ route, checkpoints, laps, vehicleType, slots, tier = 1, config = RIVAL_CONFIG }) {
   const rivals = [];
+  const t = Math.max(0, Math.min(config.tierSkill.length - 1, tier | 0));
   for (let i = 0; i < slots.length; i++) {
     const s = slots[i];
     const car = createVehicle(vehicleType, s.x, s.y, s.angle);
-    const skill = config.skills[i % config.skills.length];
+    const skill = Math.min(1.05, config.skills[i % config.skills.length] * config.tierSkill[t]);
     car.tuning = { ...car.tuning }; // own copy: rubber banding changes it
     car.color = config.colors[i % config.colors.length];
     rivals.push({
@@ -145,6 +151,8 @@ export function createRivals({ route, checkpoints, laps, vehicleType, slots, con
     route,
     /** Mean distance between two checkpoints (rubber band gap estimate). */
     gateGap: route.length / Math.max(1, checkpoints.length),
+    /** Rubber band boost of this race's tier. */
+    boost: config.tierBoost[t] ?? config.bandBoost,
     profile: speedProfile(route, limits),
     line: racingLine(route),
     config,
@@ -183,7 +191,7 @@ export function stepRivals(field, { dt, frozen, grid, others, player, playerProg
     } else {
       // Rubber band on the gap to the player (positive: rival behind).
       const gap = player ? Math.max(-1, Math.min(1, gapMeters(playerProgress, raceProgress(race, car.x, car.y), field.gateGap) / config.bandRangeM)) : 0;
-      const band = gap > 0 ? 1 + config.bandBoost * gap : 1 + config.bandSlow * gap;
+      const band = gap > 0 ? 1 + field.boost * gap : 1 + config.bandSlow * gap;
       car.tuning.maxSpeed = r.baseMaxSpeed * (0.9 + 0.1 * r.skill) * band;
       car.tuning.accel = r.baseAccel * band;
       const look = lookahead(car.speed);

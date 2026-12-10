@@ -1,0 +1,226 @@
+/**
+ * Game sessions: the map source, starting a game at a place (world, chunk streamer,
+ * parser, race session, traffic and street life, then the player's car once the start
+ * chunk is in), streaming chunks around the car, and stopping back to the start menu.
+ */
+import { createProjection } from '../geo/projection.js';
+import { createFixtureSource, createStaticSource, loadFixture } from '../osm/source.js';
+import { createParser } from '../osm/parser-client.js';
+import { createWorld } from '../world/world.js';
+import { createStreamer, STREAM_CONFIG } from '../world/streamer.js';
+import { boxHitsGrid } from '../world/collision.js';
+import { findRoadSpawn } from '../world/spawn.js';
+import { createVehicle, resetVehicle, VEHICLE_TUNING } from '../entities/vehicle-physics.js';
+import { createFleet } from '../ai/fleet.js';
+import { createStreetLife } from '../gameplay/street-life.js';
+import { createRaceSession } from '../gameplay/race-session.js';
+import { chunkBBox } from '../geo/chunks.js';
+
+/**
+ * @param {object} deps
+ * @param {any} deps.state shared game state (main.js)
+ * @param {{ streamIntervalS: number, playerVehicle: string }} deps.config
+ * @param {{ fixtureName: string | null, regionName: string, trafficOn: boolean, races: any[],
+ *   records: any, tourSaves: any, vehicleParam: string }} deps.map
+ * @param {any} deps.careerControls @param {any} deps.camera @param {any} deps.groundTiles
+ * @param {any} deps.effects @param {any} deps.minimap
+ * @param {{ minimapCanvas: HTMLElement, streaming: HTMLElement, setStatus: (text: string) => void,
+ *   hideMenu: () => void, showMenu: (source: any, note?: string) => void, viewH: () => number }} deps.ui
+ */
+export function createLoader({ state, config, map, careerControls, camera, groundTiles, effects, minimap, ui }) {
+  let sourcePromise = null;
+
+  function getSource() {
+    sourcePromise ||= (async () => {
+      if (map.fixtureName) return createFixtureSource(await loadFixture(map.fixtureName));
+      return createStaticSource(map.regionName);
+    })();
+    return sourcePromise;
+  }
+
+  /** Map data changed in a chunk: re-render the ground tiles over it. */
+  function invalidateChunk(key) {
+    const b = chunkBBox(key);
+    const nw = state.projection.toWorld(b.north, b.west);
+    const se = state.projection.toWorld(b.south, b.east);
+    const m = 30; // line widths and round caps spill over the chunk edge
+    groundTiles.invalidate({ minX: nw.x - m, minY: nw.y - m, maxX: se.x + m, maxY: se.y + m });
+    minimap.invalidate();
+  }
+
+  /** The car to drive: ?vehicle= (tests) or the career's current car. */
+  function playerVehicle() {
+    const p = map.vehicleParam;
+    return p ? { type: p, look: '', tuning: { ...VEHICLE_TUNING[p] } } : careerControls.vehicle();
+  }
+
+  /**
+   * A new car for the player where the old one is (the career car changed), or the same
+   * car retuned (damage, upgrades).
+   * @param {'switch' | 'tuning'} what
+   */
+  function replaceCar(what) {
+    const car = state.player;
+    if (!car || map.vehicleParam) return;
+    const v = careerControls.vehicle();
+    if (what === 'tuning' && v.type === car.type) Object.assign(car.tuning, v.tuning);
+    else {
+      state.player = createVehicle(v.type, car.x, car.y, car.angle, v.tuning);
+      state.player.look = v.look;
+    }
+  }
+
+  /** Put the player's car on the nearest free road to the origin. */
+  function trySpawnPlayer() {
+    if (state.player) return;
+    state.world.flushObstacles();
+    const v = playerVehicle();
+    const t = v.tuning;
+    const obstacles = state.world.obstacles;
+    const spot = findRoadSpawn(state.world.list('roads'), 0, 0,
+      (x, y, a) => !boxHitsGrid(obstacles, x, y, a, t.length / 2 + 0.3, t.width / 2 + 0.3));
+    if (!spot) return;
+    state.player = createVehicle(v.type, spot.x, spot.y, spot.angle, t);
+    state.player.look = v.look;
+    camera.snapTo(spot.x, spot.y, ui.viewH());
+  }
+
+  /** Drop the current game (map, cars, races): before a new start or back to the menu. */
+  function teardown() {
+    state.races?.leave();
+    state.player = null;
+    state.streamer?.unpin();
+    state.streamer = null;
+    state.races = null;
+    state.fleet?.clear();
+    state.life?.clear();
+    state.parser?.dispose();
+    state.parser = null;
+    groundTiles.clear();
+    effects.clear();
+    minimap.reset();
+    ui.minimapCanvas.hidden = true;
+    ui.streaming.hidden = true;
+  }
+
+  async function startAt(lat, lon) {
+    const session = ++state.session;
+    ui.hideMenu();
+    ui.setStatus('Loading map…');
+    teardown();
+    state.phase = 'loading';
+    state.projection = createProjection({ lat, lon });
+    careerControls.setProjection(state.projection);
+    state.world = createWorld({ deferObstacles: true });
+    const mapKey = map.fixtureName ? `fixture:${map.fixtureName}` : map.regionName;
+    state.fleet = createFleet({ region: mapKey, traffic: map.trafficOn });
+    state.life = createStreetLife({ side: state.fleet.traffic.side });
+    camera.snapTo(0, 0, ui.viewH());
+
+    const source = await getSource();
+    if (session !== state.session) return;
+    if (source.contains && !source.contains(lat, lon)) {
+      ui.setStatus('');
+      state.phase = 'menu';
+      ui.showMenu(source, `This place is outside ${source.region.title || source.region.name}.`);
+      return;
+    }
+    const parser = (state.parser = createParser({ lat, lon }));
+    let lastError = '';
+    let startKey = '';
+    const spawnWhenReady = () => {
+      if (state.player) return;
+      trySpawnPlayer();
+      if (!state.player) return;
+      state.firstPlayableMs = Math.round(performance.now() - state.loadStartedAt);
+      state.phase = 'ready';
+      ui.setStatus('');
+    };
+    const streamer = createStreamer({
+      source,
+      parse: (raw) => parser.parse(raw),
+      world: state.world,
+      // Spawn only once the chunk around the start point is in, otherwise the nearest
+      // road in another chunk could be hundreds of meters away.
+      onLoaded: (key) => {
+        invalidateChunk(key);
+        if (key === startKey) spawnWhenReady();
+      },
+      onUnloaded: invalidateChunk,
+      onFailed: (key, err) => {
+        console.error(`Chunk ${key} failed:`, err);
+        lastError = err.message;
+      },
+    });
+    state.streamer = streamer;
+    state.chunkStates = streamer.states;
+    state.races = createRaceSession({
+      races: map.races,
+      projection: state.projection,
+      world: state.world,
+      streamer,
+      records: map.records,
+      vehicleType: () => state.player?.type || config.playerVehicle,
+      loadTour: source.loadTour ? (id) => source.loadTour(id) : null,
+      tourSaves: map.tourSaves,
+      placeCar(x, y, angle) {
+        resetVehicle(state.player, x, y, angle);
+        state.fleet.clearAround(x, y);
+        camera.x = x;
+        camera.y = y;
+      },
+    });
+    state.loadStartedAt = performance.now();
+    const initial = streamer.update(lat, lon, lat, lon);
+    startKey = streamer.states.keys().next().value;
+    await initial;
+    if (session !== state.session) return;
+    state.loadedMs = Math.round(performance.now() - state.loadStartedAt);
+    spawnWhenReady(); // start chunk failed or had no road: use whatever loaded
+    state.phase = 'ready';
+    const failed = [...streamer.states.values()].filter((s) => s === 'error').length;
+    if (failed) ui.setStatus(`${failed}/${streamer.states.size} map areas failed to load (${lastError})`);
+    else if (!state.player) ui.setStatus('No drivable road found here. Try another place.');
+  }
+
+  /** Back to the start menu (pause menu): the game is dropped, the career kept. */
+  async function stop() {
+    state.session++;
+    teardown();
+    state.phase = 'menu';
+    ui.setStatus('');
+    const url = new URL(location.href);
+    for (const k of ['lat', 'lon', 'race']) url.searchParams.delete(k);
+    history.replaceState(null, '', url);
+    ui.showMenu(await getSource());
+  }
+
+  /** Load chunks around the player (or the camera) and ahead of it, unload far ones. */
+  function updateStreaming(dt) {
+    const s = state.streamer;
+    if (!s || (state.streamTimer -= dt) > 0) return;
+    state.streamTimer = config.streamIntervalS;
+    const car = state.player;
+    const x = car && !state.freeCamera ? car.x : camera.x;
+    const y = car && !state.freeCamera ? car.y : camera.y;
+    let ax = x;
+    let ay = y;
+    if (car && !state.freeCamera) {
+      ax += car.vx * STREAM_CONFIG.aheadS;
+      ay += car.vy * STREAM_CONFIG.aheadS;
+      const d = Math.hypot(ax - x, ay - y);
+      if (d > STREAM_CONFIG.maxAheadM) {
+        ax = x + ((ax - x) * STREAM_CONFIG.maxAheadM) / d;
+        ay = y + ((ay - y) * STREAM_CONFIG.maxAheadM) / d;
+      }
+    }
+    const here = state.projection.toGeo(x, y);
+    const ahead = state.projection.toGeo(ax, ay);
+    s.update(here.lat, here.lon, ahead.lat, ahead.lon);
+    const pending = s.pending;
+    ui.streaming.hidden = !state.player || pending === 0;
+    if (!ui.streaming.hidden) ui.streaming.textContent = `Loading map (${pending})…`;
+  }
+
+  return { getSource, startAt, stop, updateStreaming, replaceCar };
+}

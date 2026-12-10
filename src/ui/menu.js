@@ -1,6 +1,6 @@
 /**
  * Start menu: races of the region, quick-start places, address search (Nominatim) and
- * result list.
+ * result list, the career line and a "New career" button (asks twice).
  */
 
 /**
@@ -8,13 +8,32 @@
  * @param {HTMLFormElement} opts.form
  * @param {{ search: (q: string) => Promise<{ lat: number, lon: number, label: string }[]> }} opts.geocoder
  * @param {(place: { lat: number, lon: number, label: string }) => void} opts.onPick
+ * @param {() => void} [opts.onNewCareer] erase the career (after a second press)
  */
-export function createMenu({ form, geocoder, onPick }) {
+export function createMenu({ form, geocoder, onPick, onNewCareer = () => {} }) {
   const input = /** @type {HTMLInputElement} */ (form.querySelector('#address'));
   const list = form.querySelector('#results');
   const button = form.querySelector('button[type="submit"]');
   const placesBox = form.querySelector('#places');
   const racesBox = form.querySelector('#races');
+  const careerLine = form.querySelector('#career');
+  const newCareer = /** @type {HTMLButtonElement} */ (form.querySelector('#new-career'));
+  const NEW_CAREER = 'New career';
+  newCareer.textContent = NEW_CAREER;
+  newCareer.addEventListener('click', () => {
+    if (newCareer.textContent === NEW_CAREER) {
+      newCareer.textContent = 'Erase my career? Press again to confirm';
+      newCareer.classList.add('danger');
+      return;
+    }
+    newCareer.textContent = NEW_CAREER;
+    newCareer.classList.remove('danger');
+    onNewCareer();
+  });
+  newCareer.addEventListener('blur', () => {
+    newCareer.textContent = NEW_CAREER;
+    newCareer.classList.remove('danger');
+  });
 
   function placeButton(place) {
     const b = document.createElement('button');
@@ -100,6 +119,10 @@ export function createMenu({ form, geocoder, onPick }) {
         b.addEventListener('click', item.onPick);
         return b;
       }));
+    },
+    /** @param {string} text career summary (money, cars, garages) */
+    setCareer(text) {
+      careerLine.textContent = text;
     },
     hide() {
       form.hidden = true;

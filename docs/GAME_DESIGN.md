@@ -69,7 +69,7 @@ garages → unlock harder races elsewhere on the island.
 
 ### Opponents and traffic
 - AI rivals follow the race route with a racing line, brake for corners, overtake, and
-  use difficulty-tuned rubber banding.
+  use rubber banding; later race tiers have more skilled rivals and a stronger band.
 - Optional civilian traffic on the roads (street races): cars follow the road graph,
   respect one-way streets and drive on the correct side.
 - Vehicle vs vehicle collisions with impulses.
@@ -112,8 +112,8 @@ garages → unlock harder races elsewhere on the island.
 - Procedural engine sound (pitch by RPM), tire screech, crash, countdown beeps with
   Web Audio, police siren.
 - HUD: speed, race position, lap, timer, money, wanted stars, minimap (with nearby
-  police). Pause menu, settings
-  (volume, key bindings), credits with OSM attribution.
+  police, owned garages). Pause menu (`Esc` / `P`): volume, back to the start menu, new
+  career, credits with OSM attribution; key bindings later.
 
 ## Controls (keyboard)
 
@@ -125,7 +125,7 @@ garages → unlock harder races elsewhere on the island.
 | Start a race (stopped on a flag) | `Enter` |
 | Restart race / leave race | `R` / `Backspace` |
 | Civilian traffic on / off | `T` |
-| Map / pause | `M` / `Esc` |
+| Pause menu | `Esc` or `P` |
 | Mute sound | `N` |
 
 Key bindings use `KeyboardEvent.code` (physical keys) so they work on QWERTY and AZERTY.

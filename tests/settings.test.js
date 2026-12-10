@@ -1,0 +1,73 @@
+import { test, assert, assertEqual, assertClose } from './runner.js';
+import { createSettings, defaultSettings, SETTINGS_KEY } from '../src/ui/settings.js';
+import { buildRoadGraph } from '../src/osm/roadgraph.js';
+import { buildRaceRoute, placeCheckpoints } from '../src/gameplay/race-route.js';
+import { createRivals, gridSlots, RIVAL_CONFIG } from '../src/ai/rivals.js';
+import { CAR_MODELS } from '../src/gameplay/cars.js';
+
+const memStorage = () => {
+  const mem = new Map();
+  return { mem, getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+};
+
+test('settings: defaults, volume steps and clamping, saved and restored', () => {
+  const storage = memStorage();
+  const s = createSettings(storage);
+  assertEqual(s.volume, defaultSettings().volume);
+  assertEqual(s.muted, false);
+  assertClose(s.setVolume(0.33), 0.3, 1e-9);
+  assertEqual(s.setVolume(1.4), 1);
+  assertEqual(s.setVolume(-1), 0);
+  s.setVolume(0.6);
+  s.setMuted(true);
+  const again = createSettings(storage);
+  assertClose(again.volume, 0.6, 1e-9);
+  assertEqual(again.muted, true);
+});
+
+test('settings: corrupt or missing storage falls back to the defaults', () => {
+  const storage = memStorage();
+  storage.setItem(SETTINGS_KEY, '{not json');
+  assertEqual(createSettings(storage).volume, defaultSettings().volume);
+  storage.setItem(SETTINGS_KEY, JSON.stringify({ volume: 'loud', muted: 3 }));
+  const s = createSettings(storage);
+  assertEqual(s.volume, defaultSettings().volume);
+  assertEqual(s.muted, false);
+  const none = createSettings(null);
+  none.setVolume(0.2); // nothing to save to: no error
+  assertClose(none.volume, 0.2, 1e-9);
+});
+
+/** A straight 800 m road, for a rival field. */
+function straightRoute() {
+  const road = {
+    id: 'r', name: 'Straight', cls: 'primary', width: 10, drivable: true, oneway: 0, layer: 0, tunnel: false,
+    nodes: [1, 2, 3], points: new Float32Array([0, 0, 400, 0, 800, 0]),
+  };
+  const { route } = buildRaceRoute(buildRoadGraph([road]), [{ x: 0, y: 0 }, { x: 800, y: 0 }]);
+  return route;
+}
+
+test('rivals: later race tiers have more skilled rivals and a stronger rubber band', () => {
+  const route = straightRoute();
+  const checkpoints = placeCheckpoints(route);
+  const field = (tier) => createRivals({ route, checkpoints, laps: 1, vehicleType: 'compact', tier, slots: gridSlots(route, 3) });
+  const easy = field(1);
+  const hard = field(3);
+  for (let i = 0; i < 3; i++) assert(hard.rivals[i].skill > easy.rivals[i].skill, `rival ${i}`);
+  assert(hard.boost > easy.boost, 'rubber band');
+  assertEqual(field(9).boost, RIVAL_CONFIG.tierBoost[RIVAL_CONFIG.tierBoost.length - 1], 'tier clamped');
+});
+
+test('vehicles: career looks and damage marks draw without error', async () => {
+  const { drawVehicle } = await import('../src/render/sprites.js');
+  const { VEHICLE_TUNING } = await import('../src/entities/vehicle-physics.js');
+  const ctx = document.createElement('canvas').getContext('2d');
+  for (const m of CAR_MODELS) {
+    assert(m.look, `${m.id} has a look`);
+    for (const damage of [0, 0.3, 0.6, 1]) {
+      drawVehicle(ctx, { x: 0, y: 0, angle: 1 }, { type: m.type, look: m.look, tuning: VEHICLE_TUNING[m.type] }, { damage });
+    }
+  }
+  assertEqual(ctx.getTransform().a, 1, 'transform restored');
+});

@@ -75,6 +75,7 @@ Consequences for code:
 ```
 index.html            entry page: canvas, HUD, start menu, attribution
 src/main.js           bootstrap: reads URL params, wires modules, starts the loop
+src/app/              game session loading (loader.js), simulation step and render (frame.js)
 src/core/             loop, input, events, math (vec2, geometry), seeded rng
 src/geo/              projection (lat/lon <-> meters), chunk grid
 src/osm/              chunk sources (static region, fixtures), parser worker, tag classification, road graph

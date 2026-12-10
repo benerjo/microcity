@@ -38,6 +38,9 @@ export function createCarAudio(config = AUDIO_CONFIG) {
   let ctx = null;
   let nodes = null;
   let muted = false;
+  /** Player volume (settings), 0..1, on top of config.volume. */
+  let volume = 1;
+  const level = () => (muted ? 0 : config.volume * volume);
   let noise = null;
   let lastCrash = -Infinity;
   const rng = createRng(99);
@@ -55,7 +58,7 @@ export function createCarAudio(config = AUDIO_CONFIG) {
 
   function build() {
     const master = ctx.createGain();
-    master.gain.value = muted ? 0 : config.volume;
+    master.gain.value = level();
     master.connect(ctx.destination);
 
     const engineGain = ctx.createGain();
@@ -145,8 +148,22 @@ export function createCarAudio(config = AUDIO_CONFIG) {
     },
 
     toggleMute() {
-      muted = !muted;
-      if (nodes) nodes.master.gain.setTargetAtTime(muted ? 0 : config.volume, ctx.currentTime, 0.05);
+      this.setMuted(!muted);
+      return muted;
+    },
+
+    get muted() { return muted; },
+
+    /** @param {boolean} m */
+    setMuted(m) {
+      muted = !!m;
+      if (nodes) nodes.master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05);
+    },
+
+    /** Player volume. @param {number} v 0..1 */
+    setVolume(v) {
+      volume = Math.max(0, Math.min(1, v));
+      if (nodes) nodes.master.gain.setTargetAtTime(level(), ctx.currentTime, 0.05);
     },
 
     /**

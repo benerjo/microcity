@@ -24,6 +24,7 @@ import './race.test.js';
 import './race-session.test.js';
 import './tour.test.js';
 import './career.test.js';
+import './settings.test.js';
 import './driver.test.js';
 import './vehicle-contacts.test.js';
 import './traffic.test.js';

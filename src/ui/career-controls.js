@@ -67,9 +67,19 @@ export function createCareerControls({ career, properties, races, input, flash, 
       markers = properties.map((p) => ({ p, ...projection.toWorld(p.lat, p.lon) }));
     },
 
-    /** The car the player drives: its vehicle type and its own tuning. */
+    /** The car the player drives: its vehicle type, its look and its own tuning. */
     vehicle() {
-      return { type: modelOf(career.current.model).type, tuning: career.tuning() };
+      const model = modelOf(career.current.model);
+      return { type: model.type, look: model.look, tuning: career.tuning() };
+    },
+
+    /** Damage of the car being driven, 0..1 (drawn on the car). */
+    get damage() { return career.current.damage; },
+
+    /** Property markers for the minimap: { x, y, mine } (same objects every call). */
+    minimapHomes() {
+      for (const m of markers) m.mine = career.owns(m.p.id);
+      return markers;
     },
 
     /**

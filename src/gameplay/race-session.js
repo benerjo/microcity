@@ -217,7 +217,7 @@ export function createRaceSession({
       const slots = gridSlots(a.route, count + 1, world.obstacles ? slotFree(world.obstacles, tuning) : undefined);
       const mine = slots[slots.length - 1]; // the player starts at the back
       a.rivals = count > 0
-        ? createRivals({ route: a.route, checkpoints: a.checkpoints, laps, vehicleType: vehicle, slots: slots.slice(0, count) })
+        ? createRivals({ route: a.route, checkpoints: a.checkpoints, laps, vehicleType: vehicle, tier: a.def.tier || 1, slots: slots.slice(0, count) })
         : null;
       rivalCars = a.rivals ? a.rivals.rivals.map((r) => r.car) : NONE;
       a.standings = [];
@@ -237,7 +237,7 @@ export function createRaceSession({
       a.result = null;
       a.rivals = save.rivals.length
         ? createRivals({
-          route: a.route, checkpoints: a.checkpoints, laps, vehicleType: typeNow(),
+          route: a.route, checkpoints: a.checkpoints, laps, vehicleType: typeNow(), tier: a.def.tier || 1,
           slots: save.rivals.map((r) => ({ ...this.worldPose(r.car), dist: r.dist })),
         })
         : null;

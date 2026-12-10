@@ -271,3 +271,29 @@ html, body {
 }
 #wanted .on { color: #ffd640; }
 #wanted .on.dim { color: rgba(255, 214, 64, 0.35); }
+
+/* Career line of the start menu. */
+.menu .career-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; color: #b9bcc4; }
+.menu .career-row span { flex: 1; }
+.menu #new-career { width: auto; padding: 6px 10px; font-size: 12px; background: #3a3d45; }
+.menu #new-career.danger, .pause button.danger { background: #b3362c; color: #fff; }
+
+/* Pause menu. */
+.pause {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10;
+  width: min(420px, 92vw); padding: 20px 22px; border-radius: 10px;
+  background: rgba(24, 26, 31, 0.96); color: #e8e8ec; font: 14px system-ui, sans-serif;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.pause h2 { margin: 0 0 12px; font-size: 20px; }
+.pause button {
+  display: block; width: 100%; margin: 6px 0; padding: 9px 12px; border: 0; border-radius: 6px;
+  background: #343841; color: #e8e8ec; font: inherit; cursor: pointer; text-align: left;
+}
+.pause button:focus { outline: 2px solid #ffd640; outline-offset: 1px; }
+.pause button.primary { background: #2f6fd2; color: #fff; }
+.pause .row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
+.pause .row span { flex: 1; }
+.pause .row button { width: auto; margin: 0; padding: 7px 12px; }
+.pause .credits { margin: 14px 0 0; font-size: 12px; line-height: 1.45; color: #9a9ea8; }
+

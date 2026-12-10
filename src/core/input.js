@@ -19,6 +19,7 @@ export const BINDINGS = {
   restart: ['KeyR'],
   leave: ['Backspace'],
   traffic: ['KeyT'],
+  pause: ['Escape', 'KeyP'],
 };
 
 /** Keys whose default browser behavior (scrolling) is blocked while playing. */

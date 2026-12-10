@@ -3,6 +3,30 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M9 — Polish (2026-12-10)
+
+- Career follow-ups: owned and for-sale garages on the minimap (houses; owned ones also
+  point from the rim); a look per dealer model (`CAR_MODELS.look`: hatchback with a roof
+  stripe, panel van with a roof rack and side stripes, saloon with chrome strips and a
+  boot spoiler, coupé with racing stripes and a wing), so the player's saloon and van no
+  longer look like AI traffic; damage drawn on the player's car (scuffs from 12 %, a
+  cracked windscreen from 40 %, a crumpled nose and a dead headlight from 70 %); "New
+  career" in the start menu and the pause menu (asks twice). The start menu shows a
+  career line (money, cars, car driven, garages).
+- `main.js` split (498 → 277 lines): `app/loader.js` (map source, starting a game at a
+  place, streaming, replacing the player's car, back to the menu) and `app/frame.js`
+  (simulation step and render).
+- Rival difficulty per race tier (`RIVAL_CONFIG.tierSkill` ×0.95 / ×1 / ×1.03,
+  `tierBoost` 8 / 10 / 13 % rubber band): tier-3 rivals 0.999 / 0.948 / 0.896.
+- Pause menu (`Esc` or `P`, `ui/pause-menu.js`): resume, volume − / + and mute, back to
+  the start menu, new career, credits (OSM, Geofabrik, Nominatim). Settings saved in
+  localStorage (`ui/settings.js`, `microcity.settings.v1`; fixtures use throw-away ones);
+  `N` mute is saved too. The game and its sound are paused while the menu is open.
+- Not done, moved to M10: rival numbers tuned against human laps, key rebinding,
+  balance pass, offline play, performance/compatibility pass, README screenshots,
+  deploy-while-open fix.
+- Tests: 178 (settings, rival tiers, career looks and damage drawing).
+
 ## Vector art style (2026-12-10)
 
 - The game is drawn in vector, not pixel art: the pixel-art atlas (`assets/sprites/`,

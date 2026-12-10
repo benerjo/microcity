@@ -25,6 +25,22 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
  collision.js    races (A*)                     race names    entities/*
 ```
 
+## App (`src/main.js`, `src/app/`)
+
+- `main.js`: URL params, `CONFIG`, the shared `state` object, every module created and
+  wired, the start menu (`showMenu`), the pause menu callbacks, `window.__game`, boot.
+- `app/loader.js`: the map source (static region or fixture); `startAt(lat, lon)` drops
+  the previous game and builds a new one (world, streamer, parser, race session, fleet,
+  street life; the player's car once the start chunk is in); `updateStreaming`;
+  `replaceCar` (career car changed: retune in place or a new vehicle); `stop()` back to
+  the start menu (the career is kept, `lat`/`lon`/`race` leave the URL).
+- `app/frame.js`: the loop's `update(dt)` (pause key, driving, career, traffic toggle,
+  mute, free camera, streaming, obstacle budget; nothing while the garage or the pause
+  menu is open) and `render(alpha, frameDt)`, plus `hideHud()` for the start menu.
+- `ui/settings.js` (pure, storage injected): volume and mute in localStorage
+  (`microcity.settings.v1`). `ui/pause-menu.js`: the pause screen (DOM, its keys do not
+  reach the game's input).
+
 ## Coordinate system (`src/geo/projection.js`)
 
 - The **origin** is the searched location. All world coordinates are meters relative to it.
@@ -77,7 +93,7 @@ IndexedDB cache: 10–50 s per new area, frequent 502/504 and an IP ban. Removed
 
 - `wantedChunks`: chunks overlapping a 400 m square half-size around the player, nearest
   first, then chunks within 250 m of a prefetch point (position + 6 s of velocity, at most
-  300 m ahead). Checked every 0.5 s (`CONFIG.streamIntervalS` in `main.js`); with the free
+  300 m ahead). Checked every 0.5 s (`CONFIG.streamIntervalS` in `main.js`, used by `app/loader.js`); with the free
   camera, around the camera.
 - Unload when the square distance to the chunk edge exceeds 800 m (hysteresis against
   load/unload flapping at a border). Each load carries a token: a chunk unloaded while
@@ -233,8 +249,8 @@ including default road widths per `highway` value.
 
 ## Career (`src/gameplay/`, `src/ui/`)
 
-- `cars.js` (pure): dealer models (`CAR_MODELS`: id, name, vehicle type for physics and
-  sprite, price), upgrades (`UPGRADES`: engine, gearbox, tyres, brakes, weight; levels
+- `cars.js` (pure): dealer models (`CAR_MODELS`: id, name, vehicle type for physics,
+  look for the drawing, price), upgrades (`UPGRADES`: engine, gearbox, tyres, brakes, weight; levels
   0–3, each a set of tuning multipliers `1 + k × level`), `tuningOf(car)` = the model's
   `VEHICLE_TUNING` with upgrades and damage applied (full damage: −25 % top speed and
   acceleration), upgrade cost (share of the model price per level, with a floor), sell
@@ -259,7 +275,8 @@ including default road widths per `highway` value.
   `onBusted`), damage from the step's impact, the money line of the HUD. The player's
   car is created from the career car (`createVehicle(type, …, tuning)`, its own tuning
   object, updated in place on damage and upgrades, a new vehicle on a switch); rivals
-  drive the player's vehicle type. Owned properties are start places in the menu.
+  drive the player's vehicle type. Owned properties are start places in the menu and
+  houses on the minimap (`minimapHomes`); the car's damage is drawn on it.
 - `ui/garage.js`: the garage screen (DOM, game paused): driven car (repair, upgrades),
   cars parked here (drive, sell), dealer (buy into this garage). Keyboard: Tab, Enter,
   Esc / Backspace; its keydown events do not reach the game's input.
@@ -277,7 +294,9 @@ including default road widths per `highway` value.
   line + its lane + a passing side step when a slower car is ahead within 16 m, speed =
   profile × √(skill × band); rubber band ±10–12 % on the gap to the player (accel, top
   speed, cornering); reverse when stuck, back on the route when lost and out of sight;
-  after the finish, cruise 4 s then leave the map. 3 rivals, skills 0.97 / 0.92 / 0.87.
+  after the finish, cruise 4 s then leave the map. 3 rivals, skills 0.97 / 0.92 / 0.87,
+  × `tierSkill` of the race tier (0.95 / 1 / 1.03), rubber band boost `tierBoost` per
+  tier (8 / 10 / 13 %).
 - `traffic.js`: up to 14 cars spawned 90–240 m from the player (despawn beyond 320 m),
   following lane points (road edges shifted by ¼ width to the driving side: left in
   Cyprus, `leftHand` regions; middle of one-way roads), random choice at junctions (no
@@ -339,7 +358,9 @@ including default road widths per `highway` value.
   window depth, corner radii, sports stripes, taxi sign, police hood and light bar);
   shadow, tyres, outlined body, side shade, cabin, headlights, tail lights glowing when
   braking. Body color from `vehicle.color` (`CAR_PAINT` names; taxis and police keep
-  their livery).
+  their livery). The player's career car has a `look` (`hatch`, `panel`, `saloon`,
+  `coupe`: roof stripe, roof rack, chrome, wing...) that replaces the type's silhouette;
+  `state.damage` adds scuffs, a cracked windscreen, a crumpled nose.
 - **Buildings** (`buildings.js`) drawn above vehicles: a virtual camera `cameraHeight`
   = 180 m above the screen center; a roof at height h is the footprint scaled about that
   point by H / (H − h) (h clamped to 0.6 H). Walls = quads between footprint and roof,
@@ -360,7 +381,8 @@ Procedural, no files. Engine: sawtooth + square one octave down through a low-pa
 cutoff follows throttle and RPM; RPM from a 5-gear model (`engineRpm`, tested). Screech:
 looped noise through a band-pass, gain by sideways slip. Crash: noise burst + falling
 thump scaled by impact strength, at most one per 0.18 s. The `AudioContext` starts on
-the first key press; `N` mutes; suspended while the page is hidden.
+the first key press; `N` mutes; the pause menu sets the volume (`setVolume`, on top of
+`AUDIO_CONFIG.volume`); suspended while the page is hidden or the game paused.
 
 ## Simulation (`src/core/loop.js`)
 
@@ -392,7 +414,7 @@ kept for render interpolation (`lerpTransform`).
 - `?debug=1`: FPS, chunk grid with load states, the car's collision box and the wall
   segments near it, speed/slip/yaw/impact readout, `C` toggles a free camera (later: road
   graph, AI targets). `window.__game` exposes `{ state, world, player, camera, input,
-  config, loop, startAt, races, records }`.
+  config, loop, startAt, stop, races, records, career, careerControls, settings, pause }`.
 - `?race=<id>`: start at a race of the catalog and enter it at once.
 - `?fixture=<name>`: replaces the region with `tests/fixtures/<name>.json` so the game and
   tests run offline and deterministically.

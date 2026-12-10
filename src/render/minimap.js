@@ -25,6 +25,9 @@ export const MINIMAP_CONFIG = {
     player: '#ff4030',
     route: '#ffd640',
     marker: '#ff9a1f',
+    /** Property markers: for sale, owned. */
+    home: '#4696ff',
+    myHome: '#50c878',
     /** Rival dots by car color. */
     rivals: { blue: '#5a9cff', green: '#58d070', purple: '#b585ff', black: '#d8d8d8' },
     frame: 'rgba(0, 0, 0, 0.55)',
@@ -104,8 +107,10 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
      * @param {number} angle player heading (radians)
      * @param {number} now seconds
      * @param {{ route?: any, gate?: { x: number, y: number }, markers?: { x: number, y: number }[],
-     *   cars?: { x: number, y: number, color?: string }[], police?: { x: number, y: number, siren?: boolean }[] }} [overlay]
-     *   race route and next gate, or race start markers (off-view ones point from the rim)
+     *   cars?: { x: number, y: number, color?: string }[], police?: { x: number, y: number, siren?: boolean }[],
+     *   homes?: { x: number, y: number, mine?: boolean }[] }} [overlay]
+     *   race route and next gate, or race start markers (off-view ones point from the rim);
+     *   homes: properties (houses in view; owned ones also point from the rim)
      */
     draw(world, x, y, angle, now, overlay) {
       const half = C.viewM / 2;
@@ -185,6 +190,13 @@ function drawOverlay(ctx, overlay, x, y, scale, w, h, C, now) {
     ctx.stroke();
   }
   const rim = w / 2 - w / 25;
+  for (const m of overlay.homes || []) {
+    let mx = sx(m.x) - w / 2, my = sy(m.y) - h / 2;
+    const d = Math.hypot(mx, my);
+    if (d > rim && (!m.mine || Math.max(Math.abs(m.x - x), Math.abs(m.y - y)) > C.markerRangeM)) continue;
+    if (d > rim) { mx *= rim / d; my *= rim / d; }
+    drawHouse(ctx, w / 2 + mx, h / 2 + my, w / 26, m.mine ? C.colors.myHome : C.colors.home);
+  }
   // Police in view: flashing red / blue squares.
   const flash = Math.floor(now * 4) % 2 === 0;
   for (const car of overlay.police || []) {
@@ -232,6 +244,24 @@ function drawOverlay(ctx, overlay, x, y, scale, w, h, C, now) {
     ctx.fill();
     ctx.stroke();
   }
+}
+
+/** A small house (walls and roof) centered on x, y, s wide. */
+function drawHouse(ctx, x, y, s, color) {
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(x - s * 0.5, y + s * 0.5);
+  ctx.lineTo(x - s * 0.5, y - s * 0.05);
+  ctx.lineTo(x - s * 0.7, y - s * 0.05);
+  ctx.lineTo(x, y - s * 0.65);
+  ctx.lineTo(x + s * 0.7, y - s * 0.05);
+  ctx.lineTo(x + s * 0.5, y - s * 0.05);
+  ctx.lineTo(x + s * 0.5, y + s * 0.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
 }
 
 function fillRings(ctx, rings) {

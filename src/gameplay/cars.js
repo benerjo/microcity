@@ -8,16 +8,16 @@
 import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
 
 /**
- * @typedef {{ id: string, name: string, type: keyof typeof VEHICLE_TUNING, price: number }} CarModel
- * type: physics and silhouette (vehicle-physics.js VEHICLE_TUNING, render/sprites.js)
+ * @typedef {{ id: string, name: string, type: keyof typeof VEHICLE_TUNING, look: string, price: number }} CarModel
+ * type: physics (vehicle-physics.js VEHICLE_TUNING); look: silhouette (render/sprites.js SHAPES)
  */
 
 /** @type {CarModel[]} */
 export const CAR_MODELS = [
-  { id: 'hatch', name: 'Hatchback', type: 'compact', price: 4000 },
-  { id: 'van', name: 'Panel van', type: 'van', price: 5000 },
-  { id: 'saloon', name: 'Saloon', type: 'sedan', price: 14000 },
-  { id: 'coupe', name: 'Sports coupé', type: 'sports', price: 38000 },
+  { id: 'hatch', name: 'Hatchback', type: 'compact', look: 'hatch', price: 4000 },
+  { id: 'van', name: 'Panel van', type: 'van', look: 'panel', price: 5000 },
+  { id: 'saloon', name: 'Saloon', type: 'sedan', look: 'saloon', price: 14000 },
+  { id: 'coupe', name: 'Sports coupé', type: 'sports', look: 'coupe', price: 38000 },
 ];
 
 /** Upgrade kinds: tuning multipliers per level (1 + value × level). */
