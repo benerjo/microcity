@@ -28,8 +28,9 @@ garages → unlock harder races elsewhere on the island.
 ## Features
 
 ### Start
-- Main menu with quick-start towns (Nicosia, Limassol, Larnaca, Paphos, Famagusta,
-  Kyrenia) and an address search box (Nominatim, bounded to the island).
+- Main menu with the race list (title, mode, type, best time; picking one starts the game
+  on its start marker, Enter launches it), quick-start towns (Nicosia, Limassol, Larnaca,
+  Paphos, Famagusta, Kyrenia) and an address search box (Nominatim, bounded to the island).
 - The first chunks load in ~0.1 s; later chunks stream invisibly.
 - Free roam between races: drive to a race start marker to enter it.
 

@@ -63,3 +63,25 @@ export const RACES = [
 export function racesFor(region, races = RACES) {
   return races.filter((r) => r.region === region);
 }
+
+/**
+ * Title of a race before it is routed (start menu): its name, or the town and the rest
+ * of its id ("limassol-old-town" -> "Limassol · Old town").
+ * @param {RaceDef} def @returns {string}
+ */
+export function raceTitle(def) {
+  if (def.name) return def.name;
+  const town = def.town.toLowerCase().replace(/\s+/g, '-');
+  const rest = (def.id.startsWith(`${town}-`) ? def.id.slice(town.length + 1) : def.id).replace(/-/g, ' ');
+  return `${def.town} · ${rest.charAt(0).toUpperCase()}${rest.slice(1)}`;
+}
+
+/**
+ * Kind of a race in a few words: "Street race · sprint", "Closed roads · circuit, 2 laps".
+ * @param {RaceDef} def @returns {string}
+ */
+export function raceKind(def) {
+  const mode = def.mode === 'closed' ? 'Closed roads' : 'Street race';
+  const laps = def.type === 'circuit' && (def.laps || 1) > 1 ? `, ${def.laps} laps` : '';
+  return `${mode} · ${def.tour ? 'island tour, progress saved' : def.type + laps}`;
+}

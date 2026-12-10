@@ -1,5 +1,6 @@
 /**
- * Start menu: quick-start places of the region, address search (Nominatim) and result list.
+ * Start menu: races of the region, quick-start places, address search (Nominatim) and
+ * result list.
  */
 
 /**
@@ -13,6 +14,7 @@ export function createMenu({ form, geocoder, onPick }) {
   const list = form.querySelector('#results');
   const button = form.querySelector('button[type="submit"]');
   const placesBox = form.querySelector('#places');
+  const racesBox = form.querySelector('#races');
 
   function placeButton(place) {
     const b = document.createElement('button');
@@ -70,9 +72,34 @@ export function createMenu({ form, geocoder, onPick }) {
       if (note) message(note, 'error');
       input.focus();
     },
+    /** Start at a place, as if picked in the menu. @param {{ lat: number, lon: number, label: string }} place */
+    pick(place) {
+      onPick(place);
+    },
     /** @param {{ lat: number, lon: number, label: string }[]} places quick-start buttons */
     setPlaces(places) {
       placesBox.replaceChildren(...places.map(placeButton));
+    },
+    /**
+     * Race buttons: picking one starts the game at the race's start marker.
+     * @param {{ title: string, detail: string, onPick: () => void }[]} items
+     */
+    setRaces(items) {
+      racesBox.hidden = !items.length;
+      racesBox.replaceChildren(...items.map((item) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'race';
+        const title = document.createElement('span');
+        title.className = 'title';
+        title.textContent = item.title;
+        const detail = document.createElement('span');
+        detail.className = 'detail';
+        detail.textContent = item.detail;
+        b.append(title, detail);
+        b.addEventListener('click', item.onPick);
+        return b;
+      }));
     },
     hide() {
       form.hidden = true;

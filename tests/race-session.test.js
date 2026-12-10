@@ -3,7 +3,7 @@ import { createRaceSession, corridorChunks, SESSION_CONFIG } from '../src/gamepl
 import { createRecords } from '../src/gameplay/records.js';
 import { chunksAround } from '../src/geo/chunks.js';
 import { createProjection } from '../src/geo/projection.js';
-import { RACES, racesFor } from '../src/gameplay/race-catalog.js';
+import { RACES, racesFor, raceTitle, raceKind } from '../src/gameplay/race-catalog.js';
 import { createSegmentGrid } from '../src/world/spatial-hash.js';
 
 const ORIGIN = { lat: 35, lon: 33 };
@@ -127,4 +127,14 @@ test('race session: rivals line up ahead of the player, race and are ranked', as
   assertEqual(a.position, 4, 'player last');
   const times = a.rivals.rivals.map((r) => r.race.time);
   assert(Math.min(...times) > 45 && Math.max(...times) < 150, `rival times ${times.map((t) => t.toFixed(1))}`);
+});
+
+test('race catalog: menu titles and kinds', () => {
+  const byId = (id) => RACES.find((r) => r.id === id);
+  assertEqual(raceTitle(byId('limassol-old-town')), 'Limassol · Old town');
+  assertEqual(raceTitle(byId('cyprus-tour')), 'Tour of Cyprus');
+  assertEqual(raceKind(byId('limassol-old-town')), 'Closed roads · circuit, 2 laps');
+  assertEqual(raceKind(byId('limassol-seafront')), 'Street race · sprint');
+  assertEqual(raceKind(byId('cyprus-tour')), 'Street race · island tour, progress saved');
+  assertEqual(new Set(RACES.map(raceTitle)).size, RACES.length, 'titles are unique');
 });

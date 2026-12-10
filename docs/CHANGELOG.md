@@ -5,6 +5,10 @@ lives in `ROADMAP.md`; when a milestone is done and verified, its items move her
 
 ## M7 — Pedestrians & police (2026-12-10)
 
+- Race list in the start menu (follow-up): one button per race of the region (title from
+  `race-catalog.js` `raceTitle`, mode and type from `raceKind`, best time). Picking one
+  starts the game at the race's first waypoint, which puts the car on its start marker
+  (0–0.5 m away on all 11 Cyprus races): Enter launches the race.
 - Tour of Cyprus (follow-up): an 11th race, a 466.7 km loop of the island on main roads
   (clockwise from Limassol, through Paphos, Polis, Morphou, Kyrenia, Famagusta, Larnaca;
   Karpas skipped), pre-computed at deploy time by `tools/region_tours.py`

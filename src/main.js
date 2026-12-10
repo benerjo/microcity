@@ -34,7 +34,8 @@ import { drawChunkGrid, drawDebugText, drawCollisionDebug, debugLines } from './
 import { createGeocoder } from './ui/nominatim.js';
 import { createMenu } from './ui/menu.js';
 import { createRaceHud } from './ui/race-hud.js';
-import { racesFor } from './gameplay/race-catalog.js';
+import { racesFor, raceTitle, raceKind } from './gameplay/race-catalog.js';
+import { formatTime } from './gameplay/race.js';
 import { createRaceSession } from './gameplay/race-session.js';
 import { createRecords } from './gameplay/records.js';
 import { createTourSaves } from './gameplay/tour-save.js';
@@ -462,5 +463,15 @@ if (debug) {
 function showMenu(source, note) {
   regionBounds = source.region.bbox;
   menu.setPlaces(source.region.places || [{ label: 'Start', ...source.center }]);
+  menu.setRaces(races.map((def) => {
+    const best = records.get(def.id);
+    return {
+      title: raceTitle(def),
+      detail: raceKind(def) + (best ? ` · best ${formatTime(best.time)}` : ''),
+      // The game starts on the race's start marker (the first waypoint, on a road):
+      // the player only has to press Enter.
+      onPick: () => menu.pick({ lat: def.waypoints[0][0], lon: def.waypoints[0][1], label: raceTitle(def) }),
+    };
+  }));
   menu.show(note);
 }
