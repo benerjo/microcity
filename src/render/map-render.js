@@ -40,7 +40,9 @@ export function drawMap(ctx, view, data) {
   view.rect(vr);
 
   if (data.land) {
-    // Land: one path of chunk rectangles (slightly grown so neighbours do not show seams).
+    // Land: one path, filled even-odd, of the land chunk runs and the sea rings of the
+    // coastal chunks (each a chunk rectangle, which cancels its land, then the land
+    // inside it). One fill with exact edges: no seams between chunks, no outlines.
     ctx.fillStyle = MAP_STYLE.land;
     ctx.beginPath();
     const L = data.land;
@@ -48,14 +50,11 @@ export function drawMap(ctx, view, data) {
       const x = L[i], y = L[i + 1], rw = L[i + 2], rh = L[i + 3];
       if (x > vr.maxX || x + rw < vr.minX || y > vr.maxY || y + rh < vr.minY) continue;
       view.toScreen(x, y, pt);
-      ctx.rect(Math.floor(pt.x), Math.floor(pt.y), Math.ceil(rw * view.scale) + 1, Math.ceil(rh * view.scale) + 1);
+      ctx.rect(pt.x, pt.y, rw * view.scale, rh * view.scale);
     }
-    ctx.fill();
-    // Coast: the sea rings of the coastal chunks, over their land rectangles.
-    ctx.fillStyle = MAP_STYLE.sea;
-    ctx.beginPath();
     for (const ring of data.sea) {
-      // Rings are within one chunk: cull on the first point.
+      // Rings are within one chunk: cull on the first point. A run cut by the view keeps
+      // its rings (the margin covers a chunk), so the even-odd count stays right.
       if (ring[0] < vr.minX - 700 || ring[0] > vr.maxX + 700 || ring[1] < vr.minY - 700 || ring[1] > vr.maxY + 700) continue;
       for (let i = 0; i < ring.length; i += 2) {
         view.toScreen(ring[i], ring[i + 1], pt);
@@ -64,10 +63,6 @@ export function drawMap(ctx, view, data) {
       ctx.closePath();
     }
     ctx.fill('evenodd');
-    // Hide the anti-aliasing seams between neighbouring sea chunks.
-    ctx.strokeStyle = MAP_STYLE.sea;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
   }
 
   // Roads, minor first; secondary roads only once zoomed in a little.

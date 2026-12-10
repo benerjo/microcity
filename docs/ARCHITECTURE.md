@@ -48,8 +48,8 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
 - Map screen: `gameplay/world-map.js` (pure: overview decoding, land rectangles from
   region.json `rows`, the view with pan / zoom / screen <-> world, picking the point of
   interest under the cursor, the waypoint in lat/lon with its straight-line bearing,
-  cleared within 25 m), `render/map-render.js` (land, then the sea rings even-odd over
-  it for the coast, main roads by class, towns, races / tours / garages, the player, the
+  cleared within 25 m), `render/map-render.js` (land: one even-odd path of the land chunk
+  runs and the coastal sea rings, so no seams, main roads by class, towns, races / tours / garages, the player, the
   waypoint pin and a dashed straight line; the waypoint arrow on a ring around the car
   in the game view), `ui/map-screen.js` (DOM overlay, keyboard and mouse; the game is
   paused while it is open). Fixtures have no overview: the loaded streets are drawn.
