@@ -4,19 +4,27 @@
  * k = H / (H - h): roofs lean away from the center of the screen, GTA style. Walls are
  * the quads between the footprint and the roof, shaded by their orientation to the light.
  *
- * Draw order: every wall of every visible building first, then the roofs from the lowest
- * to the tallest. A wall facing the camera only covers its own footprint, so the roof of
- * a lower neighbour that leans over it must hide it: drawing a building's walls and roof
- * together (by height) let a tall building's wall paint over the next building's roof.
- * Walls facing away end up under their own roof.
+ * Draw order: every wall of every visible building first, farthest building from the
+ * camera first (a nearer building's walls hide a farther one's), then the roofs from the
+ * lowest to the tallest. A wall facing the camera only covers its own footprint, so the
+ * roof of a lower neighbour that leans over it must hide it: drawing a building's walls
+ * and roof together (by height) let a tall building's wall paint over the next
+ * building's roof.
+ * Walls facing away from the camera are hidden by the building itself: they are skipped
+ * (in one path, a back wall overlapping a front wall with the opposite winding cut a
+ * hole in it).
  * Must be called with the camera transform applied (units = meters).
  */
 
 export const BUILDING_STYLE = {
   /** Height of the virtual camera above the ground, meters. Lower = stronger effect. */
   cameraHeight: 180,
-  /** Buildings are clamped to this fraction of the camera height. */
-  maxHeightRatio: 0.6,
+  /**
+   * Drawn height = heightCap * tanh(h / heightCap): low buildings keep their height,
+   * towers approach the cap instead of leaning over half the screen (a 170 m tower drawn
+   * at 170 m under a 180 m camera had a roof 2.5x its footprint covering the street).
+   */
+  heightCap: 45,
   /** Direction the light comes from (unit vector, world axes: x east, y south). */
   light: { x: -0.6, y: -0.8 },
   roofs: ['#b3a690', '#a89c88', '#bcae96', '#9d968a', '#b8a58c', '#a59a8e', '#c2b49c', '#968d80'],
@@ -33,12 +41,12 @@ export const BUILDING_STYLE = {
 };
 
 /**
- * Perspective factor for a point at height h.
+ * Perspective factor for a point at height h (softly capped, see heightCap).
  * @param {number} h meters @returns {number}
  */
 export function roofScale(h, style = BUILDING_STYLE) {
-  const H = style.cameraHeight;
-  return H / (H - Math.min(Math.max(h, 0), H * style.maxHeightRatio));
+  const drawn = style.heightCap * Math.tanh(Math.max(h, 0) / style.heightCap);
+  return style.cameraHeight / (style.cameraHeight - drawn);
 }
 
 /** Small stable hash of a feature id, for per-building color variety. */
@@ -92,8 +100,18 @@ function byHeight(list) {
   return sorted;
 }
 
-/** Visible buildings of the current frame (reused). */
+/** Visible buildings of the current frame, and their wall drawing order (reused). */
 const visible = [];
+let wallOrder = new Uint32Array(256);
+let wallDist = new Float64Array(256);
+const byDistance = (a, b) => wallDist[b] - wallDist[a];
+
+/** Distance from the camera point to a footprint's bounding box (0 inside). */
+function bboxDistance(b, x, y) {
+  const dx = Math.max(b.minX - x, 0, x - b.maxX);
+  const dy = Math.max(b.minY - y, 0, y - b.maxY);
+  return Math.hypot(dx, dy);
+}
 
 /**
  * @param {CanvasRenderingContext2D} ctx
@@ -117,9 +135,20 @@ export function drawBuildings(ctx, buildings, rect, camX, camY, style = BUILDING
     visible.push(f);
   }
 
-  // Walls of every visible building, one small path per building and shade (a single
-  // huge path per color was measured 5-8x slower: big paths fall off the fast raster path).
-  for (const f of visible) {
+  // Walls of every visible building, farthest first, one small path per building and
+  // shade (a single huge path per color was measured 5-8x slower: big paths fall off the
+  // fast raster path).
+  if (wallOrder.length < visible.length) {
+    wallOrder = new Uint32Array(visible.length * 2);
+    wallDist = new Float64Array(visible.length * 2);
+  }
+  for (let i = 0; i < visible.length; i++) {
+    wallOrder[i] = i;
+    wallDist[i] = bboxDistance(visible[i].bbox, camX, camY);
+  }
+  const order = wallOrder.subarray(0, visible.length).sort(byDistance);
+  for (let w = 0; w < order.length; w++) {
+    const f = visible[order[w]];
     const m = metaOf(f, style);
     const k = roofScale(f.height, style);
     const ox = camX * (1 - k), oy = camY * (1 - k); // roof point = p * k + o
@@ -133,6 +162,8 @@ export function drawBuildings(ctx, buildings, rect, camX, camY, style = BUILDING
         for (let i = 0; i + 3 < ring.length; i += 2) {
           const ax = ring[i], ay = ring[i + 1], bx = ring[i + 2], by = ring[i + 3];
           const ex = bx - ax, ey = by - ay;
+          // Back face: the camera is on the inner side of this wall.
+          if (((camX - ax) * ey - (camY - ay) * ex) * sign <= 0) continue;
           const len = Math.hypot(ex, ey);
           if (len < 1e-6) continue;
           // Outward normal for a clockwise ring (y down) is (ey, -ex) / len.

@@ -392,10 +392,11 @@ including default road widths per `highway` value.
   `state.damage` adds scuffs, a cracked windscreen, a crumpled nose.
 - **Buildings** (`buildings.js`) drawn above vehicles: a virtual camera `cameraHeight`
   = 180 m above the screen center; a roof at height h is the footprint scaled about that
-  point by H / (H − h) (h clamped to 0.6 H). Walls = quads between footprint and roof,
-  batched in 4 shade buckets by orientation to the light; walls facing away end up under
-  the roof, drawn last. Sorted by height (cached per world list), culled with the roof
-  bbox.
+  point by H / (H − h), h drawn as 45 · tanh(h / 45) m (a 170 m tower would otherwise
+  lean over half the screen). Walls = quads between footprint and roof, only those
+  facing the camera (back walls painted over front ones), batched in 4 shade buckets by
+  orientation to the light, buildings farthest from the camera first; then the roofs,
+  lowest first. Height order cached per world list; culled with the roof bbox.
 - `camera.js`: `follow()` runs in the render step (it is presentation, and it uses the
   interpolated car pose so it does not jitter). It looks ahead `0.7 s` of velocity (max
   35 m) and zooms from 85 m of visible height at rest to 170 m at 35 m/s: the zoom is set

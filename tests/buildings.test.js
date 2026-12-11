@@ -4,8 +4,10 @@ import { roofScale, idHash, ringArea, BUILDING_STYLE } from '../src/render/build
 test('buildings: roof scale is perspective from the camera height, clamped', () => {
   assertEqual(roofScale(0), 1);
   const H = BUILDING_STYLE.cameraHeight;
-  assertClose(roofScale(H / 2), 2, 1e-9);
-  assertClose(roofScale(10 * H), 1 / (1 - BUILDING_STYLE.maxHeightRatio), 1e-9, 'clamped');
+  const cap = BUILDING_STYLE.heightCap;
+  assertClose(roofScale(10), H / (H - cap * Math.tanh(10 / cap)), 1e-9);
+  assert(roofScale(10) > H / (H - 10) - 0.01, 'low buildings keep about their height');
+  assert(roofScale(170) < H / (H - cap) + 1e-9, 'towers stay under the cap');
   assert(roofScale(30) > roofScale(10), 'taller leans more');
 });
 
