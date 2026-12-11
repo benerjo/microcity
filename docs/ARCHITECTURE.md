@@ -404,7 +404,11 @@ including default road widths per `highway` value.
   part of a cached coarser tile (or finer ones), else the background: no vector pass
   (it cost 36 ms a frame on a 3440x1440 screen at 1.5x). Tiles over a chunk that loads
   or unloads (+30 m) become stale: shown until rendered again. The frame skips its
-  background fill while the tiles cover the view.
+  background fill while the tiles cover the view. A rendered tile is frozen into an
+  ImageBitmap (`transferToImageBitmap`; its canvas goes back to the spares, replaced or
+  evicted bitmaps are closed): Firefox re-sends a canvas source's pixels to the GPU on
+  every drawImage and then drops its accelerated canvas to software for good (Mozilla
+  bug 2097484; 27 ms of ground, 15 FPS at 1080p on an AMD laptop where Edge ran 50 FPS).
 - **Render resolution** (`core/render-scale.js`, pure; main.js): the canvas pixel ratio
   (capped at 1.5) times a factor from 1 down to 0.6, lowered by 15 % when frames average
   1.25x the display's refresh interval (the shortest frame time seen, so a 30 Hz screen

@@ -85,3 +85,29 @@ test('ground tiles: least recently used tiles are evicted', () => {
   tiles.draw(fakeCtx(), { minX: 100, minY: 0, maxX: 107, maxY: 7 }, 8); // 1 more
   assertEqual(tiles.stats.tiles, 4);
 });
+
+test('ground tiles: drawn as frozen bitmaps; canvases reused, replaced and evicted bitmaps freed', () => {
+  let made = 0, closed = 0;
+  const createCanvas = () => {
+    made++;
+    return {
+      getContext: () => ({ setTransform() {}, fillRect() {} }),
+      transferToImageBitmap: () => ({ bitmap: true, close() { closed++; } }),
+    };
+  };
+  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 100, budgetMs: 1e9, maxTiles: 4, keepVisibleTimes: 1, prefetchRing: 0 };
+  const tiles = createGroundTiles({ background: '#000', config, drawWorld: () => {}, createCanvas });
+  const drawn = [];
+  const ctx = { ...fakeCtx(), drawImage(img) { drawn.push(img); } };
+  tiles.draw(ctx, { minX: 0, minY: 0, maxX: 31, maxY: 7 }, 8); // 4 tiles
+  assertEqual(made, 1, 'one canvas renders every tile');
+  assert(drawn.length === 4 && drawn.every((d) => d.bitmap), 'the frame draws bitmaps');
+  tiles.invalidate({ minX: 0, minY: 0, maxX: 1, maxY: 1 });
+  tiles.draw(ctx, { minX: 0, minY: 0, maxX: 31, maxY: 7 }, 8);
+  assertEqual(closed, 1, 'the stale tile bitmap is freed once rendered again');
+  tiles.draw(ctx, { minX: 96, minY: 0, maxX: 103, maxY: 7 }, 8); // 1 new tile
+  assertEqual(closed, 2, 'evicted bitmap freed');
+  assertEqual(made, 1);
+  tiles.clear();
+  assertEqual(closed, 6, 'clear frees them all');
+});

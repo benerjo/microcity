@@ -9,6 +9,11 @@
  * Tiles overlapping a chunk that loads or unloads become stale: still shown until
  * rendered again. The scale keeps its level of detail until the zoom moves clearly away
  * (no flip-flop when the camera zooms with speed).
+ * A rendered tile is frozen into an ImageBitmap (`transferToImageBitmap`), which is what
+ * each frame draws: Firefox sends the pixels of a canvas source to the GPU again on every
+ * drawImage, even unchanged, and its accelerated canvas then falls back to software for
+ * good (Mozilla bug 2097484: 27 ms of ground per frame at 1080p, 15 FPS); an ImageBitmap
+ * stays on the GPU. The canvas goes back to the spares for the next tile.
  */
 
 export const TILE_CONFIG = {
@@ -67,10 +72,24 @@ export function tileRange(rect, sizeM) {
  * }} deps drawWorld draws the static map in world units (transform already applied)
  */
 export function createGroundTiles({ drawWorld, background, createCanvas = defaultCanvas, config = TILE_CONFIG }) {
-  /** @type {Map<string, { canvas: any, scale: number, x: number, y: number, sizeM: number, used: number }>} */
+  /** @type {Map<string, { image: any, scale: number, x: number, y: number, sizeM: number, used: number }>} */
   const tiles = new Map();
-  /** Released canvases, reused for new tiles (allocation is the slow part). */
+  /** Canvases to render tiles into, reused (allocation is the slow part). */
   const spare = [];
+
+  /** Freeze a rendered canvas into the image drawn every frame (see the header). */
+  function freeze(canvas) {
+    if (typeof canvas.transferToImageBitmap !== 'function') return canvas; // the canvas itself
+    const image = canvas.transferToImageBitmap();
+    spare.push(canvas);
+    return image;
+  }
+
+  /** A tile image is no longer used: free its bitmap, or keep its canvas for reuse. */
+  function release(image) {
+    if (typeof image.close === 'function') image.close();
+    else spare.push(image);
+  }
   let frame = 0;
   let maxTiles = config.maxTiles;
   const tileRect = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
@@ -98,7 +117,7 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
     if (parent) {
       parent.used = frame;
       const k = parent.scale;
-      ctx.drawImage(parent.canvas, (wx - parent.x) * k, (wy - parent.y) * k, sizeM * k, sizeM * k, wx, wy, sizeM, sizeM);
+      ctx.drawImage(parent.image, (wx - parent.x) * k, (wy - parent.y) * k, sizeM * k, sizeM * k, wx, wy, sizeM, sizeM);
       return;
     }
     for (let dy = 0; dy < 2; dy++) {
@@ -106,14 +125,14 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
         const c = tiles.get(`${scale * 2}:${2 * tx + dx}:${2 * ty + dy}`);
         if (!c) continue;
         c.used = frame;
-        ctx.drawImage(c.canvas, c.x, c.y, c.sizeM, c.sizeM);
+        ctx.drawImage(c.image, c.x, c.y, c.sizeM, c.sizeM);
       }
     }
   }
 
   function render(key, scale, tx, ty, sizeM, old) {
     const px = config.tilePx + 2; // 1 px border on each side overlaps neighbors: no seams
-    const canvas = old ? old.canvas : spare.pop() || createCanvas(px, px);
+    const canvas = spare.pop() || createCanvas(px, px);
     const ctx = canvas.getContext('2d');
     const border = 1 / scale;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -125,7 +144,8 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
     tileRect.maxX = (tx + 1) * sizeM + border;
     tileRect.maxY = (ty + 1) * sizeM + border;
     drawWorld(ctx, tileRect);
-    tiles.set(key, { canvas, scale, x: tileRect.minX, y: tileRect.minY, sizeM: sizeM + 2 * border, used: frame, stale: false });
+    if (old) release(old.image);
+    tiles.set(key, { image: freeze(canvas), scale, x: tileRect.minX, y: tileRect.minY, sizeM: sizeM + 2 * border, used: frame, stale: false });
   }
 
   function evict() {
@@ -134,7 +154,7 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
     for (let i = 0; tiles.size > maxTiles && i < byAge.length; i++) {
       if (byAge[i][1].used === frame) break; // never drop what this frame shows
       tiles.delete(byAge[i][0]);
-      spare.push(byAge[i][1].canvas);
+      release(byAge[i][1].image);
     }
   }
 
@@ -180,7 +200,7 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
         for (let tx = tx0; tx <= tx1; tx++) {
           const t = tiles.get(`${scale}:${tx}:${ty}`);
           if (t) {
-            ctx.drawImage(t.canvas, t.x, t.y, t.sizeM, t.sizeM);
+            ctx.drawImage(t.image, t.x, t.y, t.sizeM, t.sizeM);
             if (t.stale) complete = false;
             continue;
           }
@@ -204,6 +224,7 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
     },
 
     clear() {
+      for (const t of tiles.values()) if (typeof t.image.close === 'function') t.image.close();
       tiles.clear();
       spare.length = 0;
       currentScale = 0;
