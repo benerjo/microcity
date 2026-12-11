@@ -418,7 +418,10 @@ including default road widths per `highway` value.
   gain did not justify it.
 - **Ground content** (`ground.js`): areas, waterways, then roads layer by layer (bridge
   shadow, sidewalks, footways, casing or bridge parapets, surface, dashed lane markings
-  from `lanes`, tunnel walls), barriers, building shadows, tree shadows. Draw order per
+  from `lanes`, tunnel walls), rails and tree rows, building shadows, then barriers
+  (solid: a light core in a dark edge, at least 0.4 m and 2 device px wide, above the
+  shadows that run along them; a thin dark line vanished on dark ground), tree shadows.
+  Draw order per
   frame: ground tiles → skid marks → vehicles → smoke/sparks → tree crowns → buildings →
   debug.
 - **Street props** (`world/props.js`, pure; `render/props-render.js`): bodies made from

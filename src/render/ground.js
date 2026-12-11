@@ -35,6 +35,8 @@ export const STYLE = {
   path: '#a39882',
   rail: '#3d3533',
   barrier: '#2a2622',
+  /** Walls and fences are solid: a light core inside a dark edge reads on any ground. */
+  barrierCore: { wall: '#d2c8b4', fence: '#c9c4b8', hedge: '#4f7f3c' },
   treeRow: 'rgba(48, 90, 40, 0.8)',
   building: '#b0a593',
   buildingEdge: '#6d655a',
@@ -51,6 +53,9 @@ const BRIDGE_EDGE = 0.8; // meters of parapet on each side
 const MARK_WIDTH = 0.15;
 const DASH = [3, 5];    // lane dashes, meters
 const TUNNEL_DASH = [2, 2];
+/** Solid barriers: core at least this wide (m), edge this much wider (m), and never
+ * thinner on screen than these device pixels (they block the car: they must show). */
+const BARRIER = { minCoreM: 0.4, edgeM: 0.25, minCorePx: 2, minEdgePx: 1.5 };
 
 /** @type {WeakMap<object, Path2D>} lane markings per road (offset polylines) */
 const markings = new WeakMap();
@@ -277,7 +282,7 @@ export function drawGround(ctx, world, rect, opts = {}) {
   ctx.setLineDash([]);
 
   for (const f of lines) {
-    if (f.cls === 'waterway' || f.cls === 'coastline' || !visible(f.bbox, rect, f.width)) continue;
+    if (f.cls === 'waterway' || f.cls === 'coastline' || f.cls === 'barrier' || !visible(f.bbox, rect, f.width)) continue;
     ctx.strokeStyle = f.cls === 'rail' ? STYLE.rail : f.cls === 'tree_row' ? STYLE.treeRow : STYLE.barrier;
     ctx.lineWidth = f.width;
     ctx.stroke(linePath(f));
@@ -302,6 +307,8 @@ export function drawGround(ctx, world, rect, opts = {}) {
     drawn++;
   }
 
+  drawn += drawBarriers(ctx, lines, rect); // above the building shadows that run along them
+
   const points = world.list('points');
   drawn += drawTreeShadows(ctx, points, rect); // crowns: trees.js, above the cars
 
@@ -313,5 +320,34 @@ export function drawGround(ctx, world, rect, opts = {}) {
     }
   }
 
+  return drawn;
+}
+
+/**
+ * Walls, fences and hedges: solid for the car, so drawn to be seen (a light core in a
+ * dark edge, a minimum on-screen width), above the building shadows.
+ * @param {CanvasRenderingContext2D} ctx @param {any[]} lines @param {any} rect
+ * @returns {number} features drawn
+ */
+function drawBarriers(ctx, lines, rect) {
+  const pxPerM = Math.hypot(ctx.getTransform().a, ctx.getTransform().b) || 1;
+  const core = (f) => Math.max(f.width, BARRIER.minCoreM, BARRIER.minCorePx / pxPerM);
+  let drawn = 0;
+  for (let pass = 0; pass < 2; pass++) {
+    for (const f of lines) {
+      if (f.cls !== 'barrier' || !visible(f.bbox, rect, f.width + 1)) continue;
+      const c = core(f);
+      if (pass === 0) {
+        ctx.strokeStyle = STYLE.barrier;
+        ctx.lineWidth = c + Math.max(BARRIER.edgeM, BARRIER.minEdgePx / pxPerM);
+      } else {
+        ctx.strokeStyle = f.kind === 'hedge' ? STYLE.barrierCore.hedge
+          : f.kind === 'fence' || f.kind === 'guard_rail' ? STYLE.barrierCore.fence : STYLE.barrierCore.wall;
+        ctx.lineWidth = c;
+        drawn++;
+      }
+      ctx.stroke(linePath(f));
+    }
+  }
   return drawn;
 }
