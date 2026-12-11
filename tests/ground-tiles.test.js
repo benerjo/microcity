@@ -1,12 +1,13 @@
 import { test, assert, assertEqual } from './runner.js';
 import { lodScale, tileRange, createGroundTiles, TILE_CONFIG } from '../src/render/ground-tiles.js';
 
-test('ground tiles: LOD scale is the nearest power of two (log scale), clamped', () => {
-  assertEqual(lodScale(9), 8);
+test('ground tiles: LOD scale is a power of two, never upscaled more than ×1.19, clamped', () => {
+  assertEqual(lodScale(9), 8, '×1.125');
+  assertEqual(lodScale(10), 16, '×1.25 would blur: the finer level');
   assertEqual(lodScale(12), 16);
   assertEqual(lodScale(16), 16);
-  assertEqual(lodScale(0.7), 0.5);
-  assertEqual(lodScale(0.75), 1);
+  assertEqual(lodScale(0.55), 0.5);
+  assertEqual(lodScale(0.7), 1);
   assertEqual(lodScale(0.01), TILE_CONFIG.minScale);
   assertEqual(lodScale(500), TILE_CONFIG.maxScale);
 });

@@ -393,8 +393,10 @@ including default road widths per `highway` value.
   cars with a flashing light glow, closed-road barriers as red/white dashed segments
   (`race-render.js`).
 - **Ground layer** (`ground-tiles.js`): `ground.js` (vector drawing with a cached `Path2D`
-  per feature) is rendered into 512 px world tiles at the power-of-two scale nearest the
-  screen scale (LOD, kept until the zoom is 0.2 octave past the midpoint), up to 6 tiles
+  per feature) is rendered into 512 px world tiles at a power-of-two scale (LOD) never
+  more than ×1.19 below the screen scale (an upscaled tile looks blurred: the finer
+  level is taken at once; a finer one is kept until 0.2 octave past the point where the
+  coarser would be chosen), up to 6 tiles
   per frame within 5 ms: missing visible tiles, then stale ones, then a one-tile ring
   around the view. LRU of max(48, 2x visible + ring) tiles (~1 MB each); a 1 px border
   overlaps neighbors so no seams show. A visible tile still missing shows the matching
@@ -405,8 +407,12 @@ including default road widths per `highway` value.
 - **Render resolution** (`core/render-scale.js`, pure; main.js): the canvas pixel ratio
   (capped at 1.5) times a factor from 1 down to 0.6, lowered by 15 % when frames average
   1.25x the display's refresh interval (the shortest frame time seen, so a 30 Hz screen
-  is not taken for a slow GPU), raised by 10 % after 5 s of room, never above the scale
-  that was too slow for 30 s. The canvas context is opaque (`alpha: false`). Measured:
+  is not taken for a slow GPU) and fall below 55 FPS, raised by 10 % after 5 s of room,
+  never above the scale that was too slow for 30 s. Each step down is a trial: unless
+  the next second's frames are 10 % faster, it is undone and none is tried for 2 min.
+  (Without that check, Firefox on Windows and the 30 FPS preview pane, whose frame
+  timing is irregular, fell to 0.6 for nothing: everything blurred, the debug text too.)
+  The canvas context is opaque (`alpha: false`). Measured:
   a full frame at 5160x2160 device px costs ~26 ms of GPU fill for 1.3 ms of JS.
   Tiles are not rendered in a worker: canvas drawing is main-thread here, and the
   gain did not justify it.

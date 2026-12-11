@@ -3,7 +3,12 @@
  * frames come late (the GPU cannot fill that many pixels in time: large or high-DPI
  * screens, modest graphics) and raised again when there is room.
  * "Late" is measured against the display's own refresh interval, the shortest frame
- * time seen (so a 30 Hz display or a throttled tab is not mistaken for a slow GPU).
+ * time seen (so a 30 Hz display or a throttled tab is not mistaken for a slow GPU), and
+ * only below `minFps` (a 144 Hz screen at 100 FPS keeps its full resolution).
+ * A step down is a trial: if the next frames are not clearly faster, the slowness was
+ * not the pixels (a browser with an irregular or capped frame rate, e.g. Firefox, the
+ * CPU): the step is undone and no other is tried for a while. Lowering the resolution
+ * blurs everything, so it must pay for itself.
  * Pure: fed with frame times, no DOM.
  */
 
@@ -22,6 +27,12 @@ export const RENDER_SCALE_CONFIG = {
   ceilingS: 30,
   /** Frame times beyond this (s) are pauses (hidden tab, loading), not measured. */
   ignoreAboveS: 0.25,
+  /** Never lower the resolution while frames come at least this often. */
+  minFps: 55,
+  /** A step down is kept only if the next window's frames take at most this share of
+   * the time before it; else it is undone and no step down is tried for `blockS`. */
+  helpRatio: 0.9,
+  blockS: 120,
 };
 
 /** @param {typeof RENDER_SCALE_CONFIG} [config] */
@@ -32,6 +43,9 @@ export function createRenderScale(config = RENDER_SCALE_CONFIG) {
   let windowSum = 0, windowFrames = 0;
   let fastFor = 0;
   let ceiling = 1, ceilingFor = 0;
+  /** A step down being checked: the scale before it and the frame time it should beat. */
+  let trial = null;
+  let blockedFor = 0;
   const self = {
     scale: 1,
     /**
@@ -43,13 +57,29 @@ export function createRenderScale(config = RENDER_SCALE_CONFIG) {
       smooth = smooth ? smooth + (dt - smooth) * 0.2 : dt;
       refresh = Math.min(refresh, smooth);
       if (ceilingFor > 0 && (ceilingFor -= dt) <= 0) ceiling = 1;
+      if (blockedFor > 0) blockedFor -= dt;
       windowSum += dt;
       windowFrames++;
       if (windowSum < config.windowS) return false;
-      const ratio = windowSum / windowFrames / refresh;
+      const avg = windowSum / windowFrames;
+      const ratio = avg / refresh;
       windowSum = 0;
       windowFrames = 0;
-      if (ratio > config.slowRatio && self.scale > config.min) {
+      if (trial) {
+        const t = trial;
+        trial = null;
+        if (avg > t.before * config.helpRatio) {
+          // Fewer pixels did not make frames faster: not the GPU fill. Undo, stop trying.
+          self.scale = t.from;
+          ceiling = 1;
+          ceilingFor = 0;
+          blockedFor = config.blockS;
+          fastFor = 0;
+          return true;
+        }
+      }
+      if (ratio > config.slowRatio && avg > 1 / config.minFps && self.scale > config.min && blockedFor <= 0) {
+        trial = { from: self.scale, before: avg };
         ceiling = self.scale * 0.98;
         ceilingFor = config.ceilingS;
         self.scale = Math.max(config.min, self.scale * config.stepDown);

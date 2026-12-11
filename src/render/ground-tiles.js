@@ -23,8 +23,11 @@ export const TILE_CONFIG = {
   budgetMs: 5,
   /** Tiles rendered ahead around the visible ones (once those are done). */
   prefetchRing: 1,
-  /** Keep the current LOD scale until the ideal one is this far beyond the midpoint
-   * (in powers of two). */
+  /** A tile is never drawn more than 2^upscaleMax bigger than its resolution (×1.19:
+   * an upscaled bitmap looks blurred); the finer level is taken before that. */
+  upscaleMax: 0.25,
+  /** Back to a coarser level only once the current one is this far (in powers of two)
+   * past the point where the coarser one would be chosen (no flip-flop while zooming). */
   lodHysteresis: 0.2,
   /** LOD scales (device px per meter) are powers of two in this range. */
   minScale: 0.5,
@@ -32,13 +35,13 @@ export const TILE_CONFIG = {
 };
 
 /**
- * Nearest power-of-two scale to the screen scale (in log terms): tiles are drawn at most
- * √2 bigger than their resolution, and at most √2 smaller (rounding up would render and
- * blit up to 4 times the pixels).
+ * Power-of-two scale for the screen scale, leaning to the finer one: tiles are drawn at
+ * most 2^upscaleMax bigger than their resolution (sharp), at most 2^(1 - upscaleMax)
+ * smaller (always rounding up would render and blit up to 4 times the pixels).
  * @param {number} devicePxPerM @returns {number}
  */
 export function lodScale(devicePxPerM, cfg = TILE_CONFIG) {
-  const s = 2 ** Math.round(Math.log2(Math.max(devicePxPerM, 1e-6)));
+  const s = 2 ** Math.ceil(Math.log2(Math.max(devicePxPerM, 1e-6)) - cfg.upscaleMax);
   return Math.min(cfg.maxScale, Math.max(cfg.minScale, s));
 }
 
@@ -80,7 +83,9 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
       const ideal = Math.log2(Math.max(devicePxPerM, 1e-6));
       const cur = Math.log2(currentScale);
       const clampedIdeal = Math.min(Math.log2(config.maxScale), Math.max(Math.log2(config.minScale), ideal));
-      if (Math.abs(clampedIdeal - cur) < 0.5 + config.lodHysteresis) return currentScale;
+      // Too coarse (blurred): change at once. Finer than needed: keep it a little longer.
+      const blur = clampedIdeal - cur;
+      if (blur <= config.upscaleMax && -blur < 1 - config.upscaleMax + config.lodHysteresis) return currentScale;
     }
     currentScale = lodScale(devicePxPerM, config);
     return currentScale;
