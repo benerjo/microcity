@@ -7,13 +7,14 @@
  * garage the player stands in, and switching swaps the driven car with a parked one.
  * Operations return '' or the reason they were refused.
  */
-import { CAR_MODELS, UPGRADES, modelOf, noUpgrades, upgradeCost, sellPrice, repairCost, impactDamage, tuningOf } from './cars.js';
+import { CAR_MODELS, UPGRADES, CARS_CONFIG, modelOf, noUpgrades, upgradeCost, sellPrice, repairCost, impactDamage, tuningOf } from './cars.js';
 import { ECONOMY, prizeFor, entryFee, fineFor, openTier, raceTier } from './economy.js';
-import { propertyOf, PROPERTIES } from './properties.js';
+import { propertyOf, PROPERTIES, starterProperties } from './properties.js';
 
 export const CAREER_KEY = 'microcity.career.v1';
 
-/** A new career: the starter car (the cheapest model), the starting money. */
+/** A new career: the starter car (the cheapest model), the starting money, the free
+ * starter garage. */
 export function newCareer() {
   const starter = CAR_MODELS.reduce((a, b) => (b.price < a.price ? b : a));
   return {
@@ -21,7 +22,9 @@ export function newCareer() {
     money: ECONOMY.startMoney,
     cars: [{ id: 1, model: starter.id, upgrades: noUpgrades(), damage: 0, garage: null }],
     nextCarId: 2,
-    properties: [],
+    properties: starterProperties(),
+    /** The starter garage was given (careers saved before it existed get it on load). */
+    starterGiven: true,
     /** race id -> best finishing position */
     bestPositions: {},
     earned: 0,
@@ -38,7 +41,13 @@ export function createCareer(storage = globalThis.localStorage || null, properti
   function load() {
     try {
       const d = JSON.parse(storage?.getItem(CAREER_KEY) || 'null');
-      if (d && d.version === 1 && Array.isArray(d.cars) && d.cars.some((c) => c.garage === null)) return d;
+      if (d && d.version === 1 && Array.isArray(d.cars) && d.cars.some((c) => c.garage === null)) {
+        if (!d.starterGiven) {
+          for (const id of starterProperties(properties)) if (!d.properties.includes(id)) d.properties.push(id);
+          d.starterGiven = true;
+        }
+        return d;
+      }
     } catch { /* new career */ }
     return newCareer();
   }
@@ -127,15 +136,25 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       return '';
     },
 
-    /** Repair the car being driven. */
-    repair() {
-      const cost = repairCost(this.current);
+    /**
+     * Repair the car being driven, all of it, or as much as the money pays for.
+     * @param {number} [markup] price factor (a roadside mechanic: CARS_CONFIG.roadsideMarkup)
+     */
+    repair(markup = 1) {
+      const car = this.current;
+      const cost = Math.round(repairCost(car) * markup);
       if (!cost) return 'Nothing to repair';
-      const why = pay(cost);
-      if (why) return why;
-      this.current.damage = 0;
+      if (data.money <= 0) return 'No money for repairs';
+      const share = Math.min(1, data.money / cost);
+      data.money -= Math.min(cost, data.money);
+      car.damage = share >= 1 ? 0 : car.damage * (1 - share);
       save();
       return '';
+    },
+
+    /** Cost of repairing the driven car by the roadside. */
+    get roadsideRepairCost() {
+      return Math.round(repairCost(this.current) * CARS_CONFIG.roadsideMarkup);
     },
 
     /**
@@ -187,9 +206,9 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       return prize;
     },
 
-    /** Busted with `stars`: the fine (money may go below zero). */
-    busted(stars) {
-      const fine = fineFor(stars);
+    /** Busted with `stars` (in a race: `def`): the fine, never more than the money. */
+    busted(stars, def = null) {
+      const fine = fineFor(stars, { money: data.money, race: def });
       data.money -= fine;
       save();
       return fine;

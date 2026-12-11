@@ -1,5 +1,5 @@
 import { test, assert, assertEqual, assertClose } from './runner.js';
-import { CAR_MODELS, UPGRADES, tuningOf, noUpgrades, upgradeCost, carValue, sellPrice, repairCost, impactDamage, CARS_CONFIG } from '../src/gameplay/cars.js';
+import { CAR_MODELS, UPGRADES, tuningOf, noUpgrades, upgradeCost, carValue, sellPrice, repairCost, impactDamage, CARS_CONFIG, modelOf } from '../src/gameplay/cars.js';
 import { prizeFor, entryFee, fineFor, openTier, formatMoney, ECONOMY } from '../src/gameplay/economy.js';
 import { createCareer, newCareer, CAREER_KEY } from '../src/gameplay/career.js';
 import { PROPERTIES, propertiesFor } from '../src/gameplay/properties.js';
@@ -52,6 +52,9 @@ test('economy: prizes by tier and position, fees, fines, money format', () => {
   assert(entryFee({ tier: 3 }) > entryFee({ tier: 2 }));
   assertEqual(fineFor(0), ECONOMY.finePerStar);
   assertEqual(fineFor(3), 3 * ECONOMY.finePerStar);
+  assertEqual(fineFor(5, { race: { tier: 1 } }), prizeFor({ tier: 1 }, 1) / 2, 'in a race: at most half the first prize');
+  assertEqual(fineFor(5, { money: 750 }), 750, 'never more than the money');
+  assertEqual(fineFor(2, { money: -100 }), 0, 'no fine into debt');
   assertEqual(formatMoney(1234567), '$1,234,567');
   assertEqual(formatMoney(-300), '-$300');
 });
@@ -72,7 +75,7 @@ test('properties: each map has some, each region property has a unique id', () =
   assertEqual(new Set(PROPERTIES.map((p) => p.id)).size, PROPERTIES.length);
   assert(propertiesFor('cyprus').length >= 6);
   assertEqual(propertiesFor('fixture:paris-small').length, 1);
-  for (const p of PROPERTIES) assert(p.capacity >= 1 && p.price > 0, p.id);
+  for (const p of PROPERTIES) assert(p.capacity >= 1 && (p.price > 0 || p.starter), p.id);
 });
 
 test('career: buy a garage, buy and switch cars, upgrade, repair, sell; saved', () => {
@@ -111,7 +114,7 @@ test('career: buy a garage, buy and switch cars, upgrade, repair, sell; saved', 
   const again = createCareer(store);
   assertEqual(again.current.model, 'saloon');
   assertEqual(again.current.upgrades.engine, 1);
-  assertEqual(again.properties.join(), 'famagusta-lockup');
+  assertEqual(again.properties.join(), 'limassol-starter,famagusta-lockup');
   assertEqual(again.money, c.money);
   assert(store.mem.has(CAREER_KEY));
 });
@@ -143,4 +146,36 @@ test('career: a broken save starts a new career', () => {
   assertEqual(createCareer(store).money, newCareer().money);
   store.setItem(CAREER_KEY, 'not json');
   assertEqual(createCareer(store).cars.length, 1);
+});
+
+test('career: a wrecked starter car can be repaired, partly when money is short', () => {
+  const store = memStorage();
+  const c = createCareer(store);
+  c.damage(100);
+  assertEqual(c.current.damage, 1);
+  assertEqual(repairCost(c.current), Math.round(modelOf('hatch').price * CARS_CONFIG.repairShare / 10) * 10, 'no floor: a share of the price');
+  assertEqual(c.roadsideRepairCost, Math.round(repairCost(c.current) * CARS_CONFIG.roadsideMarkup));
+  // Money left after a bad race: not enough for the whole roadside repair.
+  const short = c.roadsideRepairCost / 2;
+  c.busted(5);
+  c.busted(5);
+  assertEqual(c.money, 0, 'the fine took everything, no debt');
+  assertEqual(c.repair(CARS_CONFIG.roadsideMarkup), 'No money for repairs');
+  c.finishRace({ tier: 1 }, 4); // $250
+  assertEqual(c.repair(CARS_CONFIG.roadsideMarkup), '');
+  assertEqual(c.money, 0);
+  assert(c.current.damage > 0 && c.current.damage < 1, `partly repaired: ${c.current.damage}`);
+  assert(short > 0);
+});
+
+test('career: every career owns the starter garage, old saves get it on load', () => {
+  assertEqual(createCareer(memStorage()).properties.join(), 'limassol-starter');
+  const store = memStorage();
+  const old = newCareer();
+  delete old.starterGiven;
+  old.properties = ['kyrenia-garage'];
+  store.setItem(CAREER_KEY, JSON.stringify(old));
+  const c = createCareer(store);
+  assertEqual(c.properties.join(), 'kyrenia-garage,limassol-starter');
+  assertEqual(c.space('limassol-starter'), 1, 'room for a second car');
 });

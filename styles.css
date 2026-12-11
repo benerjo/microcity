@@ -90,8 +90,10 @@ html, body {
   pointer-events: none;
 }
 
+/* Above every screen (map screen, menus): the ODbL notice stays visible. */
 #attribution {
-  position: absolute;
+  position: fixed;
+  z-index: 20;
   right: 0;
   bottom: 0;
   padding: 2px 6px;

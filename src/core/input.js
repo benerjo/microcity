@@ -19,6 +19,7 @@ export const BINDINGS = {
   restart: ['KeyR'],
   leave: ['Backspace'],
   traffic: ['KeyT'],
+  recover: ['KeyB'],
   pause: ['Escape', 'KeyP'],
   map: ['KeyM'],
 };
@@ -33,6 +34,7 @@ export const REBINDABLE = {
   handbrake: 'Handbrake',
   mute: 'Mute sound',
   traffic: 'Traffic on / off',
+  recover: 'Back on the road',
 };
 
 /**

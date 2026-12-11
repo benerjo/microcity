@@ -32,7 +32,7 @@ import { createRaceControls } from './ui/race-controls.js';
 import { createFreeCamera } from './ui/free-camera.js';
 import { createCareer } from './gameplay/career.js';
 import { propertiesFor } from './gameplay/properties.js';
-import { modelOf } from './gameplay/cars.js';
+import { modelOf, CARS_CONFIG } from './gameplay/cars.js';
 import { formatMoney } from './gameplay/economy.js';
 import { createCareerControls } from './ui/career-controls.js';
 import { createSettings } from './ui/settings.js';
@@ -211,6 +211,16 @@ const pause = createPauseMenu({
     career.reset();
     loader.replaceCar('switch');
     raceControls.flash('New career: a hatchback and ' + formatMoney(career.money), 3);
+  },
+  roadside: {
+    /** Cost of a roadside repair, or 0 (no damage, or not now). */
+    cost: () => (state.player && state.races?.mode === 'free' ? career.roadsideRepairCost : 0),
+    money: () => career.money,
+    run() {
+      const why = career.repair(CARS_CONFIG.roadsideMarkup);
+      if (!why) loader.replaceCar('tuning');
+      return why;
+    },
   },
 });
 

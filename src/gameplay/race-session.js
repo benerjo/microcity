@@ -19,7 +19,7 @@
  * when the player leaves (tour-save.js): entering the tour again continues from there.
  */
 import { buildRoadGraph } from '../osm/roadgraph.js';
-import { buildRaceRoute, placeCheckpoints, pointAt, routeName, routeFromTour } from './race-route.js';
+import { buildRaceRoute, placeCheckpoints, pointAt, routeName, routeFromTour, nearestOnRoute } from './race-route.js';
 import { createRace, stepRace } from './race.js';
 import { chunkIndex, chunkKey } from '../geo/chunks.js';
 import { METERS_PER_DEGREE } from '../geo/projection.js';
@@ -27,6 +27,7 @@ import { createRivals, stepRivals, gridSlots, slotFree, standings, raceProgress,
 import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
 import { closeRoads } from './closed-roads.js';
 import { boxHitsGrid } from '../world/collision.js';
+import { findRoadSpawn } from '../world/spawn.js';
 import { snapshotTour, restoreRace } from './tour-save.js';
 
 /** Owner id of the closed-road barriers in the obstacle grid. */
@@ -44,6 +45,12 @@ export const SESSION_CONFIG = {
   maxCorridorChunks: 160,
   /** Rivals per race (a race definition can override with `rivals`). */
   rivals: RIVAL_CONFIG.count,
+  /** Back on the road in a race: put this far behind the nearest route point (m), with
+   * this time penalty (s). */
+  recoverBackM: 4,
+  recoverPenaltyS: 3,
+  /** Every rival finished this long ago (s of race time): the player did not finish. */
+  dnfAfterS: 45,
 };
 
 /**
@@ -273,6 +280,35 @@ export function createRaceSession({
       return true;
     },
 
+    /**
+     * Stuck or lost: put the car back on the road. In a race, on the route near where it
+     * is (between the last and the next checkpoint) with a time penalty; driving freely,
+     * on the nearest road.
+     * @returns {'' | 'route' | 'road'} where the car went ('' if not now)
+     */
+    recover(car) {
+      const a = this.active;
+      if (this.mode === 'racing' && a?.race) {
+        if (a.race.phase !== 'running') return '';
+        const from = a.race.next > 0 ? a.checkpoints[a.race.next - 1].dist : 0;
+        let to = a.checkpoints[a.race.next].dist;
+        if (to <= from) to = a.route.length;
+        const d = nearestOnRoute(a.route, car.x, car.y, from, to);
+        const p = pointAt(a.route, Math.max(from, d - config.recoverBackM));
+        placeCar(p.x, p.y, Math.atan2(p.dirY, p.dirX));
+        a.race.time += config.recoverPenaltyS;
+        return 'route';
+      }
+      if (this.mode !== 'free') return '';
+      const tuning = VEHICLE_TUNING[typeNow()] || VEHICLE_TUNING.compact;
+      const s = findRoadSpawn(world.list('roads'), car.x, car.y, world.obstacles ? slotFree(world.obstacles, tuning) : () => true);
+      if (!s) return '';
+      // Keep the way the car was facing along the road when the road allows both.
+      const back = Math.cos(car.angle - s.angle) < 0;
+      placeCar(s.x, s.y, back ? s.angle + Math.PI : s.angle);
+      return 'road';
+    },
+
     /** Caught by the police: the race is lost (no record, no position). */
     bust() {
       const a = this.active;
@@ -321,6 +357,18 @@ export function createRaceSession({
           dt, frozen, grid: world.obstacles, others, player: car,
           playerProgress: raceProgress(a.race, car.x, car.y),
         });
+      }
+      // Far behind once every rival finished: the race ends without the player.
+      if (a.rivals && a.race.phase === 'running' && a.rivals.rivals.every((r) => r.race.phase === 'finished')) {
+        a.race.rivalsDoneAt ??= a.race.time;
+        if (a.race.time - a.race.rivalsDoneAt >= config.dnfAfterS) {
+          a.race.phase = 'finished';
+          a.race.dnf = true;
+          a.result = { dnf: true, time: a.race.time, lapTimes: [], isBest: false, previous: a.best ? a.best.time : null, position: null };
+          a.standings = standings({ race: a.race, x: car.x, y: car.y }, a.rivals);
+          a.position = a.standings.length;
+          return 'dnf';
+        }
       }
       a.standings = standings({ race: a.race, x: car.x, y: car.y }, a.rivals);
       if (a.rivals && rivalCars.some((c) => c.gone)) rivalCars = rivalCars.filter((c) => !c.gone);

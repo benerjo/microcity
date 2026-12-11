@@ -250,7 +250,11 @@ including default road widths per `highway` value.
   chunks of the waypoints' bounding box + 400 m, wait for them, build the graph, route,
   flush obstacles, put the car on the start line (`placeCar`). Racing: the car is held
   during the countdown; R restarts, Backspace leaves (unpins, removes barriers).
-  `bust()` ends the race as lost (`result.busted`, ranked last). Measured: 40–320 ms to
+  `bust()` ends the race as lost (`result.busted`, ranked last); 45 s after every rival
+  finished the race ends as did-not-finish (`result.dnf`, no prize). `recover(car)` (B):
+  in a race, back onto the route between the last and the next checkpoint
+  (`nearestOnRoute`) with a 3 s penalty; driving freely, onto the nearest road
+  (`findRoadSpawn`). Measured: 40–320 ms to
   prepare a Cyprus race (local server, warm cache).
 - Tour races: `enter` loads the route with `source.loadTour(id)` (`routeFromTour` in
   `race-route.js`), pins only the chunks around the start (or the saved car) and lets the
@@ -286,11 +290,15 @@ including default road widths per `highway` value.
   (×2.4, ×5) and again for tours (×6); entry fees per tier; fine per wanted star;
   `openTier(races, bestPositions)`: tier n + 1 opens after podiums on 2 races of tier n.
   Races carry `tier` in `race-catalog.js` (default 1).
-- `properties.js`: properties for sale per map (`[lat, lon]` on a road, price, capacity).
+- `properties.js`: properties for sale per map (`[lat, lon]` on a road, price, capacity);
+  `starter: true` (price 0) is given to every career, and added on load to careers saved
+  before it existed (`starterGiven`).
 - `career.js`: the career in localStorage (`microcity.career.v1`): money, cars
   `{ id, model, upgrades, damage, garage }` (`garage: null` = the car being driven, else
   the property it is parked in), properties, best position per race. Operations (buy a
-  property or a car, sell, switch, upgrade, repair, race fee and prize, fine) return ''
+  property or a car, sell, switch, upgrade, repair (partial when the money is short; ×1.5
+  by the roadside from the pause menu), race fee and prize, fine (at most half the race's
+  first prize, never more than the money: no debt) return ''
   or the reason they are refused, and save. Impact damage is saved by `flush()` (every
   5 s while damaged, on `pagehide`). Fixtures use a throw-away career (no storage).
 - `ui/career-controls.js`: the game side. Property markers (blue: for sale, green:
@@ -348,7 +356,8 @@ including default road widths per `highway` value.
   inverse mass (mass = footprint), restitution 0.3, friction, spin from the contact point.
 - Street life (`gameplay/street-life.js`): pedestrians + police + wanted level
   (`gameplay/wanted.js`, pure) and the race rules touching them (street race: a star at
-  the start, heat while racing in sight; closed roads: police off, wanted frozen,
+  the start, heat while racing in sight, speeding and racing alone stop at 3 stars, no
+  bust in the 5 s after the finish (`canBust` of the police step); closed roads: police off, wanted frozen,
   spectators). Crashes count when the player drives into the other car.
 - Frame step (`gameplay/drive-step.js`): player physics (`entities/player.js`: keys →
   controls, held during a countdown) → race (rivals) → pedestrians, police, wanted →

@@ -17,8 +17,11 @@ export const ECONOMY = {
   /** A tier is open after podiums (top 3) on this many different races of the tier below. */
   unlockPodiums: 2,
   podium: 3,
-  /** Busted: fine per wanted star (at least one star's worth). */
+  /** Busted: fine per wanted star (at least one star's worth)... */
   finePerStar: 400,
+  /** ...at most this share of the race's first prize when busted in a race... */
+  fineShareOfPrize: 0.5,
+  /** ...and never more than the money the player has. */
 };
 
 /** @param {{ tier?: number }} def @returns {number} */
@@ -44,9 +47,16 @@ export function entryFee(def) {
   return ECONOMY.entryFees[raceTier(def)] || 0;
 }
 
-/** Fine when busted with `stars` wanted stars. */
-export function fineFor(stars) {
-  return ECONOMY.finePerStar * Math.max(1, Math.round(stars));
+/**
+ * Fine when busted with `stars` wanted stars: capped by the race's prize when it
+ * happens in a race, and by the money the player has (a fine never leaves a debt).
+ * @param {number} stars
+ * @param {{ money?: number, race?: { tier?: number, tour?: boolean } | null }} [ctx]
+ */
+export function fineFor(stars, { money = Infinity, race = null } = {}) {
+  let fine = ECONOMY.finePerStar * Math.max(1, Math.round(stars));
+  if (race) fine = Math.min(fine, Math.round((prizeFor(race, 1) * ECONOMY.fineShareOfPrize) / 50) * 50);
+  return Math.max(0, Math.min(fine, Math.floor(money)));
 }
 
 /**

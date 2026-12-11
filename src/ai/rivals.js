@@ -108,7 +108,7 @@ export function gridSlots(route, count, isFree = () => true, config = RIVAL_CONF
  */
 export function raceProgress(race, x, y) {
   const passed = race.splits.length;
-  if (race.busted) return -1e9;
+  if (race.busted || race.dnf) return -1e9;
   if (race.phase === 'finished') return 1e9 - race.time;
   const g = race.checkpoints[race.next];
   return passed * 1e5 - Math.hypot(g.x - x, g.y - y);
@@ -309,7 +309,7 @@ function recover(r, route, player, dt, config) {
  * @returns {{ who: 'player' | number, progress: number, time: number | null }[]}
  */
 export function standings(player, field) {
-  const rows = [{ who: 'player', progress: raceProgress(player.race, player.x, player.y), time: player.race.phase === 'finished' && !player.race.busted ? player.race.time : null }];
+  const rows = [{ who: 'player', progress: raceProgress(player.race, player.x, player.y), time: player.race.phase === 'finished' && !player.race.busted && !player.race.dnf ? player.race.time : null }];
   for (const r of field ? field.rivals : []) {
     rows.push({ who: r.index, progress: raceProgress(r.race, r.car.x, r.car.y), time: r.race.phase === 'finished' ? r.race.time : null });
   }

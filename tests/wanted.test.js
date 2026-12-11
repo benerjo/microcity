@@ -30,10 +30,18 @@ test('wanted: crashes count by strength and victim', () => {
 });
 
 test('wanted: seen speeding or racing raises it; unseen long enough escapes', () => {
+  const r = createWanted();
+  r.atLeast(1);
+  for (let i = 0; i < 60 * 10; i++) r.step(1 / 60, at(true, { speed: 30, racing: true }));
+  assert(Math.abs(r.heat - (1 + 10 * WANTED_CONFIG.racingPerS)) < 0.01, `racing in sight: racing heat only, not speeding too (${r.heat})`);
   const w = createWanted();
   w.atLeast(1);
-  for (let i = 0; i < 60 * 10; i++) w.step(1 / 60, at(true, { speed: 30, racing: true }));
-  assert(w.stars >= 3, `speeding + racing in sight: ${w.stars} stars`);
+  for (let i = 0; i < 60 * 30; i++) w.step(1 / 60, at(true, { speed: 30 }));
+  assertEqual(w.stars, WANTED_CONFIG.drivingMaxStars, 'speeding alone stops at 3 stars');
+  const h = createWanted();
+  h.atLeast(3);
+  h.pedestrianHit(true);
+  assertEqual(h.stars, 4, 'a hit pedestrian still adds a star past the cap');
   const stars = w.stars;
   let result = null, t = 0;
   // Far from where the police last saw the player: full rate.

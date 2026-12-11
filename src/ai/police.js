@@ -268,10 +268,11 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
     /**
      * @param {number} dt
      * @param {{ roads: any[], grid: any, player: any, wanted: ReturnType<import('../gameplay/wanted.js').createWanted>,
-     *   enabled: boolean, others: any[] }} ctx enabled: false in closed-road races
+     *   enabled: boolean, others: any[], canBust?: boolean }} ctx enabled: false in
+     *   closed-road races; canBust: false during a grace time (just after a race finish)
      * @returns {{ seen: boolean, busted: boolean, nearestChase: number }}
      */
-    step(dt, { roads, grid, player, wanted, enabled, others }) {
+    step(dt, { roads, grid, player, wanted, enabled, others, canBust = true }) {
       state.busted = false;
       if (!player) { this.clear(); return state; }
       rebuildIn -= dt;
@@ -333,7 +334,7 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
       // Busted: stopped next to a police car.
       let near = false;
       for (const c of cars) if (sameLevel(c, player) && Math.hypot(c.x - player.x, c.y - player.y) < config.bustM) { near = true; break; }
-      if (stars > 0 && near && Math.abs(player.speed) < config.bustSpeed) bustT += dt;
+      if (canBust && stars > 0 && near && Math.abs(player.speed) < config.bustSpeed) bustT += dt;
       else bustT = Math.max(0, bustT - dt);
       if (bustT >= config.bustS) { bustT = 0; state.busted = true; }
       return state;

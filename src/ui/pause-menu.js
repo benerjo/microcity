@@ -1,5 +1,6 @@
 /**
- * Pause menu (DOM): resume, volume, controls (rebind the driving keys), back to the
+ * Pause menu (DOM): resume, a roadside repair (free driving, damaged car), volume,
+ * controls (rebind the driving keys), back to the
  * start menu, new career (asks twice), credits. Opened with Esc or P while driving; the
  * game is paused while it is open.
  * Keyboard: Tab / Shift+Tab between buttons, Enter to press, Esc or P to resume (Esc in
@@ -16,10 +17,12 @@ address search by Nominatim. Cars, map and sound are drawn and synthesized in co
  * @param {{ el: HTMLElement, settings: ReturnType<import('./settings.js').createSettings>,
  *   audio: { setVolume: (v: number) => void, setMuted: (m: boolean) => void, setPaused: (p: boolean) => void },
  *   onQuit: () => void, onNewCareer: () => void,
- *   bindings: Record<string, string[]>, defaults: Record<string, string[]> }} deps
- *   bindings: the object the input reads (changed in place); defaults: core/input.js BINDINGS
+ *   bindings: Record<string, string[]>, defaults: Record<string, string[]>,
+ *   roadside?: { cost: () => number, money: () => number, run: () => string } }} deps
+ *   bindings: the object the input reads (changed in place); defaults: core/input.js BINDINGS;
+ *   roadside: a mechanic called on the spot (free driving only), cost 0 when not offered
  */
-export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bindings, defaults }) {
+export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bindings, defaults, roadside }) {
   let open = false;
   let confirmReset = false;
   let focusKey = 'resume';
@@ -126,11 +129,29 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
     const credits = document.createElement('p');
     credits.className = 'credits';
     credits.textContent = CREDITS;
+    const repairCost = roadside ? roadside.cost() : 0;
+    const repairs = [];
+    if (repairCost > 0) {
+      const money = roadside.money();
+      const label = money >= repairCost ? `Call a mechanic: repair for $${repairCost.toLocaleString('en-US')}`
+        : money > 0 ? `Call a mechanic: repair what $${Math.floor(money).toLocaleString('en-US')} pays for` : 'Call a mechanic (no money)';
+      const b = button('repair', label, () => {
+        note = roadside.run() || 'Repaired';
+        render();
+      });
+      b.disabled = money <= 0;
+      repairs.push(b);
+    }
+    const status = document.createElement('p');
+    status.className = 'credits';
+    status.textContent = view === 'main' && note ? note : '';
     el.replaceChildren(
       title,
       button('resume', 'Resume', close, 'primary'),
+      ...repairs,
+      ...(status.textContent ? [status] : []),
       volume,
-      button('controls', 'Controls', () => { view = 'controls'; focusKey = `key-${Object.keys(REBINDABLE)[0]}`; render(); }),
+      button('controls', 'Controls', () => { view = 'controls'; note = ''; focusKey = `key-${Object.keys(REBINDABLE)[0]}`; render(); }),
       button('quit', 'Back to the start menu', () => { close(); onQuit(); }),
       button('reset', confirmReset ? 'Erase my career? Press again to confirm' : 'New career', () => {
         if (!confirmReset) { confirmReset = true; render(); return; }
@@ -151,6 +172,7 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
   function close() {
     if (!open) return;
     open = false;
+    note = '';
     confirmReset = false;
     view = 'main';
     waiting = '';

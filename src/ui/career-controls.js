@@ -55,7 +55,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
     }
     if (a.result && a.result !== lastResult) {
       lastResult = a.result;
-      if (!a.result.busted) a.result.prize = career.finishRace(a.def, a.result.position || 1);
+      if (!a.result.busted && !a.result.dnf) a.result.prize = career.finishRace(a.def, a.result.position || 1);
     }
   }
 
@@ -125,7 +125,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
 
     /** Busted with `stars`: pay the fine (shown on the race results when racing). */
     busted(stars, active) {
-      const fine = career.busted(stars);
+      const fine = career.busted(stars, active ? active.def : null);
       if (active?.result) active.result.fine = fine;
       return fine;
     },

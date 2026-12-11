@@ -114,9 +114,13 @@ garages → unlock harder races elsewhere on the island.
   start with a star); it decays when no police car sees the player.
 - Police cars spawn more often and more aggressively with each star: pursuit steering on
   the road graph, ramming, boxing in, roadblocks at 4–5 stars.
+- Speeding or racing alone never goes past 3 stars; crashes into police and hit
+  pedestrians do.
 - Escape by breaking line of sight long enough; busted when stopped and surrounded:
-  the race is lost and a fine is paid (later, with the economy).
-- A chase can continue after the race; the race finish does not clear the stars.
+  the race is lost and a fine is paid (at most half the race's first prize, never more
+  than the player's money).
+- A chase can continue after the race; the race finish does not clear the stars, but
+  the police cannot bust the player in the 5 s after crossing the line.
 
 ### Career and economy
 - Prize money by finishing position; entry fees for harder races. Races come in three
@@ -128,7 +132,12 @@ garages → unlock harder races elsewhere on the island.
   that stores a number of cars and acts as a home base (start races from there, switch
   cars, buy cars, upgrade and repair: the garage screen). More properties means a bigger
   collection and more starting points.
-- Damage costs money to repair; fines when busted.
+- Damage costs money to repair (a share of the car's price; whatever the money pays for
+  when short), at a garage or, 50% dearer, by the roadside from the pause menu; fines
+  when busted. Every career owns a free one-car lock-up in Limassol, next to the first
+  race: no career can get stuck with a wrecked car and no garage.
+- Stuck or lost: B puts the car back on the road (in a race: on the route, +3 s). A race
+  ends as did-not-finish 45 s after the last rival finished.
 - Save in localStorage: money, owned cars and upgrades, properties, best times.
 
 ### Presentation

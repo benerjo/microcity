@@ -3,6 +3,26 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## Career rescue and balance (2026-12-11)
+
+From the game-design review: a street race could end in a soft lock (heat 1 → 5.99
+during the race, busted 2.5 s after the line, a $2,000 fine against a $1,800 win, 100%
+damage, a repair of at least $900 that needs an $8,000 garage).
+- Wanted: in a street race, racing heat only (0.05/s, no longer stacked with speeding at
+  0.15/s); speeding and racing alone stop at 3 stars, crashes and hit pedestrians still
+  go higher. The police cannot bust the player in the 5 s after a street race finish.
+- Fines: at most half the race's first prize when busted in a race, never more than the
+  money (no debt). Repairs: 20% of the model price per 100% damage, no $900 floor (a
+  wrecked hatchback: $800); partial when the money is short; a roadside mechanic in the
+  pause menu (free driving) at ×1.5.
+- A free one-car "Starter lock-up" in Limassol, 160 m from the Seafront sprint start,
+  given to new careers and added on load to saved ones.
+- B (rebindable): back on the road. In a race onto the route between the last and the
+  next checkpoint, 3 s penalty; driving freely onto the nearest road. A race ends as
+  did-not-finish 45 s after every rival finished (no prize, "DNF" in the standings).
+- The OSM attribution stays above the map screen (`z-index: 20`).
+- The "4th/4" position at a race start is right: the player starts at the back of the grid.
+
 ## Large screens: frame rate (2026-12-11)
 
 - Reported: 13–20 FPS on a wide screen. Measured on a 3440x1440 view at 1.5x (5160x2160

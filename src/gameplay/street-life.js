@@ -1,7 +1,8 @@
 /**
  * Life in the streets around the player: pedestrians, police and the wanted level, with
  * the race rules that touch them. Street race: starting it gives a star, racing in sight
- * of the police adds heat. Closed roads: no police, no wanted level changes, no walking
+ * of the police adds heat (up to 3 stars), and the police cannot bust the player in the
+ * first seconds after the finish. Closed roads: no police, no wanted level changes, no walking
  * pedestrians (spectators instead). No DOM.
  */
 import { createPedestrians } from '../ai/pedestrians.js';
@@ -15,6 +16,9 @@ export const LIFE_CONFIG = {
   crashCooldownS: 1,
   /** Only hitting counts, not being hit: player speed towards the other car (m/s). */
   crashMinSpeed: 4,
+  /** After a street race finish, the police cannot bust the player for this long (s):
+   * time to get away after crossing the line. */
+  finishGraceS: 5,
   pedSeed: 7331,
   policeSeed: 4242,
 };
@@ -33,6 +37,7 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
   let spectatorsOf = NONE;
   let lastPhase = '';
   let crashCooldown = 0;
+  let grace = 0;
 
   return {
     wanted,
@@ -61,7 +66,9 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
       if (spots !== spectatorsOf) { pedestrians.setSpectators(spots); spectatorsOf = spots; }
       const phase = race?.race ? race.race.phase : '';
       if (phase === 'running' && lastPhase === 'countdown' && race.mode === 'street') wanted.atLeast(wanted.config.streetRace);
+      if (phase === 'finished' && lastPhase === 'running' && !race.race.busted) grace = config.finishGraceS;
       lastPhase = phase;
+      grace = Math.max(0, grace - dt);
 
       for (const hit of pedestrians.step(dt, { roads, grid, player, cars, ambient: !closed })) {
         // A thrown prop counts for the driver who threw it.
@@ -70,7 +77,7 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
         wanted.pedestrianHit(police.state.seen);
       }
       if (!player) return events;
-      const ps = police.step(dt, { roads, grid, player, wanted, enabled: !closed, others });
+      const ps = police.step(dt, { roads, grid, player, wanted, enabled: !closed, others, canBust: grace <= 0 });
       const racing = race?.mode === 'street' && phase === 'running';
       const ev = wanted.step(dt, { seen: ps.seen, x: player.x, y: player.y, speed: player.speed, racing });
       events.escaped = ev === 'escaped';

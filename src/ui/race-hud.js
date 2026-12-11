@@ -91,10 +91,11 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
       } else set(els.panel, '');
 
       // Results.
-      if (race && race.phase === 'finished' && a.result?.busted) {
+      if (race && race.phase === 'finished' && (a.result?.busted || a.result?.dnf)) {
         const again = a.def.tour ? 'Enter: continue from the last checkpoint saved' : 'Enter: race again';
         const fine = a.result.fine ? `<div class="money minus">Fine ${money(a.result.fine)}</div>` : '';
-        set(els.results, `<div class="name">${escape(a.name)}</div><div class="busted">BUSTED</div><div>Race lost</div>${fine}`
+        const what = a.result.dnf ? 'DID NOT FINISH</div><div>Every rival finished long ago' : 'BUSTED</div><div>Race lost';
+        set(els.results, `<div class="name">${escape(a.name)}</div><div class="busted">${what}</div>${fine}`
           + standingsTable(a) + `<div class="keys">${again} · Backspace: free drive</div>`);
       } else if (race && race.phase === 'finished' && a.result) {
         const r = a.result;
@@ -158,7 +159,7 @@ function standingsTable(a) {
     const you = row.who === 'player';
     const rival = you ? null : a.rivals.rivals[row.who];
     const name = you ? 'You' : `<i class="dot ${rival.car.color}"></i>${escape(rival.name)}`;
-    const time = row.time !== null ? formatTime(row.time) : you && a.result?.busted ? 'busted' : 'racing…';
+    const time = row.time !== null ? formatTime(row.time) : you && a.result?.busted ? 'busted' : you && a.result?.dnf ? 'DNF' : 'racing…';
     return `<tr class="${you ? 'you' : ''}"><td>${i + 1}.</td><td>${name}</td><td>${time}</td></tr>`;
   });
   return `<table class="standings">${rows.join('')}</table>`;

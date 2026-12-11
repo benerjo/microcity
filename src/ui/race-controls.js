@@ -7,6 +7,7 @@
  * continues from the last save.
  */
 import { drawMarkers, drawRaceWorld, drawDirectionArrow } from '../render/race-render.js';
+import { SESSION_CONFIG } from '../gameplay/race-session.js';
 
 /**
  * @param {{ input: ReturnType<import('../core/input.js').createInput>,
@@ -33,6 +34,7 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
     const race = s.active.race;
     if (ev === 'go') hud.flash('GO!', 0.8, 'go');
     else if (ev === 'missed') hud.flash('Missed checkpoint — go back', 2, 'warn');
+    else if (ev === 'dnf') hud.flash('Did not finish', 2.5, 'warn');
     else {
       const d = s.lastDelta();
       if (d !== null) hud.showDelta(d);
@@ -63,6 +65,11 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
         if (why) hud.flash(why, 3, 'warn');
         else enter(s, def);
         return;
+      }
+      if (input.actionPressed('recover')) {
+        const where = s.recover(car);
+        if (where === 'route') hud.flash(`Back on the route · +${SESSION_CONFIG.recoverPenaltyS} s`, 1.5, 'warn');
+        else if (where === 'road') hud.flash('Back on the road', 1.2);
       }
       if (s.mode === 'free') {
         const go = input.actionPressed('enter');

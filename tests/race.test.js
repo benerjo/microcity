@@ -1,6 +1,6 @@
 import { test, assert, assertEqual, assertClose } from './runner.js';
 import { buildRoadGraph } from '../src/osm/roadgraph.js';
-import { buildRaceRoute, placeCheckpoints, pointAt, routeName, ROUTE_CONFIG } from '../src/gameplay/race-route.js';
+import { buildRaceRoute, placeCheckpoints, pointAt, routeName, nearestOnRoute, ROUTE_CONFIG } from '../src/gameplay/race-route.js';
 import { createRace, stepRace, crossesGate, passesGate, formatTime, totalCheckpoints } from '../src/gameplay/race.js';
 import { createRecords, RECORDS_KEY } from '../src/gameplay/records.js';
 
@@ -54,6 +54,10 @@ test('race route: point and heading at a distance', () => {
   const b = pointAt(route, 1000);
   assertClose(b.x, 800, 1e-4); assertClose(b.y, 200, 1e-4); assertClose(b.dirY, 1, 1e-6);
   assertClose(pointAt(route, 99999).y, 800, 1e-4);
+  // Back on the route: the nearest point, within the stretch being raced.
+  assertClose(nearestOnRoute(route, 310, 25), 310, 1e-3);
+  assertClose(nearestOnRoute(route, 830, 400), 1200, 1e-3);
+  assertClose(nearestOnRoute(route, 310, 25, 500, 1600), 500, 1e-3, 'clamped to the stretch');
 });
 
 test('race route: checkpoints at waypoints, gaps filled, finish last', () => {

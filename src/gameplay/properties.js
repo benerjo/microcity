@@ -7,11 +7,13 @@
 
 /**
  * @typedef {{ id: string, region: string, town: string, name: string, lat: number, lon: number,
- *   price: number, capacity: number }} Property
+ *   price: number, capacity: number, starter?: boolean }} Property
+ *   starter: given to every career (a place to keep a second car and to repair)
  */
 
 /** @type {Property[]} */
 export const PROPERTIES = [
+  { id: 'limassol-starter', region: 'cyprus', town: 'Limassol', name: 'Starter lock-up', lat: 34.67198, lon: 33.04062, price: 0, capacity: 1, starter: true },
   { id: 'famagusta-lockup', region: 'cyprus', town: 'Famagusta', name: 'Old town lock-up', lat: 35.12511, lon: 33.94109, price: 8000, capacity: 2 },
   { id: 'kyrenia-garage', region: 'cyprus', town: 'Kyrenia', name: 'Harbour garage', lat: 35.34000, lon: 33.31909, price: 12000, capacity: 2 },
   { id: 'larnaca-garage', region: 'cyprus', town: 'Larnaca', name: 'Stasinou garage', lat: 34.91700, lon: 33.63592, price: 15000, capacity: 3 },
@@ -34,4 +36,9 @@ export function propertiesFor(region, list = PROPERTIES) {
 /** @param {string} id @param {Property[]} [list] @returns {Property | null} */
 export function propertyOf(id, list = PROPERTIES) {
   return list.find((p) => p.id === id) || null;
+}
+
+/** Ids of the properties every career gets for free. @param {Property[]} [list] */
+export function starterProperties(list = PROPERTIES) {
+  return list.filter((p) => p.starter).map((p) => p.id);
 }

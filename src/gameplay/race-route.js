@@ -230,3 +230,27 @@ export function routeName(route, fallback) {
   if (first && last && first !== last) return `${first} → ${last}`;
   return `${main || fallback} sprint`;
 }
+
+/**
+ * Distance along the route of its point nearest to (x, y), searched between `from` and
+ * `to` (the stretch the car is racing on: a route can pass the same street twice).
+ * @param {any} route @param {number} x @param {number} y
+ * @param {number} [from] @param {number} [to]
+ * @returns {number}
+ */
+export function nearestOnRoute(route, x, y, from = 0, to = route.length) {
+  const { points: p, cum } = route;
+  let best = Infinity, dist = from;
+  for (let i = 0; i + 1 < cum.length; i++) {
+    if (cum[i + 1] < from || cum[i] > to) continue;
+    const ax = p[2 * i], ay = p[2 * i + 1], ex = p[2 * i + 2] - ax, ey = p[2 * i + 3] - ay;
+    const l2 = ex * ex + ey * ey;
+    const u = l2 > 1e-9 ? Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / l2)) : 0;
+    const d = Math.hypot(ax + ex * u - x, ay + ey * u - y);
+    if (d < best) {
+      best = d;
+      dist = Math.max(from, Math.min(to, cum[i] + u * (cum[i + 1] - cum[i])));
+    }
+  }
+  return dist;
+}

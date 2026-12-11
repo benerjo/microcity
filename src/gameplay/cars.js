@@ -41,9 +41,11 @@ export const CARS_CONFIG = {
   damagePerMS: 0.012,
   /** Fully damaged: top speed and acceleration lose this share. */
   damageSlowdown: 0.25,
-  /** Full repair: this share of the model price, plus a floor. */
-  repairShare: 0.18,
-  repairMin: 900,
+  /** Full repair: this share of the model price (a fully wrecked hatchback: $800). */
+  repairShare: 0.2,
+  repairMin: 0,
+  /** A mechanic called to the roadside (pause menu) costs this much more. */
+  roadsideMarkup: 1.5,
 };
 
 /** @param {string} id @returns {CarModel} */

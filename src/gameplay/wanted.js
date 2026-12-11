@@ -8,10 +8,14 @@
 
 export const WANTED_CONFIG = {
   maxStars: 5,
-  /** Heat per second while seen speeding above speedingMs / racing. */
+  /** Heat per second while seen speeding above speedingMs; while seen in a street race
+   * (instead of speeding: a racer is always fast). */
   speedingMs: 22,
   speedingPerS: 0.15,
-  racingPerS: 0.15,
+  racingPerS: 0.05,
+  /** Speeding and racing alone never raise the heat past this many stars (crashes and
+   * hit pedestrians still do). */
+  drivingMaxStars: 3,
   /** Heat per event. Pedestrian hits have witnesses: they count unseen, half as much. */
   pedestrianHit: 1,
   policeCrash: 1,
@@ -64,6 +68,13 @@ export function createWanted(config = WANTED_CONFIG) {
       this.reported = true;
     },
 
+    /** Add heat, but not past `maxStars` stars (heat already above is kept). */
+    addUpTo(amount, maxStars) {
+      const cap = maxStars + 0.99;
+      if (this.heat >= cap) return;
+      this.add(Math.min(amount, cap - this.heat));
+    },
+
     /** At least this many stars. */
     atLeast(stars) {
       if (this.frozen || this.heat >= stars) return;
@@ -98,8 +109,8 @@ export function createWanted(config = WANTED_CONFIG) {
         this.hidden = 0;
         this.lastX = x;
         this.lastY = y;
-        if (Math.abs(speed) > config.speedingMs) this.add(config.speedingPerS * dt);
-        if (racing) this.add(config.racingPerS * dt);
+        if (racing) this.addUpTo(config.racingPerS * dt, config.drivingMaxStars);
+        else if (Math.abs(speed) > config.speedingMs) this.addUpTo(config.speedingPerS * dt, config.drivingMaxStars);
         this.reported = false; // seen: the position is already known
       } else {
         this.unseen += dt;
