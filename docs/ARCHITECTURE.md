@@ -451,6 +451,16 @@ including default road widths per `highway` value.
   change (~4 ms for 1,200 roads); drive-step.js feeds its furniture to the props, and
   ground.js draws its markings after the layer-0 roads (render/markings-render.js).
   Traffic lights cycle (30 s, axes take turns) for the look only: AI cars do not stop.
+- **Road joins** (`world/road-joins.js`, pure; drawn by ground.js): one asphalt colour
+  for every class (two greys met in seams and round patches). Ground-level drivable
+  roads are stroked with flat ends; each end gets a disc no wider than the road it joins
+  (a 7 m street ending on a 6.4 m road bulged out on the far side), dead ends their full
+  width, and a sidewalk disc only towards a road with sidewalks. Where a way continues
+  into one of another width (plain node, or straight through a junction: ends within
+  0.6 rad of opposite), the narrow one widens towards the node over 3x the width
+  difference (4 to 15 m). Lane markings are cut 1 m beyond the crossing road's edge at
+  junctions. `cachedRoadJoins` recomputes when the roads list changes; under 1 ms per
+  ground tile in Nicosia.
 - **Surface** (`world/surface.js`, pure): what the player's car is on: the OSM `surface`
   of the road or path under it (untagged: by class, tracks unpaved), else a sidewalk
   (paved) within 4 m of a road edge, else the smallest ground area (grass, sand,

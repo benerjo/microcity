@@ -105,14 +105,14 @@ function approaches(road, i, dirTag) {
 }
 
 /** Half width of the widest other road through a node (0 if none). */
-function crossHalfWidth(entry, road) {
+export function crossHalfWidth(entry, road) {
   let w = 0;
   for (const a of entry.at) if (a.road !== road) w = Math.max(w, a.road.width / 2);
   return w;
 }
 
 /** Arc length of each vertex. */
-function arcLengths(p) {
+export function arcLengths(p) {
   const s = new Float32Array(p.length / 2);
   for (let k = 1; k < s.length; k++) s[k] = s[k - 1] + Math.hypot(p[2 * k] - p[2 * k - 2], p[2 * k + 1] - p[2 * k - 1]);
   return s;
@@ -132,7 +132,7 @@ function pointAt(p, s, t, out) {
 }
 
 /** The part of a polyline between arc lengths a and b. */
-function subPolyline(p, s, a, b) {
+export function subPolyline(p, s, a, b) {
   const pts = [];
   const tmp = { x: 0, y: 0, dx: 0, dy: 0 };
   pointAt(p, s, a, tmp); pts.push(tmp.x, tmp.y);
@@ -142,7 +142,7 @@ function subPolyline(p, s, a, b) {
 }
 
 /** [a, b] pieces of [0, length] outside the given [from, to] cuts. */
-function keptIntervals(length, cuts, minLength) {
+export function keptIntervals(length, cuts, minLength) {
   cuts.sort((u, v) => u[0] - v[0]);
   const out = [];
   let t = 0;

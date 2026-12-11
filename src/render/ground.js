@@ -8,6 +8,7 @@ import { BUILDING_STYLE } from './buildings.js';
 import { drawTreeShadows } from './trees.js';
 import { offsetPolyline } from '../core/geometry.js';
 import { cachedStreetLayout } from '../world/street-layout.js';
+import { cachedRoadJoins, taperOutline, capped } from '../world/road-joins.js';
 import { drawMarkings } from './markings-render.js';
 
 export const STYLE = {
@@ -30,8 +31,9 @@ export const STYLE = {
   bridgeEdge: '#8d8a84',
   marking: 'rgba(236, 234, 222, 0.75)',
   tunnelEdge: 'rgba(30, 30, 32, 0.6)',
-  road: '#4b4b4f',
-  majorRoad: '#545459',
+  /** One asphalt for every class: two greys met in seams and round patches at junctions
+   * (the class shows in width, kerb lines and markings; the minimap colours it). */
+  road: '#4d4d52',
   path: '#a39882',
   rail: '#3d3533',
   barrier: '#2a2622',
@@ -45,7 +47,6 @@ export const STYLE = {
 
 /** Areas are drawn in this order (later on top). */
 const AREA_ORDER = ['sea', 'landuse', 'grass', 'forest', 'park', 'pitch', 'sand', 'parking', 'pedestrian', 'water'];
-const MAJOR = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary']);
 const CASING = 1.2; // meters added around drivable roads
 const SHADOW_STEPS = [0.5, 1];
 const SIDEWALK = 2;     // meters of sidewalk on each side
@@ -60,21 +61,59 @@ const BARRIER = { minCoreM: 0.4, edgeM: 0.25, minCorePx: 2, minEdgePx: 1.5 };
 /** @type {WeakMap<object, Path2D>} lane markings per road (offset polylines) */
 const markings = new WeakMap();
 
-/** Lane separators: dashed lines between lanes, a center line on two-way roads. */
-function markingsPath(f) {
-  let p = markings.get(f);
+/** @type {WeakMap<Float32Array[], Path2D>} */
+const markingPaths = new WeakMap();
+
+/** Lane separators (cut at junctions, road-joins.js) as one path. @param {Float32Array[]} lines */
+function markingsPath(lines) {
+  let p = markingPaths.get(lines);
   if (!p) {
     p = new Path2D();
-    const lanes = f.lanes;
-    const laneW = f.width / lanes;
-    for (let k = 1; k < lanes; k++) {
-      const pts = offsetPolyline(f.points, -f.width / 2 + k * laneW);
+    for (const pts of lines) {
       p.moveTo(pts[0], pts[1]);
       for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]);
     }
-    markings.set(f, p);
+    markingPaths.set(lines, p);
   }
   return p;
+}
+
+/** @type {WeakMap<object, Map<number, Path2D>>} taper outlines per pad */
+const taperPaths = new WeakMap();
+
+function taperPath(t, pad) {
+  let m = taperPaths.get(t);
+  if (!m) taperPaths.set(t, (m = new Map()));
+  let p = m.get(pad);
+  if (!p) {
+    p = new Path2D();
+    const o = taperOutline(t, pad);
+    p.moveTo(o[0], o[1]);
+    for (let i = 2; i < o.length; i += 2) p.lineTo(o[i], o[i + 1]);
+    p.closePath();
+    m.set(pad, p);
+  }
+  return p;
+}
+
+/**
+ * Joins of this layer grown by pad (road-joins.js): tapers where the width changes and,
+ * on the ground, the end discs of the roads stroked with flat ends.
+ */
+function fillJoins(ctx, joins, layer, pad, rect, onlySidewalk) {
+  for (const t of joins.tapers) {
+    if (t.layer !== layer || (onlySidewalk && !t.sidewalk) || !visible(t.bbox, rect, 10)) continue;
+    ctx.fill(taperPath(t, pad));
+  }
+  if (layer !== 0) return;
+  ctx.beginPath();
+  for (const c of joins.caps) {
+    const r = c.r + pad;
+    if ((onlySidewalk && !c.sidewalk) || c.x + r < rect.minX || c.x - r > rect.maxX || c.y + r < rect.minY || c.y - r > rect.maxY) continue;
+    ctx.moveTo(c.x + r, c.y);
+    ctx.arc(c.x, c.y, r, 0, 2 * Math.PI);
+  }
+  ctx.fill();
 }
 
 /** Tunnel walls: both edges of the road, dashed. */
@@ -98,7 +137,9 @@ function edgesPath(f) {
  */
 function drawRoadLayer(ctx, roads, i0, i1, rect) {
   let drawn = 0;
-  const elevated = roads[i0].layer > 0;
+  const layer = roads[i0].layer;
+  const elevated = layer > 0;
+  const joins = cachedRoadJoins(roads);
   const pad = 2 * SIDEWALK + BRIDGE_EDGE;
   const vis = (f) => visible(f.bbox, rect, f.width + pad);
 
@@ -121,10 +162,14 @@ function drawRoadLayer(ctx, roads, i0, i1, rect) {
     const f = roads[i];
     if (!f.sidewalk || f.tunnel || !vis(f)) continue;
     ctx.lineWidth = f.width + 2 * SIDEWALK;
+    ctx.lineCap = capped(f) ? 'butt' : 'round';
     ctx.stroke(linePath(f));
   }
+  ctx.fillStyle = STYLE.sidewalk;
+  fillJoins(ctx, joins, layer, SIDEWALK, rect, true);
 
   ctx.strokeStyle = STYLE.path;
+  ctx.lineCap = 'round';
   for (let i = i0; i < i1; i++) {
     const f = roads[i];
     if (f.drivable || !vis(f)) continue;
@@ -140,18 +185,24 @@ function drawRoadLayer(ctx, roads, i0, i1, rect) {
     ctx.globalAlpha = 1;
     ctx.strokeStyle = f.bridge ? STYLE.bridgeEdge : STYLE.roadCasing;
     ctx.lineWidth = f.width + (f.bridge ? 2 * BRIDGE_EDGE : CASING);
+    ctx.lineCap = capped(f) ? 'butt' : 'round';
     ctx.stroke(linePath(f));
   }
+  ctx.fillStyle = STYLE.roadCasing;
+  fillJoins(ctx, joins, layer, CASING / 2, rect, false);
   for (let i = i0; i < i1; i++) {
     const f = roads[i];
     if (!f.drivable || !vis(f)) continue;
     ctx.globalAlpha = f.tunnel ? 0.25 : 1;
-    ctx.strokeStyle = MAJOR.has(f.cls) ? STYLE.majorRoad : STYLE.road;
+    ctx.strokeStyle = STYLE.road;
     ctx.lineWidth = f.width;
+    ctx.lineCap = capped(f) ? 'butt' : 'round';
     ctx.stroke(linePath(f));
     drawn++;
   }
   ctx.globalAlpha = 1;
+  ctx.fillStyle = STYLE.road;
+  fillJoins(ctx, joins, layer, 0, rect, false);
 
   ctx.lineCap = 'butt';
   ctx.strokeStyle = STYLE.marking;
@@ -160,7 +211,8 @@ function drawRoadLayer(ctx, roads, i0, i1, rect) {
   for (let i = i0; i < i1; i++) {
     const f = roads[i];
     if (!f.drivable || f.tunnel || f.lanes < 2 || f.width < 5 || !vis(f)) continue;
-    ctx.stroke(markingsPath(f));
+    const lines = joins.markings.get(f);
+    if (lines && lines.length) ctx.stroke(markingsPath(lines));
   }
   ctx.strokeStyle = STYLE.tunnelEdge;
   ctx.lineWidth = 0.4;
