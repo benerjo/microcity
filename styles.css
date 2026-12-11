@@ -134,7 +134,7 @@ kbd {
   text-transform: uppercase; letter-spacing: 1px; color: var(--c-muted);
 }
 .start-menu .race-list .town:first-child { margin-top: 0; }
-.start-menu .race-list .town::after { content: attr(data-count); text-transform: none; letter-spacing: 0; font-weight: normal; }
+.start-menu .race-list .next-tier { margin: 10px 2px 0; font-size: 12px; color: var(--c-muted); }
 .start-menu .medal-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 1.5px solid #1b1b1b; }
 .start-menu button.race { display: flex; align-items: center; gap: 10px; padding: 7px 10px; text-align: left; }
 .start-menu button.race.selected { background: var(--c-control-hi); border-color: #59617a; }

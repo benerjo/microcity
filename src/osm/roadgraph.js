@@ -155,7 +155,7 @@ export function findRoute(graph, from, to, notFirst = -1) {
 }
 
 /** Binary min-heap of (item, priority), duplicates allowed (lazy deletion). */
-function createHeap() {
+export function createHeap() {
   const items = [];
   const prios = [];
   return {

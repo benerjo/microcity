@@ -3,6 +3,19 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## Fixes after M14 (2026-12-11)
+
+- Shortcuts between gates: the route follows one-way streets, the player may drive any
+  street either way; at Europis, turning round at the start reached gate 1 in 134 m
+  instead of 443 m. `race-shortcuts.js` checks every gap on the road graph without
+  one-way and halves it with an extra gate while a road path saves 30 % and 80 m
+  (Europis: a gate at 222 m; Limassol circuit and seafront unchanged). ~2 ms per race.
+- The start menu shows only the races open to the player (list and map pins); one line
+  under the list says how many races of the next tier wait and what opens them.
+- Yellow kerb lines where a dual carriageway becomes one road (two one-way ways and a
+  two-way one in line): no longer cut as at a crossing, the inner lines of the two
+  carriageways no longer cross over the merged road (`world/kerb-clip.js`).
+
 ## M14b — Menu readability and reasons to return (2026-12-11)
 
 From the UI designer review after M13.

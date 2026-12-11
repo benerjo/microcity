@@ -24,6 +24,10 @@ export const ROUTE_CONFIG = {
   minGateHalfM: 6,
   /** Waypoint gates sit this far after the waypoint, on the road leaving the junction. */
   waypointGateOffsetM: 15,
+  /** Shortcuts (race-shortcuts.js): gates are added down to this gap (meters), at most
+   * this many halvings of one gap. */
+  shortcutMinGapM: 50,
+  shortcutDepth: 5,
   /** Roads shorter than this on the route are not used to name it (meters). */
   nameMinM: 150,
 };
@@ -186,12 +190,15 @@ export function pointAt(route, dist, out = { x: 0, y: 0, dirX: 1, dirY: 0, seg: 
 
 /**
  * Checkpoint gates: one at each waypoint after the start, the finish at the end
- * (the start line, for a loop), and fill-ins so no gap exceeds maxGapM.
+ * (the start line, for a loop), and fill-ins so no gap exceeds maxGapM. With
+ * `hasShortcut` (race-shortcuts.js), a gap with a shorter way by road between its gates
+ * gets gates in its middle until no shortcut is left.
  * @param {any} route
  * @param {typeof ROUTE_CONFIG} [config]
+ * @param {((d0: number, d1: number) => boolean) | null} [hasShortcut]
  * @returns {{ dist: number, x: number, y: number, dirX: number, dirY: number, halfWidth: number }[]}
  */
-export function placeCheckpoints(route, config = ROUTE_CONFIG) {
+export function placeCheckpoints(route, config = ROUTE_CONFIG, hasShortcut = null) {
   const marks = route.waypointDist.slice(1, -1)
     .map((d) => Math.min(d + config.waypointGateOffsetM, route.length - config.minGapM))
     .filter((d) => d > 0 && d < route.length);
@@ -207,6 +214,23 @@ export function placeCheckpoints(route, config = ROUTE_CONFIG) {
   }
   // The finish must not sit right after the previous gate.
   if (dists.length > 1 && route.length - dists[dists.length - 2] < config.minGapM) dists.splice(dists.length - 2, 1);
+  if (hasShortcut) {
+    const all = [];
+    const split = (a, b, depth) => {
+      if (depth >= config.shortcutDepth || b - a < 2 * config.shortcutMinGapM || !hasShortcut(a, b)) return;
+      const m = (a + b) / 2;
+      split(a, m, depth + 1);
+      all.push(m);
+      split(m, b, depth + 1);
+    };
+    let prev = 0;
+    for (const d of dists) {
+      split(prev, d, 0);
+      all.push(d);
+      prev = d;
+    }
+    dists.splice(0, dists.length, ...all);
+  }
   return dists.map((dist) => {
     const p = pointAt(route, dist);
     const half = Math.max(config.minGateHalfM, route.widths[p.seg] / 2 + config.gateMarginM);

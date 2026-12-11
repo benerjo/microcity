@@ -17,6 +17,7 @@
  * (render/markings-render.js). Pure (no DOM).
  */
 import { offsetPolyline } from '../core/geometry.js';
+import { isMerge, clipKerb } from './kerb-clip.js';
 
 export const STREET_CONFIG = {
   /** Cyprus drives on the left: signs stand on the driver's left. */
@@ -326,10 +327,15 @@ function layRoads(roads, index, lamps, config, side, arcOf, cutsOf, place, out) 
     // Junction vertices of this road: lamps and kerb lines keep clear of them.
     const cuts = cutsOf.get(r) || [];
     const junctions = [];
+    /** Junction points and the other roads there (kerb lines keep off them). */
+    const near = [];
     for (let k = 0; k < r.nodes.length; k++) {
       const e = index.get(r.nodes[k]);
       if (e && e.arms >= 3) {
         junctions.push(s[k]);
+        for (const a of e.at) if (a.road !== r) near.push({ x: p[2 * k], y: p[2 * k + 1], road: a.road });
+        // A dual carriageway merging into one road: the lines run on, clipped.
+        if (isMerge(e, r, k)) continue;
         const c = crossHalfWidth(e, r) + config.kerbClearM;
         cuts.push([s[k] - c, s[k] + c]);
       }
@@ -358,8 +364,9 @@ function layRoads(roads, index, lamps, config, side, arcOf, cutsOf, place, out) 
       const sub = subPolyline(p, s, a, b);
       for (const e of [1, -1]) {
         const d = e * (r.width / 2 - config.kerbLineInsetM);
-        out.kerbs.push(kerb(offsetPolyline(sub, d), colour));
-        if (kind === 2) out.kerbs.push(kerb(offsetPolyline(sub, d - e * config.doubleGapM), colour));
+        for (const q of clipKerb(offsetPolyline(sub, d), near)) out.kerbs.push(kerb(q, colour));
+        if (kind !== 2) continue;
+        for (const q of clipKerb(offsetPolyline(sub, d - e * config.doubleGapM), near)) out.kerbs.push(kerb(q, colour));
       }
     }
   }

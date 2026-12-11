@@ -31,6 +31,7 @@ import { findRoadSpawn } from '../world/spawn.js';
 import { routeTurns } from './route-turns.js';
 import { trackProgress } from './race-gaps.js';
 import { snapshotTour, restoreRace } from './tour-save.js';
+import { shortcutTest } from './race-shortcuts.js';
 import { rosterFor } from '../ai/rival-roster.js';
 
 /** Owner id of the closed-road barriers in the obstacle grid. */
@@ -189,7 +190,9 @@ export function createRaceSession({
         a.name = routeName(route, def.town);
       }
       const route = a.route;
-      a.checkpoints = placeCheckpoints(route);
+      // Gates against shortcuts: any street, either way (not for tours: no graph).
+      const anyWay = graph ? buildRoadGraph(world.list('roads'), undefined, { undirected: true }) : null;
+      a.checkpoints = placeCheckpoints(route, undefined, anyWay ? shortcutTest(anyWay, route, graph.ids) : null);
       a.turns = routeTurns(route);
       a.start = pointAt(route, 0);
       world.flushObstacles(); // walls around the start must exist before the car lands

@@ -37,10 +37,9 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   `replaceCar` (career car changed: retune in place or a new vehicle); `stop()` back to
   the start menu (the career is kept, `lat`/`lon`/`race` leave the URL).
 - Start menu: `ui/menu.js` (DOM: "Continue" (secondary button), the Races and Free
-  roam tabs with ARIA roles, a key hint per tab, a legend of the pins; the race list
-  grouped by town (the island tour first, open races first, a town's locked races of
-  one tier in one line that the keyboard reaches: its card says what unlocks it, Enter
-  pulses that box); keys Up / Down / W / S, Enter starts, Left / Right / R / F tabs, C
+  roam tabs with ARIA roles, a key hint per tab, a legend of the pins; the races open
+  to the player grouped by town (the island tour first); locked races are not shown,
+  one line under the list says what opens the next tier); keys Up / Down / W / S, Enter starts, Left / Right / R / F tabs, C
   continues, Z island view) over `ui/menu-map.js` (canvas: land, coast and main roads
   drawn by `render/map-render.js`; island view: one pill per town (`drawTownPill`: name
   and a dot per race) instead of its label; a focused race zooms the view (animated
@@ -293,6 +292,14 @@ including default road widths per `highway` value.
   `points`, cumulative distances, road width per segment. Checkpoints: 15 m after each
   waypoint (on the road leaving the junction), the finish at the end (the start line of a
   circuit), fill-ins so no gap exceeds 450 m; gate half-width = road half-width + 3 m.
+  Given a shortcut test, a gap is halved (down to 50 m, 5 times at most) while it has one.
+- `race-shortcuts.js` (pure): the route follows one-way streets and prefers main roads,
+  the player does not have to. `shortcutTest(anyWay, route, ids)` on the road graph built
+  `undirected`: between two route distances, a road path (multi-source Dijkstra from the
+  route vertices around the first point, to those around the second and every road node
+  within 30 m of it) under 0.7× the route distance and saving ≥ 80 m is a shortcut.
+  race-session.js passes it to `placeCheckpoints` (Europis: the start went 443 m round
+  a one-way loop, 134 m back the other way; a gate now sits at 222 m).
   Names from OSM roads (`name:en` first): "first road → last road" for a sprint (roads
   under 150 m ignored), "<longest road> circuit" for a loop.
 - `race.js` (pure): countdown 3 s → running → finished. Each fixed step gets the car's
@@ -530,7 +537,11 @@ including default road widths per `highway` value.
   left kerb (left-hand traffic) of the approach, stop / give-way / signal lines and
   "STOP" text, zebras with beacons, lamps on lit roads every 32 m away from junctions,
   yellow kerb lines (double on primary / secondary) and white motorway edges, cut at
-  junctions and zebras. `cachedStreetLayout` recomputes when the points or roads lists
+  junctions and zebras, except where a dual carriageway merges into a single road
+  (`world/kerb-clip.js`: every arm within 35° of the road's axis): there the lines run
+  on, and near every junction the pieces of a kerb line lying on another road's
+  carriageway are removed (the inner lines of the two carriageways used to cross over
+  the merged road). `cachedStreetLayout` recomputes when the points or roads lists
   change (~4 ms for 1,200 roads); drive-step.js feeds its furniture to the props, and
   ground.js draws its markings after the layer-0 roads (render/markings-render.js).
   Traffic lights cycle (30 s, axes take turns) for the look only: AI cars do not stop.

@@ -1,10 +1,10 @@
 /**
  * Start menu (DOM) over the island map (menu-map.js): "Continue", then two tabs.
- * - Races: the region's races as a list grouped by town (the island tour first, open
- *   races first, a town's locked races of one tier in one line) and on the map; arrows
- *   move through the list, Enter (or the card's button, or a double click) starts the
- *   focused race, whose card (race-card.js) shows on the right; on a locked line the
- *   card tells what unlocks it. The map zooms on the focused race's town (Z: island).
+ * - Races: the races open to the player as a list grouped by town (the island tour
+ *   first) and on the map; locked races are not shown, one line under the list tells
+ *   what opens the next tier. Arrows move through the list, Enter (or the card's button,
+ *   or a double click) starts the focused race, whose card (race-card.js) shows on the
+ *   right. The map zooms on the focused race's town (Z: island).
  * - Free roam: towns, the player's garages and the address search (Nominatim).
  * The career line with "New career" (asks twice) closes the panel.
  *
@@ -12,7 +12,7 @@
  * C continues, Z zooms the map out and back.
  */
 import { createMenuMap } from './menu-map.js';
-import { showRaceCard, drawRoutePreview, pulseLocked } from './race-card.js';
+import { showRaceCard, drawRoutePreview } from './race-card.js';
 
 const KEYS = {
   races: '<kbd>↑</kbd><kbd>↓</kbd> race · <kbd>Enter</kbd> start · <kbd>←</kbd><kbd>→</kbd> tabs · <kbd>Z</kbd> map · <kbd>C</kbd> continue',
@@ -58,12 +58,14 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
   let races = [];
   /** @type {MenuRace | null} */
   let selected = null;
-  /** The race whose card is shown (the selected one, or a locked one pointed at). */
+  /** The race whose card is shown. */
   /** @type {MenuRace | null} */
   let shown = null;
   /** @type {Place | null} */
   let continueAt = null;
   let tab = 'races';
+  /** '' or what opens the next tier (its races are hidden). */
+  let nextTier = '';
   const routes = new Map();
 
   newCareer.textContent = NEW_CAREER;
@@ -138,32 +140,23 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
   }
 
   function start(race) {
-    if (race.card.locked) { pulseLocked(cardEl); return; }
-    if (race.why) return;
+    if (race.card.locked || race.why) return;
     onStart(race.def);
   }
 
-  /**
-   * A list line: one race, or a town's locked races of a tier (its card is the first one's).
-   * @param {MenuRace[]} group
-   */
-  function raceButton(group) {
-    const race = group[0];
+  /** A list line. @param {MenuRace} race */
+  function raceButton(race) {
     const b = /** @type {any} */ (document.createElement('button'));
     b.type = 'button';
     b.className = `race s-${race.card.state}`;
     b.race = race;
-    b.races = group;
-    const locked = race.card.state === 'locked';
-    if (locked) b.setAttribute('aria-disabled', 'true');
+    b.races = [race];
     const badge = race.featured ? '<span class="featured">Start here</span>' : '';
     const medal = race.card.medal ? `<span class="medal-dot m${race.card.medal}"></span>` : '';
     b.innerHTML = `<span class="pin t${race.card.tier}"></span><span class="text"><span class="title"></span>`
       + `<span class="detail"></span></span>${medal}${badge}`;
-    b.querySelector('.title').textContent = locked
-      ? `${group.length} tier-${race.card.tier} race${group.length > 1 ? 's' : ''} locked`
-      : shortTitle(race);
-    b.querySelector('.detail').textContent = locked ? race.card.locked : race.kind;
+    b.querySelector('.title').textContent = shortTitle(race);
+    b.querySelector('.detail').textContent = race.kind;
     b.addEventListener('focus', () => { if (selected !== race) select(race, false); });
     b.addEventListener('click', () => select(race, true));
     b.addEventListener('dblclick', () => start(race));
@@ -176,7 +169,7 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
     return town && race.title.startsWith(`${town} · `) ? race.title.slice(town.length + 3) : race.title;
   }
 
-  /** The list: the tour first, then each town (open races, then its locked ones by tier). */
+  /** The list: the tour first, then each town; the line about the next tier last. */
   function listItems() {
     const towns = [];
     for (const r of races) {
@@ -191,12 +184,14 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
       const h = document.createElement('div');
       h.className = 'town';
       h.textContent = t.name || 'Island tour';
-      const open = t.races.filter((r) => r.card.state !== 'locked');
-      const locked = t.races.filter((r) => r.card.state === 'locked');
-      if (open.length) h.dataset.count = `${open.length} open`;
       out.push(h);
-      for (const r of open) out.push(raceButton([r]));
-      for (const tier of [...new Set(locked.map((r) => r.card.tier))]) out.push(raceButton(locked.filter((r) => r.card.tier === tier)));
+      for (const r of t.races) out.push(raceButton(r));
+    }
+    if (nextTier) {
+      const p = document.createElement('p');
+      p.className = 'next-tier';
+      p.textContent = nextTier;
+      out.push(p);
     }
     return out;
   }
@@ -309,7 +304,13 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
     show(m) {
       open = true;
       el.hidden = false;
-      races = m.races;
+      // Only the races open to the player; the lowest locked tier says how to open it.
+      races = m.races.filter((r) => r.card.state !== 'locked');
+      const locked = m.races.filter((r) => r.card.state === 'locked').sort((a, b) => a.card.tier - b.card.tier);
+      const hidden = locked.filter((r) => r.card.tier === locked[0]?.card.tier).length;
+      nextTier = locked.length
+        ? `${hidden} more tier-${locked[0].card.tier} race${hidden > 1 ? 's' : ''}: ${locked[0].card.locked.charAt(0).toLowerCase()}${locked[0].card.locked.slice(1)}`
+        : '';
       routes.clear();
       map.setSource(m.source);
       map.setGarages(m.homes);
