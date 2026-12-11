@@ -152,6 +152,12 @@ const raceControls = createRaceControls({
   }),
 });
 const camera = createCamera();
+/** The player's zoom settings, on the camera (pause menu). */
+function applyZoom() {
+  camera.zoomRest = settings.zoomRest;
+  camera.zoomFast = settings.zoomFast;
+}
+applyZoom();
 const effects = createEffects();
 const minimap = createMinimap(minimapCanvas);
 const audio = createCarAudio();
@@ -217,6 +223,7 @@ const pause = createPauseMenu({
   },
   bindings,
   defaults: BINDINGS,
+  onZoom: applyZoom,
   onNewCareer() {
     career.reset();
     loader.replaceCar('switch');

@@ -1,5 +1,5 @@
 /**
- * Player settings (volume, mute, key bindings), saved in localStorage. Pure apart from
+ * Player settings (volume, mute, camera zoom, key bindings), saved in localStorage. Pure apart from
  * the injected storage, so it is unit tested with a fake one.
  */
 
@@ -8,11 +8,24 @@ export const SETTINGS_KEY = 'microcity.settings.v1';
 export const SETTINGS_CONFIG = {
   /** Volume step of the pause menu's − / + buttons. */
   volumeStep: 0.1,
+  /** Camera zoom factors (1 = the default view, more = closer): range and menu step. */
+  zoomMin: 0.5,
+  zoomMax: 2.5,
+  zoomStep: 0.1,
 };
 
-/** @returns {{ volume: number, muted: boolean, keys: Record<string, string[]> }} keys: rebound actions only */
+/**
+ * @returns {{ volume: number, muted: boolean, zoomRest: number, zoomFast: number, keys: Record<string, string[]> }}
+ *   zoomRest / zoomFast: camera zoom factors when stopped and at full speed; keys: rebound actions only
+ */
 export function defaultSettings() {
-  return { volume: 0.8, muted: false, keys: {} };
+  return { volume: 0.8, muted: false, zoomRest: 1, zoomFast: 1, keys: {} };
+}
+
+/** A zoom factor within the range, on the step. @param {number} v */
+export function clampZoom(v, config = SETTINGS_CONFIG) {
+  const r = Math.round(v / config.zoomStep) * config.zoomStep;
+  return Math.max(config.zoomMin, Math.min(config.zoomMax, Math.round(r * 100) / 100));
 }
 
 const isCodeList = (v) => Array.isArray(v) && v.length > 0 && v.every((c) => typeof c === 'string' && /^[A-Za-z0-9]+$/.test(c));
@@ -27,6 +40,8 @@ export function createSettings(storage = globalThis.localStorage ?? null) {
     if (saved && typeof saved === 'object') {
       if (Number.isFinite(saved.volume)) data.volume = clamp01(saved.volume);
       if (typeof saved.muted === 'boolean') data.muted = saved.muted;
+      if (Number.isFinite(saved.zoomRest)) data.zoomRest = clampZoom(saved.zoomRest);
+      if (Number.isFinite(saved.zoomFast)) data.zoomFast = clampZoom(saved.zoomFast);
       if (saved.keys && typeof saved.keys === 'object') {
         for (const [action, codes] of Object.entries(saved.keys)) if (isCodeList(codes)) data.keys[action] = codes;
       }
@@ -40,6 +55,17 @@ export function createSettings(storage = globalThis.localStorage ?? null) {
   return {
     get volume() { return data.volume; },
     get muted() { return data.muted; },
+    get zoomRest() { return data.zoomRest; },
+    get zoomFast() { return data.zoomFast; },
+    /**
+     * @param {'zoomRest'|'zoomFast'} which @param {number} v factor, clamped to the range and step
+     * @returns {number} the saved value
+     */
+    setZoom(which, v) {
+      data[which] = clampZoom(v);
+      save();
+      return data[which];
+    },
     /** @param {number} v 0..1, rounded to the step */
     setVolume(v) {
       const step = SETTINGS_CONFIG.volumeStep;

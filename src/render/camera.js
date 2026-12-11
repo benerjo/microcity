@@ -23,6 +23,9 @@ export function createCamera() {
     x: 0,
     y: 0,
     zoom: CAMERA_CONFIG.defaultZoom,
+    /** Player zoom factors (settings): 1 = the views above, 2 = twice as close. */
+    zoomRest: 1,
+    zoomFast: 1,
 
     /** Apply the world transform to a context whose base transform maps CSS pixels. */
     apply(ctx, viewW, viewH) {
@@ -66,7 +69,8 @@ export function createCamera() {
       const f = 1 - Math.exp(-C.followRate * dt);
       this.x += (x + lx - this.x) * f;
       this.y += (y + ly - this.y) * f;
-      const view = C.restView + (C.fastView - C.restView) * Math.min(1, speed / C.fastSpeed);
+      const t = Math.min(1, speed / C.fastSpeed);
+      const view = C.restView / this.zoomRest + (C.fastView / this.zoomFast - C.restView / this.zoomRest) * t;
       const targetZoom = viewH / view;
       this.zoom += (targetZoom - this.zoom) * (1 - Math.exp(-C.zoomRate * dt));
     },
@@ -75,7 +79,7 @@ export function createCamera() {
     snapTo(x, y, viewH) {
       this.x = x;
       this.y = y;
-      this.zoom = viewH / CAMERA_CONFIG.restView;
+      this.zoom = (viewH / CAMERA_CONFIG.restView) * this.zoomRest;
     },
 
     /** Multiply zoom by factor, clamped. */

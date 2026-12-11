@@ -25,6 +25,24 @@ test('settings: defaults, volume steps and clamping, saved and restored', () => 
   assertEqual(again.muted, true);
 });
 
+test('settings: camera zoom factors clamped to the range and step, saved and restored', () => {
+  const storage = memStorage();
+  const a = createSettings(storage);
+  assertEqual(a.zoomRest, 1);
+  assertEqual(a.zoomFast, 1);
+  assertEqual(a.setZoom('zoomRest', 1.34), 1.3);
+  assertEqual(a.setZoom('zoomFast', 9), 2.5, 'max');
+  assertEqual(a.setZoom('zoomFast', 0.62), 0.6);
+  assertEqual(a.setZoom('zoomFast', 0.1), 0.5, 'min');
+  const b = createSettings(storage);
+  assertEqual(b.zoomRest, 1.3);
+  assertEqual(b.zoomFast, 0.5);
+  storage.setItem(SETTINGS_KEY, JSON.stringify({ zoomRest: 'far', zoomFast: 40 }));
+  const c = createSettings(storage);
+  assertEqual(c.zoomRest, 1, 'not a number: default');
+  assertEqual(c.zoomFast, 2.5, 'out of range: clamped');
+});
+
 test('settings: corrupt or missing storage falls back to the defaults', () => {
   const storage = memStorage();
   storage.setItem(SETTINGS_KEY, '{not json');

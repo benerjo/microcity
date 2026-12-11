@@ -1,6 +1,6 @@
 /**
  * Pause menu (DOM): resume, a roadside repair (free driving, damaged car), volume,
- * controls (rebind the driving keys), back to the
+ * camera zoom (stopped and at full speed), controls (rebind the driving keys), back to the
  * start menu, new career (asks twice), credits. Opened with Esc or P while driving; the
  * game is paused while it is open.
  * Keyboard: Tab / Shift+Tab between buttons, Enter to press, Esc or P to resume (Esc in
@@ -19,12 +19,13 @@ address search by Nominatim. Cars, map and sound are drawn and synthesized in co
  *   onQuit: () => void, onNewCareer: () => void,
  *   bindings: Record<string, string[]>, defaults: Record<string, string[]>,
  *   roadside?: { cost: () => number, money: () => number, run: () => string },
- *   race?: { kind: () => '' | 'race' | 'tour', restart: () => void, leave: () => void } }} deps
+ *   race?: { kind: () => '' | 'race' | 'tour', restart: () => void, leave: () => void },
+ *   onZoom?: () => void }} deps onZoom: the zoom settings changed (applied to the camera)
  *   bindings: the object the input reads (changed in place); defaults: core/input.js BINDINGS;
  *   roadside: a mechanic called on the spot (free driving only), cost 0 when not offered;
  *   race: restart / leave the race being driven
  */
-export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bindings, defaults, roadside, race }) {
+export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bindings, defaults, roadside, race, onZoom }) {
   let open = false;
   let confirmReset = false;
   let focusKey = 'resume';
@@ -128,6 +129,23 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
       button('up', '+', () => setVolume(settings.volume + step)),
       button('mute', settings.muted ? 'Sound on' : 'Mute', () => { settings.setMuted(!settings.muted); audio.setMuted(settings.muted); render(); }),
     );
+    const zoomStep = SETTINGS_CONFIG.zoomStep;
+    const zoomRow = (which, name) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const text = document.createElement('span');
+      text.textContent = `${name} ${Math.round(settings[which] * 100)}%`;
+      const set = (v) => { settings.setZoom(which, v); onZoom?.(); render(); };
+      row.append(
+        text,
+        button(`${which}-out`, '−', () => set(settings[which] - zoomStep)),
+        button(`${which}-in`, '+', () => set(settings[which] + zoomStep)),
+      );
+      return row;
+    };
+    const zoomHelp = document.createElement('p');
+    zoomHelp.className = 'credits';
+    zoomHelp.textContent = 'Zoom: + brings the camera closer. Saved on this computer.';
     const credits = document.createElement('p');
     credits.className = 'credits';
     credits.textContent = CREDITS;
@@ -159,6 +177,9 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
       ...repairs,
       ...(status.textContent ? [status] : []),
       volume,
+      zoomRow('zoomRest', 'Zoom when stopped'),
+      zoomRow('zoomFast', 'Zoom at full speed'),
+      zoomHelp,
       button('controls', 'Controls', () => { view = 'controls'; note = ''; focusKey = `key-${Object.keys(REBINDABLE)[0]}`; render(); }),
       button('quit', 'Back to the start menu', () => { close(); onQuit(); }),
       button('reset', confirmReset ? 'Erase my career? Press again to confirm' : 'New career', () => {

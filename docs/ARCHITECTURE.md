@@ -66,7 +66,8 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   The minimap shows the waypoint as a diamond (pinned to the rim when out of view); the
   map opens with 3 km across the screen's short side; the route of the race being driven
   is drawn in yellow; a title and a legend sit in the corners.
-- `ui/settings.js` (pure, storage injected): volume, mute and rebound keys (`keys`:
+- `ui/settings.js` (pure, storage injected): volume, mute, camera zoom factors
+  (`zoomRest`, `zoomFast`: 0.5 to 2.5 in steps of 0.1, 1 = default) and rebound keys (`keys`:
   only the actions that differ from `BINDINGS`) in localStorage
   (`microcity.settings.v1`). main.js builds the bindings object the input reads from
   it; the pause menu's Controls view changes that object in place (`rebind` and
@@ -493,7 +494,10 @@ including default road widths per `highway` value.
 - `camera.js`: `follow()` runs in the render step (it is presentation, and it uses the
   interpolated car pose so it does not jitter). It looks ahead `0.7 s` of velocity (max
   35 m) and zooms from 85 m of visible height at rest to 170 m at 35 m/s: the zoom is set
-  in meters of view, so every screen size sees the same area. Free camera in debug (`C`, `ui/free-camera.js`).
+  in meters of view, so every screen size sees the same area. The player's zoom factors
+  (pause menu: "Zoom when stopped", "Zoom at full speed", saved in the settings) divide
+  those two views (`camera.zoomRest`, `camera.zoomFast`, set by main.js `applyZoom`).
+  Free camera in debug (`C`, `ui/free-camera.js`).
 - `minimap.js`: own canvas (sized by the HUD scale; a size change drops the cache), north up; water, parks, buildings, roads rendered into a
   cache covering 1400 m (re-centered when the 500 m view nears its edge, redrawn at most
   once per second when chunks change), player arrow on top.

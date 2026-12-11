@@ -37,3 +37,13 @@ test('camera: zoom is clamped', () => {
   cam.zoomBy(1e-6);
   assertEqual(cam.zoom, CAMERA_CONFIG.minZoom);
 });
+
+test('camera: the player zoom factors scale the resting and full-speed views', () => {
+  const cam = createCamera();
+  cam.zoomRest = 2;
+  cam.snapTo(0, 0, 850);
+  assertClose(cam.zoom, (850 / CAMERA_CONFIG.restView) * 2, 1e-9, 'stopped: twice as close');
+  cam.zoomFast = 0.5;
+  for (let i = 0; i < 600; i++) cam.follow(0, 0, 100, 0, 850, 1 / 60);
+  assertClose(cam.zoom, (850 / CAMERA_CONFIG.fastView) * 0.5, 1e-3, 'full speed: twice as far');
+});
