@@ -8,6 +8,7 @@ Static site, native ES modules, no build. Everything below runs in the browser.
 deploy: Geofabrik cyprus-latest.osm.pbf ──tools/fetch_region.py──▶ data/regions/cyprus/
                                           (region_extract.py, osm_pbf.py)   region.json + c/<iy>/<ix>.json
                                           (region_tours.py, tours.json)    tours/<id>.json
+                                          (region_races.py, town_races.json) races.json
                                           (region_overview.py)             overview.json
 
 town button / address ──Nominatim (bounded to the island)──▶ lat/lon (origin)
@@ -243,6 +244,25 @@ including default road widths per `highway` value.
   `cyprus` or `fixture:<name>`) and `mode` (`street` or `closed`): 10 on Cyprus (2 per
   big town, 1 in Famagusta and Kyrenia, 5 of each mode) plus the Tour of Cyprus, 2 on
   the Paris fixture. A `tour: true` race lists only its start: its route is pre-computed.
+  `addGeneratedRaces(races, doc, region)` adds the town races of `races.json` (loaded
+  with the region by `app/loader.js`, before any race session or menu) to the map's
+  shared race list, in place, each after the last race of its town; `?race=<id>` of a
+  generated race waits for them.
+- Town races (`tools/region_races.py`, run by `fetch_region.py` after the tours): for each
+  town of `tools/town_races.json` (center, radius, races wanted: type, tier, mode, laps,
+  lap length), the streets within the radius (`region_tours.tour_road`: no service lanes,
+  tracks or pedestrian streets) and 600 seeded tries per race: a sprint is a walk from a
+  straight bit of road near the center (wide roads and going straight preferred, no
+  junction twice, ending at least 45 % of its length from its start); a circuit is a walk
+  of half a lap and the shortest way back avoiding it. Scored on length, turns (3 per km
+  wanted) and road width; starts 350 m from the town's other starts. Written as
+  waypoints every 160 m (and 100 m before the line of a circuit, so the game's last leg
+  arrives the same way): `races.json` (format 1) `{ races: [{ id, region, town, name
+  (town and the longest Latin-named street), type, tier, mode, laps, lengthM,
+  waypoints }] }`. 12 on Cyprus (2 per town: 4 per big town, 3 in Famagusta and
+  Kyrenia); each routed in the browser on the real chunks to within 10 m of its length.
+  Deterministic for the same map data (files read sorted, string seeds); a new extract
+  can move a race a little (ids are kept).
 - Overview (`tools/region_overview.py`, run by `fetch_region.py` after the tours): the
   map screen's `overview.json` (format 1, ~670 KB for Cyprus, loaded on the first opening
   of the map): motorway / trunk / primary / secondary ways (links with their class),
@@ -325,9 +345,14 @@ including default road widths per `highway` value.
   `VEHICLE_TUNING` with upgrades and damage applied (full damage: −25 % top speed and
   acceleration), upgrade cost (share of the model price per level, with a floor), sell
   price (60 % of what was paid, minus repairs), repair cost, `impactDamage(m/s)` (above
-  4 m/s, 1.2 % per m/s: ~18 % for a wall at 72 km/h).
+  4 m/s, 1.2 % per m/s: ~18 % for a wall at 72 km/h). Used models (`wear`: used saloon
+  $2,800 ×0.95, used coupé $13,000 ×0.9) have a tired engine: top speed and acceleration
+  × wear. The starter car is `CARS_CONFIG.starterModel` (the hatchback).
 - `economy.js` (pure, `ECONOMY`): prizes by position for tier 1, multiplied per tier
-  (×2.4, ×5) and again for tours (×6); entry fees per tier; fine per wanted star;
+  (×2.4, ×5) and again for tours (×6); a podium pays at least `typicalRepair` (40 %
+  damage on the tier's car: hatchback, saloon, coupé); the first win of a race pays
+  double once (`winBonus`); entry fees per tier, half in a town where the player owns a
+  property (`entryFee(def, homeTown)`); fine per wanted star;
   `openTier(races, bestPositions)`: tier n + 1 opens after podiums on 2 races of tier n.
   Races carry `tier` in `race-catalog.js` (default 1).
 - `properties.js`: properties for sale per map (`[lat, lon]` on a road, price, capacity);
@@ -337,7 +362,8 @@ including default road widths per `highway` value.
   `{ id, model, upgrades, damage, garage }` (`garage: null` = the car being driven, else
   the property it is parked in), properties, best position per race. Operations (buy a
   property or a car, sell, switch, upgrade, repair (partial when the money is short; ×1.5
-  by the roadside from the pause menu), race fee and prize, fine (at most half the race's
+  by the roadside from the pause menu), race fee (`feeFor`, `homeTown`) and prize
+  (`finishRace` pays the first-win bonus, `winBonus` tells it beforehand), fine (at most half the race's
   first prize, never more than the money: no debt) return ''
   or the reason they are refused, and save. Impact damage is saved by `flush()` (every
   5 s while damaged, on `pagehide`). Fixtures use a throw-away career (no storage).

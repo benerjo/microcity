@@ -5,7 +5,7 @@
  * player what a race pays or why it is locked.
  */
 import { modelOf } from '../gameplay/cars.js';
-import { formatMoney, prizeFor, entryFee, raceTier } from '../gameplay/economy.js';
+import { formatMoney, prizeFor, raceTier } from '../gameplay/economy.js';
 import { createGarage } from './garage.js';
 
 export const CAREER_UI = {
@@ -62,7 +62,11 @@ export function createCareerControls({ career, properties, races, input, flash, 
     }
     if (a.result && a.result !== lastResult) {
       lastResult = a.result;
-      if (!a.result.busted && !a.result.dnf) a.result.prize = career.finishRace(a.def, a.result.position || 1);
+      if (!a.result.busted && !a.result.dnf) {
+        const position = a.result.position || 1;
+        a.result.bonus = career.winBonus(a.def, position);
+        a.result.prize = career.finishRace(a.def, position);
+      }
     }
   }
 
@@ -166,8 +170,10 @@ export function createCareerControls({ career, properties, races, input, flash, 
     raceInfo(def) {
       const why = career.canRace(def, races);
       if (why.startsWith('Locked')) return ` · <b>locked</b> (tier ${raceTier(def)})`;
-      const fee = entryFee(def);
-      return `${fee ? ` · fee ${formatMoney(fee)}` : ''} · win ${formatMoney(prizeFor(def, 1))}`;
+      const fee = career.feeFor(def);
+      const bonus = career.winBonus(def, 1);
+      return `${fee ? ` · fee ${formatMoney(fee)}` : ''} · win ${formatMoney(prizeFor(def, 1) + bonus)}`
+        + (bonus ? ' (first win)' : '');
     },
 
     /** One line for the start menu's race list. */

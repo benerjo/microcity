@@ -6,7 +6,8 @@ Defaults: region "cyprus", out dir data/regions/<region>. The .osm.pbf is kept i
 _data/geofabrik/ and downloaded again only when older than --max-age-h (default 20 h:
 Geofabrik rebuilds extracts daily), checked against Geofabrik's .md5 file. Then
 tools/region_extract.py converts it, and tools/region_tours.py pre-computes the long
-routes of tools/tours.json (tours/<id>.json) and tools/region_overview.py the map screen's
+routes of tools/tours.json (tours/<id>.json), tools/region_races.py the town races of
+tools/town_races.json (races.json) and tools/region_overview.py the map screen's
 overview.json. Used locally and by the deploy workflow.
 """
 import hashlib
@@ -21,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import region_extract  # noqa: E402
 import region_tours  # noqa: E402
+import region_races  # noqa: E402
 import region_overview  # noqa: E402
 
 REGIONS = {
@@ -110,6 +112,10 @@ def main(argv):
         json.dump(region, f, separators=(",", ":"))
     # Long races routed on the whole region (tools/tours.json).
     code = region_tours.main(["region_tours.py", out_dir, name])
+    if code:
+        return code
+    # More races in each town, generated on its streets (tools/town_races.json).
+    code = region_races.main(["region_races.py", out_dir, name])
     if code:
         return code
     # Main roads of the whole region, for the map screen.

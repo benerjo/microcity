@@ -329,6 +329,8 @@ if (debug) {
 (async function boot() {
   const lat = parseFloat(params.get('lat'));
   const lon = parseFloat(params.get('lon'));
+  // A generated town race is known once the region's races.json is read.
+  if (params.has('race') && !races.some((r) => r.id === params.get('race'))) await loader.getSource().catch(() => null);
   const raceDef = races.find((r) => r.id === params.get('race'));
   if (raceDef) {
     raceControls.queue(raceDef);
@@ -359,7 +361,9 @@ function boardContext() {
   return {
     bestPositions: career.bestPositions,
     openTier: career.openTier(races),
-    fee: entryFee,
+    fee: (def) => career.feeFor(def),
+    halfFee: (def) => career.homeTown(def) && entryFee(def) > 0,
+    bonus: (def) => career.winBonus(def, 1),
     prize: prizeFor,
     best: (id) => records.get(id),
   };

@@ -54,6 +54,12 @@ export async function createStaticSource(name, { fetchFn = fetch.bind(globalThis
       if (!r.ok) throw new Error(`overview not built (HTTP ${r.status})`);
       return r.json();
     },
+    /** Town races generated at build time (tools/region_races.py): races.json, or none. */
+    async loadRaces() {
+      const r = await fetchFn(new URL('races.json', base));
+      if (!r.ok) return { races: [] };
+      return r.json();
+    },
     /** A tour's pre-computed route (tools/region_tours.py): tours/<id>.json. */
     async loadTour(id) {
       if (!/^[a-z0-9-]+$/.test(id)) throw new Error(`Invalid tour id "${id}"`);

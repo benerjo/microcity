@@ -3,6 +3,28 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M13 — Career ladder and content (2026-12-11)
+
+- First win of a race pays double, once (the bonus shows on the race card, at the start
+  marker and on the results); then the normal prize.
+- A podium pays at least the repair of 40 % damage on the car of its tier: tier-3 3rd
+  place $3,050 instead of $3,000 (tiers 1 and 2 already paid more).
+- Used cars at the dealer: used saloon $2,800 (sedan, top speed and acceleration ×0.95:
+  still faster than the starter hatchback) and used sports coupé $13,000 (×0.9). The
+  starter car is named in `CARS_CONFIG` (it was "the cheapest model").
+- Properties have a role: races in the town of an owned property cost half the entry
+  fee (the starter lock-up halves Limassol's fees); the card says so; owned garages show
+  on the start menu's map.
+- Town races generated at build time (`tools/region_races.py`, `tools/town_races.json`):
+  12 more races, 4 per big town and 3 in Famagusta and Kyrenia (23 on Cyprus with the
+  tour). Checked by routing each one with the game's own code on the real chunks: all
+  12 route, lengths within 10 m of the generator's (a first version with waypoints every
+  220 m let the game take a 340 m shortcut, and a circuit started on a bend made a
+  U-turn at the line: waypoints every 160 m, one 100 m before the line, starts on
+  straight road). Names from the street driven longest (Latin names only).
+- Deferred to M14: rival difficulty against human laps, traffic lights, the balance
+  pass (they need playtests by a human).
+
 ## M12 — Start menu on the map (2026-12-11)
 
 - The start menu is the island map (land, coast, main roads, towns, drawn like the map

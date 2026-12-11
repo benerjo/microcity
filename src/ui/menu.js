@@ -264,6 +264,7 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
       races = m.races;
       routes.clear();
       map.setSource(m.source);
+      map.setGarages(m.homes);
       map.setPins(races.map((r) => ({ def: r.def, tier: r.card.tier, state: r.card.state, featured: r.featured })));
       list.replaceChildren(...races.map(raceButton));
       $('.tab-races .empty').hidden = races.length > 0;

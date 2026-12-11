@@ -8,7 +8,8 @@
 /**
  * @typedef {{ id: string, region: string, town: string, type: 'sprint'|'circuit',
  *   mode: 'street'|'closed', laps?: number, rivals?: number, waypoints: [number, number][],
- *   tour?: boolean, name?: string, tier?: number }} RaceDef
+ *   tour?: boolean, name?: string, tier?: number, lengthM?: number }} RaceDef
+ * lengthM: length of a generated race (all laps), known at build time
  * mode: street race (police, traffic, wanted level) or closed roads (barriers, spectators)
  * tier: 1 (default), 2 or 3: prize money and entry fee; a tier is unlocked by podiums
  *   in the tier below (economy.js)
@@ -64,6 +65,41 @@ export const RACES = [
  */
 export function racesFor(region, races = RACES) {
   return races.filter((r) => r.region === region);
+}
+
+/**
+ * Add the town races generated at build time (tools/region_races.py, races.json) to a
+ * map's race list, in place: each one after the last race of its town, the known ids
+ * and malformed entries skipped. The list is shared (menu, career, race session), so it
+ * is changed, not replaced.
+ * @param {RaceDef[]} races the map's races @param {{ races?: any[] }} doc @param {string} region
+ * @returns {number} races added
+ */
+export function addGeneratedRaces(races, doc, region) {
+  let added = 0;
+  for (const r of doc?.races || []) {
+    const ok = r && typeof r.id === 'string' && r.region === region && typeof r.town === 'string'
+      && (r.type === 'sprint' || r.type === 'circuit') && (r.mode === 'street' || r.mode === 'closed')
+      && Array.isArray(r.waypoints) && r.waypoints.length >= (r.type === 'circuit' ? 3 : 2)
+      && r.waypoints.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+    if (!ok || races.some((x) => x.id === r.id)) continue;
+    const def = {
+      id: r.id, region, town: r.town, type: r.type, mode: r.mode, tier: Math.max(1, Math.min(3, r.tier | 0 || 1)),
+      laps: Math.max(1, r.laps | 0 || 1), waypoints: r.waypoints,
+      ...(typeof r.name === 'string' ? { name: r.name } : {}),
+      ...(Number.isFinite(r.lengthM) ? { lengthM: r.lengthM } : {}),
+    };
+    let at = races.length;
+    for (let i = races.length - 1; i >= 0; i--) if (races[i].town === r.town) { at = i + 1; break; }
+    if (at === races.length) {
+      // A new town: before the tours (they close the list).
+      const tour = races.findIndex((x) => x.tour);
+      if (tour >= 0) at = tour;
+    }
+    races.splice(at, 0, def);
+    added++;
+  }
+  return added;
 }
 
 /**

@@ -39,9 +39,10 @@ export function approxLength(def, config = BOARD_CONFIG) {
 /**
  * @typedef {{ bestPositions: Record<string, number>, openTier: number,
  *   fee: (def: any) => number, prize: (def: any, position: number) => number,
- *   best: (id: string) => ({ time: number } | null), halfFee?: (def: any) => boolean }} BoardContext
- *   fee: entry fee for this player (discounts included); halfFee: the fee is halved (an
- *   owned property in the race's town)
+ *   best: (id: string) => ({ time: number } | null), halfFee?: (def: any) => boolean,
+ *   bonus?: (def: any) => number }} BoardContext
+ *   fee: entry fee for this player (discounts included); halfFee: the fee is lowered (an
+ *   owned property in the race's town); bonus: what a first win would add
  */
 
 /**
@@ -107,6 +108,7 @@ export function raceCard(def, races, ctx) {
     fee: ctx.fee(def),
     halfFee: !!(ctx.halfFee && ctx.halfFee(def)),
     prizes: [1, 2, 3].map((p) => ctx.prize(def, p)),
+    bonus: ctx.bonus ? ctx.bonus(def) : 0,
     bestTime: best ? best.time : null,
     bestPosition: ctx.bestPositions[def.id] || null,
     locked: state === 'locked' ? unlockText(def, races, ctx) : '',

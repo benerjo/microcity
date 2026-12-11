@@ -8,13 +8,18 @@
 import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
 
 /**
- * @typedef {{ id: string, name: string, type: keyof typeof VEHICLE_TUNING, look: string, price: number }} CarModel
+ * @typedef {{ id: string, name: string, type: keyof typeof VEHICLE_TUNING, look: string, price: number,
+ *   wear?: number }} CarModel
  * type: physics (vehicle-physics.js VEHICLE_TUNING); look: silhouette (render/sprites.js SHAPES)
+ * wear: a used car: top speed and acceleration × wear (a tired engine), cheap to buy
  */
 
 /** @type {CarModel[]} */
 export const CAR_MODELS = [
   { id: 'hatch', name: 'Hatchback', type: 'compact', look: 'hatch', price: 4000 },
+  // Used cars: a cheap first purchase (a saloon for less than a new hatchback).
+  { id: 'used-saloon', name: 'Used saloon', type: 'sedan', look: 'saloon', price: 2800, wear: 0.95 },
+  { id: 'used-coupe', name: 'Used sports coupé', type: 'sports', look: 'coupe', price: 13000, wear: 0.9 },
   { id: 'van', name: 'Panel van', type: 'van', look: 'panel', price: 5000 },
   { id: 'saloon', name: 'Saloon', type: 'sedan', look: 'saloon', price: 14000 },
   { id: 'coupe', name: 'Sports coupé', type: 'sports', look: 'coupe', price: 38000 },
@@ -30,6 +35,8 @@ export const UPGRADES = {
 };
 
 export const CARS_CONFIG = {
+  /** The car of a new career. */
+  starterModel: 'hatch',
   upgradeMax: 3,
   /** Cost of upgrade level 1, 2, 3 as a share of the model price, plus a floor. */
   upgradeShare: [0.12, 0.25, 0.45],
@@ -74,6 +81,9 @@ export function tuningOf(car) {
       if (field !== 'name') t[field] *= 1 + per * level;
     }
   }
+  const wear = modelOf(car.model).wear || 1;
+  t.maxSpeed *= wear;
+  t.accel *= wear;
   const slow = 1 - CARS_CONFIG.damageSlowdown * Math.min(1, Math.max(0, car.damage));
   t.maxSpeed *= slow;
   t.accel *= slow;

@@ -16,6 +16,7 @@ import { createStreetLife } from '../gameplay/street-life.js';
 import { createProps } from '../world/props.js';
 import { createRaceSession } from '../gameplay/race-session.js';
 import { chunkBBox } from '../geo/chunks.js';
+import { addGeneratedRaces } from '../gameplay/race-catalog.js';
 
 /**
  * @param {object} deps
@@ -36,7 +37,15 @@ export function createLoader({ state, config, map, careerControls, camera, groun
 
   function getSource() {
     sourcePromise ||= (async () => {
-      source = map.fixtureName ? createFixtureSource(await loadFixture(map.fixtureName)) : await createStaticSource(map.regionName);
+      const src = map.fixtureName ? createFixtureSource(await loadFixture(map.fixtureName)) : await createStaticSource(map.regionName);
+      if (src.loadRaces) {
+        try {
+          addGeneratedRaces(map.races, await src.loadRaces(), map.regionName);
+        } catch (err) {
+          console.warn('Town races unavailable:', err.message);
+        }
+      }
+      source = src;
       return source;
     })();
     return sourcePromise;

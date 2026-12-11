@@ -2,6 +2,7 @@
  * Race money and progression: prize money by position, entry fees, police fines, and the
  * race tiers unlocked by podiums. Pure (no DOM, no storage).
  */
+import { modelOf, CARS_CONFIG } from './cars.js';
 
 export const ECONOMY = {
   /** Money at the start of a new career. */
@@ -17,6 +18,14 @@ export const ECONOMY = {
   /** A tier is open after podiums (top 3) on this many different races of the tier below. */
   unlockPodiums: 2,
   podium: 3,
+  /** The first win of a race pays this many times its prize (the bonus is paid once). */
+  firstWinFactor: 2,
+  /** A podium pays at least the repair of this much damage on the car of its tier
+   * (finishing on the podium of a hard race never leaves the player poorer). */
+  podiumRepairDamage: 0.4,
+  tierCar: ['hatch', 'hatch', 'saloon', 'coupe'],
+  /** Races in the town of a property the player owns cost this share of the fee. */
+  homeTownFeeShare: 0.5,
   /** Busted: fine per wanted star (at least one star's worth)... */
   finePerStar: 400,
   /** ...at most this share of the race's first prize when busted in a race... */
@@ -39,12 +48,37 @@ export function prizeFor(def, position) {
   if (!position) return 0;
   const base = ECONOMY.prizes[position - 1] || 0;
   const f = ECONOMY.tierFactor[raceTier(def)] * (def.tour ? ECONOMY.tourFactor : 1);
-  return Math.round((base * f) / 50) * 50;
+  const prize = Math.round((base * f) / 50) * 50;
+  return position <= ECONOMY.podium ? Math.max(prize, typicalRepair(def)) : prize;
 }
 
-/** Entry fee of a race. @param {{ tier?: number }} def */
-export function entryFee(def) {
-  return ECONOMY.entryFees[raceTier(def)] || 0;
+/**
+ * Repair of a typical podium's damage on the car of the race's tier (rounded up to 50).
+ * @param {{ tier?: number }} def
+ */
+export function typicalRepair(def) {
+  const model = modelOf(ECONOMY.tierCar[raceTier(def)] || 'hatch');
+  return Math.ceil((model.price * CARS_CONFIG.repairShare * ECONOMY.podiumRepairDamage) / 50) * 50;
+}
+
+/**
+ * One-off bonus of a first win: paid when `position` is 1 and the race was never won.
+ * @param {{ tier?: number, tour?: boolean }} def @param {number | null} position
+ * @param {number | undefined} bestBefore best position before this race
+ */
+export function winBonus(def, position, bestBefore) {
+  if (position !== 1 || bestBefore === 1) return 0;
+  return prizeFor(def, 1) * (ECONOMY.firstWinFactor - 1);
+}
+
+/**
+ * Entry fee of a race; a share of it (`homeTownFeeShare`) in a town where the player
+ * owns a property.
+ * @param {{ tier?: number }} def @param {boolean} [homeTown]
+ */
+export function entryFee(def, homeTown = false) {
+  const fee = ECONOMY.entryFees[raceTier(def)] || 0;
+  return homeTown ? Math.round((fee * ECONOMY.homeTownFeeShare) / 50) * 50 : fee;
 }
 
 /**

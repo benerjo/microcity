@@ -3,7 +3,7 @@ import { createRaceSession, corridorChunks, SESSION_CONFIG } from '../src/gamepl
 import { createRecords } from '../src/gameplay/records.js';
 import { chunksAround } from '../src/geo/chunks.js';
 import { createProjection } from '../src/geo/projection.js';
-import { RACES, racesFor, raceTitle, raceKind } from '../src/gameplay/race-catalog.js';
+import { RACES, racesFor, raceTitle, raceKind, addGeneratedRaces } from '../src/gameplay/race-catalog.js';
 import { createSegmentGrid } from '../src/world/spatial-hash.js';
 
 const ORIGIN = { lat: 35, lon: 33 };
@@ -137,4 +137,24 @@ test('race catalog: menu titles and kinds', () => {
   assertEqual(raceKind(byId('limassol-seafront')), 'Street race · sprint');
   assertEqual(raceKind(byId('cyprus-tour')), 'Street race · island tour, progress saved');
   assertEqual(new Set(RACES.map(raceTitle)).size, RACES.length, 'titles are unique');
+});
+
+test('race catalog: town races generated at build time join the list after their town', () => {
+  const list = [
+    { id: 'a-1', region: 'r', town: 'A', type: 'sprint', mode: 'street', waypoints: [[1, 1], [1, 2]] },
+    { id: 'b-1', region: 'r', town: 'B', type: 'sprint', mode: 'street', waypoints: [[1, 1], [1, 2]] },
+    { id: 'tour', region: 'r', town: 'R', type: 'circuit', mode: 'street', tour: true, waypoints: [[1, 1]] },
+  ];
+  const doc = { races: [
+    { id: 'a-circuit-1', region: 'r', town: 'A', name: 'A · Main street', type: 'circuit', tier: 2, mode: 'closed', laps: 2, lengthM: 3600, waypoints: [[1, 1], [1, 2], [2, 2]] },
+    { id: 'c-sprint-1', region: 'r', town: 'C', type: 'sprint', tier: 1, mode: 'street', waypoints: [[1, 1], [1, 2]] },
+    { id: 'a-1', region: 'r', town: 'A', type: 'sprint', mode: 'street', waypoints: [[1, 1], [1, 2]] },
+    { id: 'bad', region: 'r', town: 'A', type: 'drift', mode: 'street', waypoints: [[1, 1], [1, 2]] },
+    { id: 'other', region: 'elsewhere', town: 'A', type: 'sprint', mode: 'street', waypoints: [[1, 1], [1, 2]] },
+  ] };
+  assertEqual(addGeneratedRaces(list, doc, 'r'), 2);
+  assertEqual(list.map((r) => r.id).join(), 'a-1,a-circuit-1,b-1,c-sprint-1,tour');
+  assertEqual(raceTitle(list[1]), 'A · Main street');
+  assertEqual(list[1].lengthM, 3600);
+  assertEqual(addGeneratedRaces(list, null, 'r'), 0);
 });

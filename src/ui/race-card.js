@@ -39,6 +39,7 @@ export function showRaceCard(el, race, onStart) {
     <canvas class="preview"></canvas>
     ${row('Entry fee', fee)}
     ${row('Prizes', c.prizes.map((p, i) => `<span class="prize">${place(i + 1)} ${formatMoney(p)}</span>`).join(' '))}
+    ${c.bonus ? row('First win', `<span class="prize">+${formatMoney(c.bonus)} bonus</span>`) : ''}
     ${row('Your best', best)}
     <div class="rivals"><span>Rivals</span><ul>${c.rivals.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>
     ${c.locked ? `<div class="locked">${esc(c.locked)}</div>` : ''}

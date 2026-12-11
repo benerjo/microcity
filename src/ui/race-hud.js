@@ -118,7 +118,8 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
           ? `<div class="record">New record!${r.previous !== null ? ` (was ${formatTime(r.previous)})` : ''}</div>`
           : `<div>Best: ${formatTime(r.previous)}</div>`;
         const place = a.standings.length > 1 ? `<div class="pos">${ordinal(r.position)} place</div>` : '';
-        const prize = r.prize ? `<div class="money">Prize ${money(r.prize)}</div>` : '';
+        const prize = r.prize
+          ? `<div class="money">Prize ${money(r.prize)}${r.bonus ? ` <small>(incl. first-win bonus ${money(r.bonus)})</small>` : ''}</div>` : '';
         set(els.results, `<div class="name">${escape(a.name)}</div>${place}<div class="time">${formatTime(r.time)}</div>${prize}${record}${laps}`
           + standingsTable(a) + actions('Race again'));
       } else set(els.results, '');

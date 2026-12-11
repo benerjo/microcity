@@ -1,6 +1,6 @@
 /**
  * The island map behind the start menu (canvas): land, coast and main roads of the
- * region (map-render.js), its towns, a pin per race (tier color, state ring, focus ring)
+ * region (map-render.js), its towns, the player's garages, a pin per race (tier color, state ring, focus ring)
  * and the route of the focused race. The view fits the region into the screen space
  * left free by the menu panels.
  */
@@ -139,6 +139,14 @@ export function createMenuMap({ canvas }) {
         data.route = { points: pts, loop: route.loop };
       }
       draw();
+    },
+
+    /**
+     * The player's garages (green houses: races in their town cost half the fee).
+     * @param {{ lat: number, lon: number, label: string }[]} list
+     */
+    setGarages(list) {
+      data.pois = list.map((g) => ({ kind: 'garage', mine: true, label: g.label, ...projection.toWorld(g.lat, g.lon) }));
     },
 
     /** Screen space taken by the menu panels on the left and right (px). */

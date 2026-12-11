@@ -8,15 +8,14 @@
  * Operations return '' or the reason they were refused.
  */
 import { CAR_MODELS, UPGRADES, CARS_CONFIG, modelOf, noUpgrades, upgradeCost, sellPrice, repairCost, impactDamage, tuningOf } from './cars.js';
-import { ECONOMY, prizeFor, entryFee, fineFor, openTier, raceTier } from './economy.js';
+import { ECONOMY, prizeFor, entryFee, fineFor, openTier, raceTier, winBonus } from './economy.js';
 import { propertyOf, PROPERTIES, starterProperties } from './properties.js';
 
 export const CAREER_KEY = 'microcity.career.v1';
 
-/** A new career: the starter car (the cheapest model), the starting money, the free
- * starter garage. */
+/** A new career: the starter car, the starting money, the free starter garage. */
 export function newCareer() {
-  const starter = CAR_MODELS.reduce((a, b) => (b.price < a.price ? b : a));
+  const starter = modelOf(CARS_CONFIG.starterModel);
   return {
     version: 1,
     money: ECONOMY.startMoney,
@@ -185,29 +184,45 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       return openTier(races, data.bestPositions);
     },
 
+    /** Does the player own a property in the race's town (lower entry fee)? */
+    homeTown(def) {
+      return properties.some((p) => p.town === def.town && p.region === def.region && owned(p.id));
+    },
+
+    /** Entry fee of a race for this player (lower in the town of an owned property). */
+    feeFor(def) {
+      return entryFee(def, this.homeTown(def));
+    },
+
     /** '' or why the race cannot start (locked tier, entry fee). */
     canRace(def, races) {
       if (raceTier(def) > this.openTier(races)) {
         return `Locked: podium ${ECONOMY.unlockPodiums} tier-${raceTier(def) - 1} races first`;
       }
-      const fee = entryFee(def);
+      const fee = this.feeFor(def);
       return fee > data.money ? `Entry fee $${fee}: not enough money` : '';
     },
 
     /** Pay the entry fee of a race being started. */
     payEntry(def) {
-      const fee = entryFee(def);
+      const fee = this.feeFor(def);
       data.money -= fee;
       save();
       return fee;
     },
 
+    /** First-win bonus that a finish at `position` would pay now. */
+    winBonus(def, position) {
+      return winBonus(def, position, data.bestPositions[def.id]);
+    },
+
     /**
-     * A race was finished at `position` (null: busted): prize money, best position.
-     * @returns {number} prize paid
+     * A race was finished at `position` (null: busted): prize money with the first-win
+     * bonus, best position.
+     * @returns {number} money paid
      */
     finishRace(def, position) {
-      const prize = prizeFor(def, position);
+      const prize = prizeFor(def, position) + this.winBonus(def, position);
       data.money += prize;
       data.earned += prize;
       if (position && position < (data.bestPositions[def.id] || Infinity)) data.bestPositions[def.id] = position;
