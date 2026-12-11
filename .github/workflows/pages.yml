@@ -24,12 +24,14 @@ jobs:
       - name: Run in-browser tests (headless Chrome)
         run: python3 tools/run_tests.py --browser google-chrome
 
-  deploy:
+  # Build and deploy are separate jobs (GitHub's own layout): deploy-pages looks the
+  # artifact up once, without retrying, and the artifact list can lag a second behind
+  # the upload; a new job starts well after that. A "Re-run failed jobs" then only
+  # re-runs the deploy, with the one artifact of the build (re-running a single job that
+  # uploads and deploys finds two artifacts and fails).
+  build:
     needs: test
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       # Game files go under _site/v/<version>/ so each release has new URLs (no stale cache).
@@ -51,5 +53,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5

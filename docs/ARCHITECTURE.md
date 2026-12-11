@@ -535,6 +535,14 @@ one. Relative imports between modules keep working inside the versioned folder.
   (Geofabrik extract cached per day with `actions/cache`). The data sits outside the
   versioned folder: releases share it, and `createStaticSource` resolves it relative to
   the page. ~37 600 files, 331 MB (144 MB gzip) on GitHub Pages (1 GB site limit).
+- Jobs: `test` → `build` (site, map data, `upload-pages-artifact`) → `deploy`
+  (`deploy-pages`). Build and deploy are separate jobs: deploy-pages looks the artifact
+  up once, without retrying, and the artifact list can lag the upload (4 deploys of 25
+  failed with "No artifacts named github-pages" when both ran in one job). A failed
+  deploy can be re-run alone ("Re-run failed jobs"); re-running a job that uploads again
+  fails on two artifacts. GitHub's own file sync took 14 s to 3 min, once over the
+  action's fixed 10 min limit (37 600 files): if it recurs, pack the chunks into fewer
+  files.
 
 ## Performance budget
 
