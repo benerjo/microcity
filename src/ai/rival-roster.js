@@ -4,7 +4,7 @@
  * the player meets them again and the start menu can show who races there.
  * Pure (no DOM).
  */
-import { modelOf } from '../gameplay/cars.js';
+import { modelOf, tuningOf, noUpgrades } from '../gameplay/cars.js';
 
 /** Driving styles: skill before the tier factor (ai/rivals.js RIVAL_CONFIG.tierSkill). */
 export const STYLES = {
@@ -55,7 +55,7 @@ function hash(s) {
 
 /**
  * The drivers of a race: `count` distinct drivers of its tier, the fastest first (they
- * start at the front of the grid).
+ * start at the front of the grid): skill × the car's top speed.
  * @param {{ id: string, tier?: number }} def @param {number} count
  * @returns {{ name: string, model: string, modelName: string, type: string, look: string,
  *   style: string, skill: number }[]}
@@ -75,9 +75,11 @@ export function rosterFor(def, count, roster = ROSTER) {
   return picked
     .map((d) => {
       const m = modelOf(d.model);
-      return { name: d.name, model: d.model, modelName: m.name, type: m.type, look: m.look, style: d.style, skill: STYLES[d.style].skill };
+      const skill = STYLES[d.style].skill;
+      const pace = skill * tuningOf({ model: d.model, upgrades: noUpgrades(), damage: 0 }).maxSpeed;
+      return { name: d.name, model: d.model, modelName: m.name, type: m.type, look: m.look, style: d.style, skill, pace };
     })
-    .sort((a, b) => b.skill - a.skill);
+    .sort((a, b) => b.pace - a.pace);
 }
 
 /** "Andreas (saloon, aggressive)". @param {{ name: string, modelName: string, style: string }} d */

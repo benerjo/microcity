@@ -1,6 +1,6 @@
 import { test, assert, assertEqual, assertClose } from './runner.js';
 import { CAR_MODELS, UPGRADES, tuningOf, noUpgrades, upgradeCost, carValue, sellPrice, repairCost, impactDamage, CARS_CONFIG, modelOf } from '../src/gameplay/cars.js';
-import { prizeFor, entryFee, fineFor, openTier, formatMoney, ECONOMY, winBonus, typicalRepair } from '../src/gameplay/economy.js';
+import { prizeFor, entryFee, fineFor, openTier, formatMoney, ECONOMY, winBonus, typicalRepair, unlockNeed } from '../src/gameplay/economy.js';
 import { createCareer, newCareer, CAREER_KEY } from '../src/gameplay/career.js';
 import { PROPERTIES, propertiesFor } from '../src/gameplay/properties.js';
 import { VEHICLE_TUNING } from '../src/entities/vehicle-physics.js';
@@ -28,23 +28,26 @@ test('cars: every model has a vehicle type; upgrades and damage change the tunin
 });
 
 test('cars: prices of upgrades, selling and repairs', () => {
-  assertEqual(upgradeCost('hatch', 0), 600, 'floor for a cheap car');
-  assertEqual(upgradeCost('coupe', 2), Math.round((38000 * 0.45) / 100) * 100);
+  assertEqual(upgradeCost('hatch', 0), CARS_CONFIG.upgradeMin[0], 'floor for a cheap car');
+  assertEqual(upgradeCost('coupe', 2), Math.round((38000 * CARS_CONFIG.upgradeShare[2]) / 100) * 100);
+  assert(upgradeCost('hatch', 0) <= ECONOMY.prizes[2], 'a first upgrade costs about a tier-1 podium');
   assertEqual(upgradeCost('hatch', CARS_CONFIG.upgradeMax), null);
   const car = { model: 'saloon', upgrades: { ...noUpgrades(), brakes: 2 }, damage: 0 };
-  assertEqual(carValue(car), 14000 + upgradeCost('saloon', 0) + upgradeCost('saloon', 1));
+  assertEqual(carValue(car), modelOf('saloon').price + upgradeCost('saloon', 0) + upgradeCost('saloon', 1));
   assertEqual(sellPrice(car), Math.round((carValue(car) * 0.6) / 100) * 100);
   assertEqual(repairCost(car), 0);
   car.damage = 0.5;
   assert(repairCost(car) > 0 && sellPrice(car) < Math.round((carValue(car) * 0.6) / 100) * 100, 'damage costs');
   assertEqual(impactDamage(3), 0, 'small knocks are free');
+  assertClose(impactDamage(20, 'van'), impactDamage(20) * modelOf('van').damageFactor, 1e-12, 'a van takes less damage');
   assert(impactDamage(20) > impactDamage(10), 'harder hits, more damage');
 });
 
 test('economy: prizes by tier and position, fees, fines, money format', () => {
   assertEqual(prizeFor({ tier: 1 }, 1), ECONOMY.prizes[0]);
   assertEqual(prizeFor({}, 4), ECONOMY.prizes[3], 'tier 1 by default');
-  assertEqual(prizeFor({ tier: 1 }, 5), 0, 'no prize past the list');
+  assertEqual(prizeFor({ tier: 1 }, ECONOMY.prizes.length + 1), 0, 'no prize past the list');
+  assertEqual(prizeFor({ tier: 1 }, 1, true), Math.round((ECONOMY.prizes[0] * ECONOMY.homeTownPrizeFactor) / 50) * 50, 'more in a home town');
   assertEqual(prizeFor({ tier: 1 }, null), 0, 'busted');
   assert(prizeFor({ tier: 3 }, 1) > prizeFor({ tier: 2 }, 1) && prizeFor({ tier: 2 }, 1) > prizeFor({ tier: 1 }, 1));
   assert(prizeFor({ tier: 3, tour: true }, 1) > prizeFor({ tier: 3 }, 1) * 3, 'tours pay more');
@@ -65,9 +68,14 @@ test('economy: tiers open with podiums in the tier below', () => {
   const t1 = races.filter((r) => (r.tier || 1) === 1).map((r) => r.id);
   const t2 = races.filter((r) => r.tier === 2).map((r) => r.id);
   assert(t1.length >= 2 && t2.length >= 2 && races.some((r) => r.tier === 3), 'three tiers on Cyprus');
-  assertEqual(openTier(races, { [t1[0]]: 1, [t1[1]]: 4 }), 1, 'a 4th place is no podium');
-  assertEqual(openTier(races, { [t1[0]]: 1, [t1[1]]: 3 }), 2);
-  assertEqual(openTier(races, { [t1[0]]: 1, [t1[1]]: 3, [t2[0]]: 2, [t2[1]]: 1 }), 3);
+  assertEqual(unlockNeed(races, 2), 3);
+  assertEqual(unlockNeed(races, 3), 4);
+  assertEqual(openTier(races, { [t1[0]]: 1, [t1[1]]: 3, [t1[2]]: 4 }), 1, 'a 4th place is no podium');
+  const three = { [t1[0]]: 1, [t1[1]]: 3, [t1[2]]: 2 };
+  assertEqual(openTier(races, three), 2);
+  assertEqual(openTier(races, { ...three, [t2[0]]: 2, [t2[1]]: 1, [t2[2]]: 3 }), 2, 'three tier-2 podiums are not enough');
+  assertEqual(openTier(races, { ...three, [t2[0]]: 2, [t2[1]]: 1, [t2[2]]: 3, [t2[3]]: 3 }), 3);
+  assertEqual(unlockNeed([{ tier: 1 }, { tier: 2 }], 2), 1, 'never more than the races of the tier');
   assertEqual(openTier(racesFor('fixture:paris-small'), {}), 1, 'one tier only');
 });
 
@@ -83,17 +91,17 @@ test('career: buy a garage, buy and switch cars, upgrade, repair, sell; saved', 
   const c = createCareer(store);
   assertEqual(c.money, ECONOMY.startMoney);
   assertEqual(c.current.model, 'hatch', 'the cheapest model to start');
-  assertEqual(c.buyProperty('famagusta-lockup').startsWith('Not enough money'), true);
+  assertEqual(c.buyProperty('larnaca-garage').startsWith('Not enough money'), true);
   c.finishRace({ tier: 3, tour: true, id: 'cyprus-tour' }, 1); // a big prize
-  assertEqual(c.buyProperty('famagusta-lockup'), '');
-  assertEqual(c.buyProperty('famagusta-lockup'), 'Already yours');
-  assertEqual(c.space('famagusta-lockup'), 2);
-  assertEqual(c.buyCar('saloon', 'famagusta-lockup'), '');
-  assertEqual(c.space('famagusta-lockup'), 1);
+  assertEqual(c.buyProperty('larnaca-garage'), '');
+  assertEqual(c.buyProperty('larnaca-garage'), 'Already yours');
+  assertEqual(c.space('larnaca-garage'), 2);
+  assertEqual(c.buyCar('saloon', 'larnaca-garage'), '');
+  assertEqual(c.space('larnaca-garage'), 1);
   const saloon = c.cars.find((car) => car.model === 'saloon');
   assertEqual(c.switchTo(saloon.id), '');
   assertEqual(c.current.model, 'saloon');
-  assertEqual(c.carsIn('famagusta-lockup')[0].model, 'hatch', 'the hatchback parked instead');
+  assertEqual(c.carsIn('larnaca-garage')[0].model, 'hatch', 'the hatchback parked instead');
   assertEqual(c.sellCar(c.current.id), 'You are driving it');
   const before = c.money;
   assertEqual(c.upgrade('engine'), '');
@@ -106,7 +114,7 @@ test('career: buy a garage, buy and switch cars, upgrade, repair, sell; saved', 
   assert(c.current.damage > 0);
   assertEqual(c.repair(), '');
   assertEqual(c.current.damage, 0);
-  const hatch = c.carsIn('famagusta-lockup')[0];
+  const hatch = c.carsIn('larnaca-garage')[0];
   const m = c.money;
   assertEqual(c.sellCar(hatch.id), '');
   assertEqual(c.money, m + sellPrice(hatch));
@@ -114,7 +122,7 @@ test('career: buy a garage, buy and switch cars, upgrade, repair, sell; saved', 
   const again = createCareer(store);
   assertEqual(again.current.model, 'saloon');
   assertEqual(again.current.upgrades.engine, 1);
-  assertEqual(again.properties.join(), 'limassol-starter,famagusta-lockup');
+  assertEqual(again.properties.join(), 'limassol-starter,larnaca-garage');
   assertEqual(again.money, c.money);
   assert(store.mem.has(CAREER_KEY));
 });
@@ -126,10 +134,12 @@ test('career: races pay prizes and fees, keep the best position; fines; locked t
   const t2 = races.find((r) => r.tier === 2);
   assert(c.canRace(t2, races).startsWith('Locked'), 'tier 2 locked');
   assertEqual(c.canRace(t1[0], races), '');
-  assertEqual(c.finishRace(t1[0], 2), ECONOMY.prizes[1]);
-  assertEqual(c.finishRace(t1[0], 3), ECONOMY.prizes[2]);
+  assertEqual(c.finishRace(t1[0], 2), prizeFor(t1[0], 2, c.homeTown(t1[0])));
+  assertEqual(c.finishRace(t1[0], 3), prizeFor(t1[0], 3, c.homeTown(t1[0])));
   assertEqual(c.bestPositions[t1[0].id], 2, 'best position kept');
   c.finishRace(t1[1], 1);
+  assert(c.canRace(t2, races).startsWith('Locked: podium 3'), 'two podiums are not enough');
+  c.finishRace(t1[2], 3);
   assertEqual(c.canRace(t2, races), '', 'tier 2 open');
   const m = c.money;
   // The starter garage is in Limassol: its races cost half the fee.
@@ -153,7 +163,7 @@ test('career: a broken save starts a new career', () => {
 test('career: a wrecked starter car can be repaired, partly when money is short', () => {
   const store = memStorage();
   const c = createCareer(store);
-  c.damage(100);
+  c.damage(200);
   assertEqual(c.current.damage, 1);
   assertEqual(repairCost(c.current), Math.round(modelOf('hatch').price * CARS_CONFIG.repairShare / 10) * 10, 'no floor: a share of the price');
   assertEqual(c.roadsideRepairCost, Math.round(repairCost(c.current) * CARS_CONFIG.roadsideMarkup));
@@ -163,7 +173,7 @@ test('career: a wrecked starter car can be repaired, partly when money is short'
   c.busted(5);
   assertEqual(c.money, 0, 'the fine took everything, no debt');
   assertEqual(c.repair(CARS_CONFIG.roadsideMarkup), 'No money for repairs');
-  c.finishRace({ tier: 1 }, 4); // $250
+  c.finishRace({ tier: 1 }, 4); // $350
   assertEqual(c.repair(CARS_CONFIG.roadsideMarkup), '');
   assertEqual(c.money, 0);
   assert(c.current.damage > 0 && c.current.damage < 1, `partly repaired: ${c.current.damage}`);
@@ -194,8 +204,10 @@ test('career: the last place driven is saved for "Continue"', () => {
 
 test('economy: first win bonus once, podium pays a typical repair, half fee in a home town', () => {
   const t1 = { id: 'x', tier: 1 };
-  assertEqual(winBonus(t1, 1, undefined), prizeFor(t1, 1));
-  assertEqual(winBonus(t1, 1, 2), prizeFor(t1, 1), 'won before? no: a 2nd place before');
+  const bonus = Math.round((prizeFor(t1, 1) * (ECONOMY.firstWinFactor - 1)) / 50) * 50;
+  assert(bonus > 0);
+  assertEqual(winBonus(t1, 1, undefined), bonus);
+  assertEqual(winBonus(t1, 1, 2), bonus, 'won before? no: a 2nd place before');
   assertEqual(winBonus(t1, 1, 1), 0, 'already won');
   assertEqual(winBonus(t1, 2, undefined), 0);
   const t3 = { tier: 3 };
@@ -205,16 +217,24 @@ test('economy: first win bonus once, podium pays a typical repair, half fee in a
   const c = createCareer(memStorage());
   const race = { id: 'fixture-marais', region: 'fixture:paris-small', town: 'Marais', tier: 1 };
   const before = c.money;
-  assertEqual(c.finishRace(race, 1), 2 * prizeFor(race, 1), 'first win: double');
+  assertEqual(c.finishRace(race, 1), prizeFor(race, 1) + bonus, 'first win: with the bonus');
   assertEqual(c.finishRace(race, 1), prizeFor(race, 1), 'then the normal prize');
-  assertEqual(c.money, before + 3 * prizeFor(race, 1));
+  assertEqual(c.money, before + 2 * prizeFor(race, 1) + bonus);
+  const home = { id: 'y', region: 'cyprus', town: 'Limassol', tier: 1 };
+  assertEqual(c.prizeFor(home, 2), prizeFor(home, 2, true), 'the starter garage makes Limassol a home town');
+  assert(c.prizeFor(home, 2) > prizeFor(home, 2));
 });
 
-test('cars: a used saloon is a cheap first purchase, a bit slower than new; the starter stays the hatchback', () => {
+test('cars: the ladder: each step faster and dearer than the one before; the starter stays the hatchback', () => {
   const used = modelOf('used-saloon');
-  assert(used.price <= 3000 && used.price >= 2000);
   const t = tuningOf({ model: 'used-saloon', upgrades: noUpgrades(), damage: 0 });
   assertClose(t.maxSpeed, VEHICLE_TUNING.sedan.maxSpeed * used.wear, 1e-9);
-  assert(t.maxSpeed > VEHICLE_TUNING.compact.maxSpeed, 'still faster than the starter');
+  const ladder = ['hatch', 'used-saloon', 'saloon', 'used-coupe', 'coupe'];
+  for (let i = 1; i < ladder.length; i++) {
+    const [a, b] = [ladder[i - 1], ladder[i]].map((id) => tuningOf({ model: id, upgrades: noUpgrades(), damage: 0 }));
+    assert(b.maxSpeed > a.maxSpeed && b.accel > a.accel, `${ladder[i]} faster than ${ladder[i - 1]}`);
+    assert(modelOf(ladder[i]).price > modelOf(ladder[i - 1]).price, `${ladder[i]} dearer`);
+  }
+  assert(modelOf('van').price < modelOf('hatch').price, 'the van is the cheap one');
   assertEqual(newCareer().cars[0].model, 'hatch');
 });

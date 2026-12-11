@@ -14,11 +14,12 @@
 /** @type {Property[]} */
 export const PROPERTIES = [
   { id: 'limassol-starter', region: 'cyprus', town: 'Limassol', name: 'Starter lock-up', lat: 34.67198, lon: 33.04062, price: 0, capacity: 1, starter: true },
-  { id: 'famagusta-lockup', region: 'cyprus', town: 'Famagusta', name: 'Old town lock-up', lat: 35.12511, lon: 33.94109, price: 8000, capacity: 2 },
-  { id: 'kyrenia-garage', region: 'cyprus', town: 'Kyrenia', name: 'Harbour garage', lat: 35.34000, lon: 33.31909, price: 12000, capacity: 2 },
-  { id: 'larnaca-garage', region: 'cyprus', town: 'Larnaca', name: 'Stasinou garage', lat: 34.91700, lon: 33.63592, price: 15000, capacity: 3 },
-  { id: 'paphos-workshop', region: 'cyprus', town: 'Paphos', name: 'Workshop', lat: 34.75697, lon: 32.41306, price: 18000, capacity: 3 },
-  { id: 'nicosia-garage', region: 'cyprus', town: 'Nicosia', name: 'Tylliria Square garage', lat: 35.17267, lon: 33.36497, price: 26000, capacity: 4 },
+  // Cheapest where the tier-1 races are (a home town: half fees, more prize money).
+  { id: 'larnaca-garage', region: 'cyprus', town: 'Larnaca', name: 'Stasinou garage', lat: 34.91700, lon: 33.63592, price: 8000, capacity: 2 },
+  { id: 'paphos-workshop', region: 'cyprus', town: 'Paphos', name: 'Workshop', lat: 34.75697, lon: 32.41306, price: 10000, capacity: 2 },
+  { id: 'famagusta-lockup', region: 'cyprus', town: 'Famagusta', name: 'Old town lock-up', lat: 35.12511, lon: 33.94109, price: 15000, capacity: 3 },
+  { id: 'nicosia-garage', region: 'cyprus', town: 'Nicosia', name: 'Tylliria Square garage', lat: 35.17267, lon: 33.36497, price: 18000, capacity: 3 },
+  { id: 'kyrenia-garage', region: 'cyprus', town: 'Kyrenia', name: 'Harbour garage', lat: 35.34000, lon: 33.31909, price: 20000, capacity: 4 },
   { id: 'limassol-villa', region: 'cyprus', town: 'Limassol', name: 'Seaside villa', lat: 34.67498, lon: 33.04416, price: 34000, capacity: 5 },
   // Test fixture (Paris, Marais)
   { id: 'fixture-garage', region: 'fixture:paris-small', town: 'Marais', name: 'Marais garage', lat: 48.85583, lon: 2.36850, price: 3000, capacity: 2 },

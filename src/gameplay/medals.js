@@ -1,0 +1,79 @@
+/**
+ * Medals: gold, silver and bronze target times per race, a reason to race a won race
+ * again. The targets come from the race's real route: the ideal time of the car of its
+ * tier (economy.js ECONOMY.tierCar) driven on the AI's corner model (ai/driver.js
+ * speedProfile), times a factor per medal. A better medal pays a one-off reward.
+ * Tours have no medals. Pure (no DOM).
+ */
+import { speedProfile, profileSpeedAt } from '../ai/driver.js';
+import { tuningOf, noUpgrades } from './cars.js';
+import { ECONOMY, raceTier } from './economy.js';
+
+export const MEDALS = {
+  /** Target = ideal time × factor (index 0 = gold, 1 = silver, 2 = bronze). */
+  factors: [1.1, 1.2, 1.35],
+  names: ['gold', 'silver', 'bronze'],
+  /** One-off reward of a medal (× the tier's prize factor), paid when first reached. */
+  rewards: [2000, 1000, 500],
+  /** Lateral acceleration in corners at grip 10 (m/s², as the AI's), braking share. */
+  latAccel: 9,
+  brakeShare: 0.8,
+  /** Integration step (m). */
+  stepM: 2,
+};
+
+/**
+ * Ideal time (s) of a car on a route from a standing start: the corner speed profile,
+ * accelerating as the car can between corners.
+ * @param {any} route race-route.js route (cum, loop) @param {number} laps
+ * @param {{ maxSpeed: number, accel: number, brake: number, grip: number }} t car tuning
+ */
+export function idealTime(route, laps, t, config = MEDALS) {
+  const brake = t.brake * config.brakeShare;
+  const profile = speedProfile(route, { latAccel: (config.latAccel * t.grip) / 10, brake, maxSpeed: t.maxSpeed });
+  const total = route.length * (route.loop ? laps : 1);
+  let v = 0, time = 0;
+  for (let d = 0; d < total; d += config.stepM) {
+    const ds = Math.min(config.stepM, total - d);
+    const at = route.loop ? (d + ds) % route.length : Math.min(route.length, d + ds);
+    const a = t.accel * Math.max(0, 1 - v / t.maxSpeed);
+    const next = Math.max(1, Math.min(profileSpeedAt(route, profile, at, brake), Math.sqrt(v * v + 2 * a * ds)));
+    time += (2 * ds) / (v + next);
+    v = next;
+  }
+  return time;
+}
+
+/**
+ * Gold, silver and bronze target times of a race (seconds, rounded to 0.1), or null for a tour.
+ * @param {{ tier?: number, tour?: boolean }} def @param {any} route @param {number} laps
+ * @returns {number[] | null}
+ */
+export function medalTargets(def, route, laps, config = MEDALS) {
+  if (def.tour || !route || !route.length) return null;
+  const model = ECONOMY.tierCar[raceTier(def)] || 'hatch';
+  const ideal = idealTime(route, laps, tuningOf({ model, upgrades: noUpgrades(), damage: 0 }), config);
+  return config.factors.map((f) => Math.round(ideal * f * 10) / 10);
+}
+
+/**
+ * Medal of a finishing time: 1 gold, 2 silver, 3 bronze, 0 none.
+ * @param {number} time @param {number[] | null | undefined} targets
+ */
+export function medalFor(time, targets) {
+  if (!targets) return 0;
+  const i = targets.findIndex((t) => time <= t);
+  return i < 0 ? 0 : i + 1;
+}
+
+/**
+ * Reward for reaching `medal` on a race where the best medal so far is `before` (0: none):
+ * the rewards of every medal level newly reached.
+ * @param {{ tier?: number }} def @param {number} medal @param {number} [before]
+ */
+export function medalReward(def, medal, before = 0, config = MEDALS) {
+  if (!medal || (before && before <= medal)) return 0;
+  let sum = 0;
+  for (let m = medal; m <= 3 && (!before || m < before); m++) sum += config.rewards[m - 1];
+  return Math.round((sum * ECONOMY.tierFactor[raceTier(def)]) / 50) * 50;
+}

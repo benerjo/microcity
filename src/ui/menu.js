@@ -1,17 +1,23 @@
 /**
  * Start menu (DOM) over the island map (menu-map.js): "Continue", then two tabs.
- * - Races: the region's races as a list and as pins on the map; arrows move between the
- *   open races, Enter (or the card's button, or a double click) starts the focused one,
- *   whose card (race-card.js) shows on the right. Locked races are dimmed and skipped;
- *   pointing at one shows what unlocks it.
+ * - Races: the region's races as a list grouped by town (the island tour first, open
+ *   races first, a town's locked races of one tier in one line) and on the map; arrows
+ *   move through the list, Enter (or the card's button, or a double click) starts the
+ *   focused race, whose card (race-card.js) shows on the right; on a locked line the
+ *   card tells what unlocks it. The map zooms on the focused race's town (Z: island).
  * - Free roam: towns, the player's garages and the address search (Nominatim).
  * The career line with "New career" (asks twice) closes the panel.
  *
  * Keys: Up / Down (W / S) move, Enter starts, Left / Right (or R / F) switch tabs,
- * C continues.
+ * C continues, Z zooms the map out and back.
  */
 import { createMenuMap } from './menu-map.js';
-import { showRaceCard, drawRoutePreview } from './race-card.js';
+import { showRaceCard, drawRoutePreview, pulseLocked } from './race-card.js';
+
+const KEYS = {
+  races: '<kbd>↑</kbd><kbd>↓</kbd> race · <kbd>Enter</kbd> start · <kbd>←</kbd><kbd>→</kbd> tabs · <kbd>Z</kbd> map · <kbd>C</kbd> continue',
+  roam: '<kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> drive · <kbd>←</kbd><kbd>→</kbd> tabs · <kbd>C</kbd> continue',
+};
 
 /**
  * @typedef {{ def: any, title: string, kind: string, card: any, featured: boolean, why: string }} MenuRace
@@ -42,6 +48,8 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
   const continueButton = $('#continue');
   const note = $('.note');
   const tabs = [...el.querySelectorAll('.tabs button')];
+  const keysEl = $('.keys');
+  const legend = $('.legend');
   const newCareer = $('#new-career');
   const NEW_CAREER = 'New career';
 
@@ -84,6 +92,7 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
     }
     $('.tab-races').hidden = name !== 'races';
     $('.tab-roam').hidden = name !== 'roam';
+    keysEl.innerHTML = KEYS[name];
     // Free roam: no race card, the map gets the room.
     cardEl.hidden = name !== 'races' || !shown;
     if (name !== 'races') map.setFocus(null, null);
@@ -116,45 +125,80 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
     map.setFocus(race.def, null);
   }
 
+  const buttons = () => /** @type {any[]} */ ([...list.querySelectorAll('button.race')]);
+
   /** Make a race the focused one: list focus, card, pin. */
   function select(race, focus) {
     if (!race) return;
     selected = race;
-    for (const b of list.children) b.classList.toggle('selected', b.race === race);
-    if (focus) [...list.children].find((b) => b.race === race)?.focus();
+    const own = buttons().find((b) => b.races.includes(race));
+    for (const b of buttons()) b.classList.toggle('selected', b === own);
+    if (focus) own?.focus();
     preview(race);
   }
 
   function start(race) {
-    if (race.card.locked || race.why) return;
+    if (race.card.locked) { pulseLocked(cardEl); return; }
+    if (race.why) return;
     onStart(race.def);
   }
 
-  function raceButton(race) {
-    const b = document.createElement('button');
+  /**
+   * A list line: one race, or a town's locked races of a tier (its card is the first one's).
+   * @param {MenuRace[]} group
+   */
+  function raceButton(group) {
+    const race = group[0];
+    const b = /** @type {any} */ (document.createElement('button'));
     b.type = 'button';
     b.className = `race s-${race.card.state}`;
     b.race = race;
+    b.races = group;
     const locked = race.card.state === 'locked';
-    if (locked) {
-      b.tabIndex = -1;
-      b.setAttribute('aria-disabled', 'true');
-    }
+    if (locked) b.setAttribute('aria-disabled', 'true');
     const badge = race.featured ? '<span class="featured">Start here</span>' : '';
+    const medal = race.card.medal ? `<span class="medal-dot m${race.card.medal}"></span>` : '';
     b.innerHTML = `<span class="pin t${race.card.tier}"></span><span class="text"><span class="title"></span>`
-      + `<span class="detail"></span></span>${badge}`;
-    b.querySelector('.title').textContent = race.title;
-    b.querySelector('.detail').textContent = race.kind;
-    if (locked) {
-      b.addEventListener('mouseenter', () => preview(race));
-      b.addEventListener('mouseleave', () => preview(selected));
-      b.addEventListener('click', () => preview(race));
-    } else {
-      b.addEventListener('focus', () => { if (selected !== race) select(race, false); });
-      b.addEventListener('click', () => select(race, true));
-      b.addEventListener('dblclick', () => start(race));
-    }
+      + `<span class="detail"></span></span>${medal}${badge}`;
+    b.querySelector('.title').textContent = locked
+      ? `${group.length} tier-${race.card.tier} race${group.length > 1 ? 's' : ''} locked`
+      : shortTitle(race);
+    b.querySelector('.detail').textContent = locked ? race.card.locked : race.kind;
+    b.addEventListener('focus', () => { if (selected !== race) select(race, false); });
+    b.addEventListener('click', () => select(race, true));
+    b.addEventListener('dblclick', () => start(race));
     return b;
+  }
+
+  /** "Limassol · Seafront" in the Limassol group: "Seafront". */
+  function shortTitle(race) {
+    const town = race.def.town || '';
+    return town && race.title.startsWith(`${town} · `) ? race.title.slice(town.length + 3) : race.title;
+  }
+
+  /** The list: the tour first, then each town (open races, then its locked ones by tier). */
+  function listItems() {
+    const towns = [];
+    for (const r of races) {
+      const name = r.def.tour ? '' : r.def.town || '';
+      let t = towns.find((x) => x.name === name);
+      if (!t) towns.push((t = { name, races: [] }));
+      t.races.push(r);
+    }
+    towns.sort((a, b) => (a.name === '' ? -1 : b.name === '' ? 1 : 0));
+    const out = [];
+    for (const t of towns) {
+      const h = document.createElement('div');
+      h.className = 'town';
+      h.textContent = t.name || 'Island tour';
+      const open = t.races.filter((r) => r.card.state !== 'locked');
+      const locked = t.races.filter((r) => r.card.state === 'locked');
+      if (open.length) h.dataset.count = `${open.length} open`;
+      out.push(h);
+      for (const r of open) out.push(raceButton([r]));
+      for (const tier of [...new Set(locked.map((r) => r.card.tier))]) out.push(raceButton(locked.filter((r) => r.card.tier === tier)));
+    }
+    return out;
   }
 
   function placeButton(place, cls = 'place') {
@@ -198,13 +242,13 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
     }
   });
 
-  /** Move the focus to the next (+1) or previous (-1) open race, or roam button. */
+  /** Move the focus to the next (+1) or previous (-1) line of the race list, or roam button. */
   function move(step) {
     if (tab === 'races') {
-      const open = races.filter((r) => r.card.state !== 'locked');
-      if (!open.length) return;
-      const i = open.indexOf(selected);
-      select(open[Math.max(0, Math.min(open.length - 1, i < 0 ? 0 : i + step))], true);
+      const all = buttons();
+      if (!all.length) return;
+      const i = all.findIndex((b) => b.races.includes(selected));
+      select(all[Math.max(0, Math.min(all.length - 1, i < 0 ? 0 : i + step))].race, true);
       return;
     }
     const items = [...el.querySelectorAll('.tab-roam button, .tab-roam input')];
@@ -223,6 +267,7 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
       ArrowLeft: () => setTab('races'), KeyR: () => setTab('races'),
       ArrowRight: () => setTab('roam'), KeyF: () => setTab('roam'),
       KeyC: () => continueButton.click(),
+      KeyZ: () => { if (tab === 'races') map.setOverview(!map.overview); },
       Enter: () => { if (tab === 'races' && selected) start(selected); },
       NumpadEnter: () => { if (tab === 'races' && selected) start(selected); },
     };
@@ -241,13 +286,16 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
     const race = def && races.find((x) => x.def === def);
     if (!race) return;
     setTab('races', false);
-    if (race.card.state === 'locked') preview(race); else select(race, true);
+    map.setOverview(false);
+    select(race, true);
   });
 
   function layout() {
     if (!open) return;
     const left = panel.getBoundingClientRect().right;
     const right = cardEl.hidden ? 0 : window.innerWidth - cardEl.getBoundingClientRect().left;
+    legend.style.left = `${Math.round(left + 16)}px`;
+    legend.hidden = tab !== 'races' || !races.length;
     map.layout(left, right);
   }
   window.addEventListener('resize', layout);
@@ -265,8 +313,11 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
       routes.clear();
       map.setSource(m.source);
       map.setGarages(m.homes);
-      map.setPins(races.map((r) => ({ def: r.def, tier: r.card.tier, state: r.card.state, featured: r.featured })));
-      list.replaceChildren(...races.map(raceButton));
+      list.replaceChildren(...listItems());
+      // Pins in list order (a town's pins are laid out in that order).
+      map.setPins(buttons().flatMap((bt) => bt.races).map((r) => ({
+        def: r.def, tier: r.card.tier, state: r.card.state, featured: r.featured, medal: r.card.medal, title: r.title,
+      })));
       $('.tab-races .empty').hidden = races.length > 0;
       $('#places').replaceChildren(...m.places.map((p) => placeButton(p)));
       $('#homes').replaceChildren(...m.homes.map((p) => placeButton(p)));

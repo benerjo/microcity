@@ -8,24 +8,27 @@ export const ECONOMY = {
   /** Money at the start of a new career. */
   startMoney: 2500,
   /** Prize by finishing position (1st, 2nd...) for a tier-1 race; none past the list. */
-  prizes: [1800, 1100, 600, 250],
+  prizes: [1800, 1100, 600, 350, 200],
   /** Prize and fee multipliers per tier (index = tier). */
   tierFactor: [0, 1, 2.4, 5],
   /** Entry fee per tier (index = tier). */
   entryFees: [0, 0, 400, 1500],
   /** Tours are long: their prizes are multiplied again. */
   tourFactor: 6,
-  /** A tier is open after podiums (top 3) on this many different races of the tier below. */
-  unlockPodiums: 2,
+  /** Tier n is open after podiums (top 3) on this many different races of tier n - 1
+   * (index = tier opened; at most the number of races of that tier). */
+  unlockPodiums: [0, 0, 3, 4],
   podium: 3,
   /** The first win of a race pays this many times its prize (the bonus is paid once). */
-  firstWinFactor: 2,
+  firstWinFactor: 1.5,
   /** A podium pays at least the repair of this much damage on the car of its tier
    * (finishing on the podium of a hard race never leaves the player poorer). */
   podiumRepairDamage: 0.4,
   tierCar: ['hatch', 'hatch', 'saloon', 'coupe'],
   /** Races in the town of a property the player owns cost this share of the fee. */
   homeTownFeeShare: 0.5,
+  /** ...and pay this much more prize money. */
+  homeTownPrizeFactor: 1.25,
   /** Busted: fine per wanted star (at least one star's worth)... */
   finePerStar: 400,
   /** ...at most this share of the race's first prize when busted in a race... */
@@ -43,11 +46,13 @@ export function raceTier(def) {
  * Alone on the road (no rivals): the winner's prize.
  * @param {{ tier?: number, tour?: boolean }} def
  * @param {number | null} position
+ * @param {boolean} [homeTown] the player owns a property in the race's town
  */
-export function prizeFor(def, position) {
+export function prizeFor(def, position, homeTown = false) {
   if (!position) return 0;
   const base = ECONOMY.prizes[position - 1] || 0;
-  const f = ECONOMY.tierFactor[raceTier(def)] * (def.tour ? ECONOMY.tourFactor : 1);
+  const f = ECONOMY.tierFactor[raceTier(def)] * (def.tour ? ECONOMY.tourFactor : 1)
+    * (homeTown ? ECONOMY.homeTownPrizeFactor : 1);
   const prize = Math.round((base * f) / 50) * 50;
   return position <= ECONOMY.podium ? Math.max(prize, typicalRepair(def)) : prize;
 }
@@ -68,7 +73,7 @@ export function typicalRepair(def) {
  */
 export function winBonus(def, position, bestBefore) {
   if (position !== 1 || bestBefore === 1) return 0;
-  return prizeFor(def, 1) * (ECONOMY.firstWinFactor - 1);
+  return Math.round((prizeFor(def, 1) * (ECONOMY.firstWinFactor - 1)) / 50) * 50;
 }
 
 /**
@@ -94,8 +99,18 @@ export function fineFor(stars, { money = Infinity, race = null } = {}) {
 }
 
 /**
+ * Podiums needed on different races of tier `tier - 1` to open `tier`.
+ * @param {{ tier?: number }[]} races catalog of the map @param {number} tier
+ */
+export function unlockNeed(races, tier) {
+  const u = ECONOMY.unlockPodiums;
+  const need = u[Math.min(tier, u.length - 1)];
+  return Math.min(need, races.filter((r) => raceTier(r) === tier - 1).length);
+}
+
+/**
  * Highest tier open: tier n + 1 opens once the player made the podium on
- * `unlockPodiums` different races of tier n.
+ * `unlockNeed(races, n + 1)` different races of tier n.
  * @param {{ tier?: number, id: string }[]} races catalog of the map
  * @param {Record<string, number>} bestPositions race id -> best finishing position
  */
@@ -105,7 +120,7 @@ export function openTier(races, bestPositions) {
     const ofTier = races.filter((r) => raceTier(r) === tier);
     const podiums = ofTier.filter((r) => (bestPositions[r.id] || Infinity) <= ECONOMY.podium).length;
     const above = races.some((r) => raceTier(r) > tier);
-    if (!above || podiums < Math.min(ECONOMY.unlockPodiums, ofTier.length)) return tier;
+    if (!above || podiums < unlockNeed(races, tier + 1)) return tier;
     tier++;
   }
 }

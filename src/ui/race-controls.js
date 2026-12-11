@@ -12,13 +12,15 @@ import { SESSION_CONFIG } from '../gameplay/race-session.js';
 /**
  * @param {{ input: ReturnType<import('../core/input.js').createInput>,
  *   hud: ReturnType<import('./race-hud.js').createRaceHud>,
- *   canEnter?: (def: any) => string }} deps canEnter: '' or why the race cannot start now
+ *   canEnter?: (def: any) => string, onFinish?: ((active: any) => void) | null,
+ *   onMenu?: (() => void) | null }} deps canEnter: '' or why the race cannot start now;
+ *   onFinish: the player finished (or did not); onMenu: "Next race" on the results card
  */
-export function createRaceControls({ input, hud, canEnter = () => '' }) {
+export function createRaceControls({ input, hud, canEnter = () => '', onFinish = null, onMenu = null }) {
   /** Race to enter as soon as there is a session and a car (?race=). */
   let pending = null;
   const overlay = { route: null, gate: null, markers: null, cars: null, police: null };
-  /** A results card button clicked ('again' | 'leave'), done at the next step. */
+  /** A results card button clicked ('again' | 'leave' | 'menu'), done at the next step. */
   let clicked = '';
   hud.setActionHandler((name) => { clicked = name; });
 
@@ -38,11 +40,11 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
     if (ev === 'go') hud.flash('GO!', 0.8, 'go');
     else if (ev === 'missed') hud.flash('Missed checkpoint — go back', 2, 'warn');
     else if (ev === 'dnf') hud.flash('Did not finish', 2.5, 'warn');
-    else {
-      const d = s.lastDelta();
-      if (d !== null) hud.showDelta(d);
-      if (ev === 'lap') hud.flash(race.lap === race.laps ? 'Final lap' : `Lap ${race.lap}/${race.laps}`, 1.5);
-    }
+    if (ev === 'finish' || ev === 'dnf') onFinish?.(s.active);
+    if (ev === 'go' || ev === 'missed' || ev === 'dnf') return;
+    const d = s.lastDelta();
+    if (d !== null) hud.showDelta(d);
+    if (ev === 'lap') hud.flash(race.lap === race.laps ? 'Final lap' : `Lap ${race.lap}/${race.laps}`, 1.5);
   }
 
   return {
@@ -91,6 +93,7 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
         const act = finished ? clicked : '';
         clicked = '';
         if (act === 'leave') return s.leave();
+        if (act === 'menu' && onMenu) return onMenu();
         if (act === 'again') return a.def.tour && a.result?.busted ? enter(s, a.def) : s.restart();
         if (input.actionPressed('leave')) {
           if (a.def.tour && !finished && a.race.phase === 'running') hud.flash('Tour saved', 2);
@@ -100,6 +103,8 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
           if (input.actionPressed('restart') && s.rejoin()) hud.flash('Back at the last checkpoint', 1.5);
         } else if (a.def.tour && a.result?.busted && input.actionPressed('enter')) {
           return enter(s, a.def);
+        } else if (finished && !a.result?.busted && !a.result?.dnf && onMenu && input.actionPressed('enter')) {
+          return onMenu();
         } else if (input.actionPressed('restart') || (finished && input.actionPressed('enter'))) return s.restart();
         const ev = s.step(car, dt, others);
         if (ev) onEvent(ev, s);

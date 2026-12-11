@@ -9,7 +9,7 @@ test('rival roster: a race always gets the same distinct drivers of its tier, fa
   assertEqual(new Set(a.map((d) => d.name)).size, 3, 'distinct');
   const names = ROSTER[1].map((d) => d.name);
   assert(a.every((d) => names.includes(d.name)), 'from tier 1');
-  for (let i = 1; i < a.length; i++) assert(a[i - 1].skill >= a[i].skill, 'fastest first');
+  for (let i = 1; i < a.length; i++) assert(a[i - 1].pace >= a[i].pace, 'fastest first (skill × top speed)');
   const other = rosterFor({ id: 'paphos-europis', tier: 1 }, 3).map((d) => d.name).join();
   const t3 = rosterFor({ id: 'kyrenia-harbour', tier: 3 }, 3);
   assert(t3.every((d) => ROSTER[3].some((r) => r.name === d.name)), 'tier 3 drivers');

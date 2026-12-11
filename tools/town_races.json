@@ -3,11 +3,11 @@
     "comment": "Races generated at build time in each town by tools/region_races.py, on top of the hand-picked ones of src/gameplay/race-catalog.js (their starts are avoided). lengthM: one lap for a circuit.",
     "towns": [
       { "town": "Limassol", "lat": 34.6800, "lon": 33.0420, "radiusM": 2600, "races": [
-        { "type": "circuit", "tier": 1, "mode": "street", "laps": 2, "lengthM": 1800 },
+        { "type": "circuit", "tier": 1, "mode": "closed", "laps": 2, "lengthM": 1800 },
         { "type": "sprint", "tier": 2, "mode": "closed", "lengthM": 3200 }
       ] },
       { "town": "Nicosia", "lat": 35.1680, "lon": 33.3620, "radiusM": 2600, "races": [
-        { "type": "circuit", "tier": 1, "mode": "street", "laps": 2, "lengthM": 1800 },
+        { "type": "circuit", "tier": 1, "mode": "closed", "laps": 2, "lengthM": 1800 },
         { "type": "sprint", "tier": 2, "mode": "closed", "lengthM": 3200 }
       ] },
       { "town": "Larnaca", "lat": 34.9150, "lon": 33.6300, "radiusM": 2400, "races": [

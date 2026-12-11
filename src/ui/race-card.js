@@ -1,9 +1,10 @@
 /**
  * The race card of the start menu (DOM): what a race is, what it pays, the player's
- * record on it, what it unlocks (or what unlocks it), its rivals and a small vector
- * preview of its route, with the Start button.
+ * record and medal on it, what it unlocks (or what unlocks it), its rivals and a small
+ * vector preview of its route, with the Start button. On narrow screens the card is
+ * compact and the rivals fold away.
  */
-import { formatMoney } from '../gameplay/economy.js';
+import { formatMoney, ECONOMY } from '../gameplay/economy.js';
 import { formatTime } from '../gameplay/race.js';
 import { MAP_STYLE } from '../render/map-render.js';
 
@@ -12,6 +13,9 @@ const km = (m) => (m >= 10000 ? `${Math.round(m / 1000)} km` : `${(m / 1000).toF
 const place = (n) => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
 const STATE_TEXT = { locked: 'Locked', new: 'New', raced: 'Raced', podium: 'Podium', won: 'Won' };
+const MEDAL = ['', 'gold', 'silver', 'bronze'];
+/** Below this window width the card is compact: rivals folded. */
+const COMPACT_W = 1200;
 
 /**
  * Fill the card.
@@ -24,7 +28,14 @@ export function showRaceCard(el, race, onStart) {
   const c = race.card;
   const row = (label, value) => `<div class="row"><span>${label}</span><b>${value}</b></div>`;
   const kind = `${c.mode} · ${c.type}${c.laps > 1 ? ` · ${c.laps} laps` : ''}`;
-  const fee = c.fee ? formatMoney(c.fee) + (c.halfFee ? ' <i>(half: your garage in town)</i>' : '') : 'free';
+  const fee = c.fee ? formatMoney(c.fee) + (c.halfFee ? ' <i>(half)</i>' : '') : 'free';
+  const medals = c.targets
+    ? `<div class="medals">${c.targets.map((t, i) => `<span class="m${i + 1}${c.medal && c.medal <= i + 1 ? ' got' : ''}"><i></i>${formatTime(t)}</span>`).join('')}</div>`
+    : '<span class="muted">race once to set them</span>';
+  const start = c.locked
+    ? '<button type="button" class="start locked" disabled><span class="lock"></span>Locked</button>'
+    : race.why ? `<button type="button" class="start" disabled>${esc(race.why)}</button>`
+      : '<button type="button" class="start primary">Start race <kbd>Enter</kbd></button>';
   const best = c.bestTime !== null
     ? `${formatTime(c.bestTime)}${c.bestPosition ? ` · best ${place(c.bestPosition)}` : ''}`
     : c.bestPosition ? `best ${place(c.bestPosition)}` : '—';
@@ -37,16 +48,28 @@ export function showRaceCard(el, race, onStart) {
     <h2>${esc(race.title)}</h2>
     <div class="kind">${esc(kind)}${c.lengthM ? ` · ${km(c.lengthM)}` : ''}</div>
     <canvas class="preview"></canvas>
-    ${row('Entry fee', fee)}
-    ${row('Prizes', c.prizes.map((p, i) => `<span class="prize">${place(i + 1)} ${formatMoney(p)}</span>`).join(' '))}
-    ${c.bonus ? row('First win', `<span class="prize">+${formatMoney(c.bonus)} bonus</span>`) : ''}
-    ${row('Your best', best)}
-    <div class="rivals"><span>Rivals</span><ul>${c.rivals.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>
     ${c.locked ? `<div class="locked">${esc(c.locked)}</div>` : ''}
+    ${row('Entry fee', fee)}
+    <div class="prizes">${c.prizes.map((p, i) => `<span><small>${place(i + 1)}</small>${formatMoney(p)}</span>`).join('')}</div>
+    ${c.bonus ? row('First win', `<span class="prize">+${formatMoney(c.bonus)} bonus</span>`) : ''}
+    ${c.home ? row('Your town', `<span class="prize">+${Math.round((ECONOMY.homeTownPrizeFactor - 1) * 100)} % prizes</span>`) : ''}
+    ${row('Your best', best + (c.medal ? ` <span class="medal-tag m${c.medal}">${MEDAL[c.medal]}</span>` : ''))}
+    ${row('Medals', medals)}
+    <details class="rivals"${window.innerWidth >= COMPACT_W ? ' open' : ''}><summary>Rivals (${c.rivals.length})</summary>
+      <ul>${c.rivals.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></details>
     ${c.unlocks ? `<div class="unlocks">${esc(c.unlocks)}</div>` : ''}
-    <button type="button" class="start primary"${c.locked || race.why ? ' disabled' : ''}>${c.locked ? 'Locked' : race.why ? esc(race.why) : 'Start race <kbd>Enter</kbd>'}</button>`;
+    ${start}`;
   el.hidden = false;
   el.querySelector('button.start').addEventListener('click', onStart);
+}
+
+/** Draw the eye to the card's "Locked" box (Enter on a locked race). @param {HTMLElement} el */
+export function pulseLocked(el) {
+  const box = el.querySelector('.locked');
+  if (!box) return;
+  box.classList.remove('pulse');
+  void box.offsetWidth; // restart the animation
+  box.classList.add('pulse');
 }
 
 /**

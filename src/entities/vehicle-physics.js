@@ -34,7 +34,7 @@ const COMPACT = {
   impactSpin: 0.08,      // spin added by off-center impacts
 };
 
-const SEDAN = { ...COMPACT, length: 4.7, width: 1.9, wheelBase: 2.8, maxSpeed: 46, accel: 8.5, grip: 9.5 };
+const SEDAN = { ...COMPACT, length: 4.7, width: 1.9, wheelBase: 2.8, maxSpeed: 48, accel: 9.8, grip: 10.5 };
 
 /** Per vehicle type; types other than compact override the compact values. */
 export const VEHICLE_TUNING = {

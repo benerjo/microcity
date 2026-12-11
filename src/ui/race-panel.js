@@ -5,6 +5,7 @@
  * Built once per race; afterwards only texts and dot positions change, and only when
  * they do.
  */
+import { raceTitle } from '../gameplay/race-catalog.js';
 import { formatTime } from '../gameplay/race.js';
 import { playerGaps, raceShare } from '../gameplay/race-gaps.js';
 
@@ -40,7 +41,8 @@ export function createRacePanel(el) {
     cache.clear();
     el.replaceChildren();
     const name = div('name');
-    name.textContent = a.name;
+    name.textContent = raceTitle(a.def);
+    name.title = a.name; // the streets it runs on
     div('mode').textContent = a.mode === 'closed' ? 'Closed roads' : 'Street race';
     const bar = document.createElement('div');
     bar.className = 'progress';

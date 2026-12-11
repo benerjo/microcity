@@ -3,6 +3,62 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M14b — Menu readability and reasons to return (2026-12-11)
+
+From the UI designer review after M13.
+- Island map: one pill per town (its name and a dot per race, in list order) instead
+  of the town label; locked races are hollow grey rings; a legend of the pin colors and
+  rings; pins and pills highlight under the mouse.
+- The focused race zooms the map (0.25 s) onto its town and route, at least 2.5 km
+  across; the town's races become pins (radius following the zoom) laid out in list
+  order. Z switches to the island view and back.
+- Race list grouped by town (the island tour first), open races first; the locked races
+  of a town and tier fold into one line ("2 tier-2 races locked · Podium 3 tier-1 races
+  to unlock (0/3)") that the keyboard reaches: its card shows the condition, Enter
+  pulses it.
+- Start button neutral grey with a padlock when locked, sticky at the bottom of the card;
+  Continue is a secondary (outlined) button; the key hint follows the tab; panels and
+  text sized with `clamp()`; below 1200 px the card sits bottom right and the rivals
+  fold away; prizes in three columns; "Your town +25 % prizes" row; tab ARIA roles.
+- Results card: the position as the headline (gold, silver, bronze colors), time,
+  prize, medal, career progress ("A podium here counts toward tier 2 (1/3)",
+  "Tier 2 unlocked!"); Enter = Next race (back to the menu, the next open race not won
+  focused), R = race again, Backspace = free drive. Countdown digits in a dark disc;
+  the race panel and the results show the short race title.
+- Medals (`gameplay/medals.js`): gold, silver, bronze target times = the ideal time of
+  the tier's car on the real route × 1.1 / 1.2 / 1.35, set the first time the race is
+  run; a better medal pays once ($2,000 / $1,000 / $500 per level × tier factor);
+  medal badges on pins and list rows, medal count in the menu's career line.
+- Measured on the closed Marais fixture (1.8 km): targets 95.5 / 104.2 / 117.2 s; the
+  rivals without rubber band 130.5 s (hatchback) and 166 s (vans): gold needs a near
+  perfect run, bronze a clean one.
+
+## M14 — Balance and difficulty (2026-12-11)
+
+From the game designer review after M13.
+- Car ladder: saloon physics faster (top speed 48 m/s, acceleration 9.8, grip 10.5);
+  van $2,500 taking half the damage (`damageFactor`), used saloon $5,000 (wear 0.97),
+  saloon $15,000, used coupé $22,000; each step faster and dearer than the one before
+  (tested).
+- Upgrades cheaper: 10 / 20 / 35 % of the car's price per level, floors $400 / $900 /
+  $1,800 (a first level costs about a tier-1 podium).
+- Progression: tier 2 opens after podiums on 3 tier-1 races, tier 3 after 4 tier-2
+  races; 4 rivals from tier 2; a 5th prize; tier-1 4th place $350; first-win bonus
+  ×1.5 instead of ×2.
+- AI: corner speed follows the car's grip (√(grip / 10): vans 0.89, coupés 1.10),
+  rubber band slowdown per tier (12 / 7 / 3 %), the grid ordered by skill × top speed.
+  Debug race log (`gameplay/race-log.js`): every racer's time and gap at each gate in
+  the console when the player finishes with `?debug=1`, `__game.raceLog()`.
+- Gentler first races: the generated tier-1 circuits of Limassol and Nicosia on closed
+  roads (3 of 8 tier-1 races), the featured first race is a closed-road one, a tier-1
+  street race starts with half a star (no star), a restart out of sight of the police
+  clears the heat; wall damage 0.8 % per m/s above 4 m/s (was 1.2 %).
+- Properties: +25 % prize money in a town where the player owns one; garages repriced
+  so the cheap ones are in towns with tier-1 races (Larnaca $8k, Paphos $10k, Famagusta
+  $15k, Nicosia $18k, Kyrenia $20k).
+- Found while measuring: with the player still on the grid, rivals take about twice
+  their own pace (the rubber band slows them); it was the same before this milestone.
+
 ## M13 — Career ladder and content (2026-12-11)
 
 - First win of a race pays double, once (the bonus shows on the race card, at the start

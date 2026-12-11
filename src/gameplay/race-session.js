@@ -23,7 +23,7 @@ import { buildRaceRoute, placeCheckpoints, pointAt, routeName, routeFromTour, ne
 import { createRace, stepRace } from './race.js';
 import { chunkIndex, chunkKey } from '../geo/chunks.js';
 import { METERS_PER_DEGREE } from '../geo/projection.js';
-import { createRivals, stepRivals, gridSlots, slotFree, standings, raceProgress, RIVAL_CONFIG } from '../ai/rivals.js';
+import { createRivals, stepRivals, gridSlots, slotFree, standings, raceProgress, rivalCount } from '../ai/rivals.js';
 import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
 import { closeRoads } from './closed-roads.js';
 import { boxHitsGrid } from '../world/collision.js';
@@ -46,8 +46,8 @@ export const SESSION_CONFIG = {
   /** Chunks loaded around the waypoints' bounding box before routing (meters). */
   corridorMarginM: 400,
   maxCorridorChunks: 160,
-  /** Rivals per race (a race definition can override with `rivals`). */
-  rivals: RIVAL_CONFIG.count,
+  /** Rivals in every race (tests); null: the race's own count (ai/rivals.js rivalCount). */
+  rivals: null,
   /** Back on the road in a race: put this far behind the nearest route point (m), with
    * this time penalty (s). */
   recoverBackM: 4,
@@ -224,7 +224,7 @@ export function createRaceSession({
       const laps = a.def.type === 'circuit' ? a.def.laps || 1 : 1;
       a.race = createRace({ checkpoints: a.checkpoints, laps });
       a.result = null;
-      const count = a.def.rivals ?? config.rivals;
+      const count = a.def.rivals ?? config.rivals ?? rivalCount(a.def);
       const vehicle = typeNow();
       const tuning = VEHICLE_TUNING[vehicle] || VEHICLE_TUNING.compact;
       const slots = gridSlots(a.route, count + 1, world.obstacles ? slotFree(world.obstacles, tuning) : undefined);

@@ -26,15 +26,16 @@ import { createGeocoder } from './ui/nominatim.js';
 import { createMenu } from './ui/menu.js';
 import { createRaceHud } from './ui/race-hud.js';
 import { racesFor, raceTitle, raceKind } from './gameplay/race-catalog.js';
-import { raceCard, featuredRace, firstFocus, tourShape } from './gameplay/race-board.js';
+import { raceCard, featuredRace, firstFocus, nextRace, tourShape } from './gameplay/race-board.js';
 import { createRecords } from './gameplay/records.js';
 import { createTourSaves } from './gameplay/tour-save.js';
 import { createRaceControls } from './ui/race-controls.js';
+import { raceLog, formatRaceLog } from './gameplay/race-log.js';
 import { createFreeCamera } from './ui/free-camera.js';
 import { createCareer } from './gameplay/career.js';
 import { propertiesFor, starterProperties, propertyOf } from './gameplay/properties.js';
 import { modelOf, CARS_CONFIG } from './gameplay/cars.js';
-import { formatMoney, entryFee, prizeFor } from './gameplay/economy.js';
+import { formatMoney, entryFee } from './gameplay/economy.js';
 import { createCareerControls } from './ui/career-controls.js';
 import { createSettings } from './ui/settings.js';
 import { createPauseMenu } from './ui/pause-menu.js';
@@ -151,7 +152,17 @@ const raceControls = createRaceControls({
     hint: (car) => careerControls.hint(car),
     locked: (def) => careerControls.canRace(def).startsWith('Locked'),
   }),
+  // Debug: rival tuning numbers in the console (gameplay/race-log.js).
+  onFinish: debug ? (a) => console.info(formatRaceLog(raceLog(a))) : null,
+  // "Next race" on the results card: back to the menu, the next race focused.
+  onMenu() {
+    lastRaced = state.races?.active?.def || null;
+    loader.stop();
+    frame.hideHud();
+  },
 });
+/** The race left with "Next race" (the menu focuses the one after it). */
+let lastRaced = null;
 const camera = createCamera();
 /** The player's zoom settings, on the camera (pause menu). */
 function applyZoom() {
@@ -314,6 +325,8 @@ if (debug) {
     get player() { return state.player; },
     get races() { return state.races; },
     get life() { return state.life; },
+    /** Times and gaps of the race in progress (or just finished). */
+    raceLog: () => (state.races?.active?.race ? formatRaceLog(raceLog(state.races.active)) : ''),
     records,
     career,
     careerControls,
@@ -363,8 +376,11 @@ function boardContext() {
     openTier: career.openTier(races),
     fee: (def) => career.feeFor(def),
     halfFee: (def) => career.homeTown(def) && entryFee(def) > 0,
+    home: (def) => career.homeTown(def),
+    medal: (def) => career.medals[def.id] || 0,
+    targets: (def) => career.targetsOf(def.id),
     bonus: (def) => career.winBonus(def, 1),
-    prize: prizeFor,
+    prize: (def, p) => career.prizeFor(def, p),
     best: (id) => records.get(id),
   };
 }
@@ -392,15 +408,19 @@ function showMenu(source, note) {
     return { def, title: raceTitle(def), kind: `Tier ${card.tier} · ${raceKind(def)}`, card, featured: def === featured, why };
   });
   const garages = career.properties.length;
+  const medals = Object.values(career.medals);
+  const medalText = ['gold', 'silver', 'bronze']
+    .map((name, i) => [medals.filter((m) => m === i + 1).length, name]).filter(([n]) => n)
+    .map(([n, name]) => ` · ${n} ${name}`).join('');
   menu.show({
     source,
     races: items,
-    focus: firstFocus(races, ctx, featured),
+    focus: lastRaced ? nextRace(races, ctx, lastRaced) : firstFocus(races, ctx, featured),
     places: source.region?.places || [{ label: 'Start', ...source.center }],
     homes: careerControls.homes(),
     continueAt: careerControls.continueAt(),
     career: `${formatMoney(career.money)} · ${career.cars.length} car${career.cars.length > 1 ? 's' : ''}`
-      + ` · ${modelOf(career.current.model).name} · ${garages} garage${garages === 1 ? '' : 's'}`,
+      + ` · ${modelOf(career.current.model).name} · ${garages} garage${garages === 1 ? '' : 's'}${medalText}`,
     note,
   });
 }

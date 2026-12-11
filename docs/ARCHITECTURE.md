@@ -36,14 +36,21 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   street life; the player's car once the start chunk is in); `updateStreaming`;
   `replaceCar` (career car changed: retune in place or a new vehicle); `stop()` back to
   the start menu (the career is kept, `lat`/`lon`/`race` leave the URL).
-- Start menu: `ui/menu.js` (DOM: "Continue", the Races and Free roam tabs, keys Up /
-  Down / W / S between the open races, Enter starts, Left / Right / R / F tabs, C
-  continues) over `ui/menu-map.js` (canvas: the region fitted between the panels, land,
-  coast and main roads drawn by `render/map-render.js`, a race pin per race from
-  `drawRacePin`: tier color, gold ring won, silver podium, white dot new, grey padlock
-  locked, yellow focus ring; pins closer than 24 px laid side by side by
-  `world-map.js spreadPins`; the focused race's route) and `ui/race-card.js` (the card
-  and its route preview). The data comes from `gameplay/race-board.js` (pure): a race's
+- Start menu: `ui/menu.js` (DOM: "Continue" (secondary button), the Races and Free
+  roam tabs with ARIA roles, a key hint per tab, a legend of the pins; the race list
+  grouped by town (the island tour first, open races first, a town's locked races of
+  one tier in one line that the keyboard reaches: its card says what unlocks it, Enter
+  pulses that box); keys Up / Down / W / S, Enter starts, Left / Right / R / F tabs, C
+  continues, Z island view) over `ui/menu-map.js` (canvas: land, coast and main roads
+  drawn by `render/map-render.js`; island view: one pill per town (`drawTownPill`: name
+  and a dot per race) instead of its label; a focused race zooms the view (animated
+  0.25 s) onto its town and route, at least 2.5 km across, and the town's races are
+  pins (`drawRacePin`, radius following the zoom: tier color, gold ring won, silver
+  podium, white dot new, hollow grey ring locked, medal badge, yellow focus ring) laid
+  out in list order (`world-map.js groupByTown`, `spreadPins`); hover highlights) and
+  `ui/race-card.js` (the card: prizes in columns, first-win bonus, home town, best,
+  medal times, rivals folding away below 1200 px where the card moves bottom right,
+  sticky Start button, neutral when locked; its route preview). The data comes from `gameplay/race-board.js` (pure): a race's
   state (`locked` above the open tier, `new`, `raced`, `podium`, `won`), what unlocks it
   ("Podium 2 tier-1 races to unlock (1/2)"), what a podium there counts toward, its card
   (approximate length: waypoints in straight lines × 1.3, laps; rivals; fee; prizes 1st–3rd;
@@ -329,9 +336,12 @@ including default road widths per `highway` value.
   `trackProgress` (the player's `lapDist` / `dist` on the route each step, searched
   between the last and the next checkpoint with `nearestOnRoute`).
 - `ui/race-controls.js` (keys, events → HUD, drawing calls, result buttons and the pause
-  menu's restart / leave), `ui/race-hud.js` (banner, prompt, race keys for the first
-  6 s, results card with [Race again] [Free drive] buttons that never take the focus),
-  `ui/race-panel.js` (position, time, split gaps, progress bar with checkpoint ticks and
+  menu's restart / leave; "Next race" calls `onMenu`: back to the start menu with the
+  next open race not won focused, `race-board.js nextRace`), `ui/race-hud.js` (banner
+  with the countdown in a dark disc, prompt, race keys for the first 6 s, results card:
+  the position as the headline, time, prize, medal, career progress, [Next race]
+  [Race again] [Free drive] buttons that never take the focus),
+  `ui/race-panel.js` (the short race title, position, time, split gaps, progress bar with checkpoint ticks and
   rivals, lap and best), `ui/turn-cue.js` (SVG arrow bent by the turn's angle, shown from
   250 m), `render/race-render.js` (markers, dashed route from the last
   gate to the one after next, gates, arrow to the next gate), minimap overlay (route,
@@ -343,24 +353,38 @@ including default road widths per `highway` value.
   look for the drawing, price), upgrades (`UPGRADES`: engine, gearbox, tyres, brakes, weight; levels
   0–3, each a set of tuning multipliers `1 + k × level`), `tuningOf(car)` = the model's
   `VEHICLE_TUNING` with upgrades and damage applied (full damage: −25 % top speed and
-  acceleration), upgrade cost (share of the model price per level, with a floor), sell
-  price (60 % of what was paid, minus repairs), repair cost, `impactDamage(m/s)` (above
-  4 m/s, 1.2 % per m/s: ~18 % for a wall at 72 km/h). Used models (`wear`: used saloon
-  $2,800 ×0.95, used coupé $13,000 ×0.9) have a tired engine: top speed and acceleration
-  × wear. The starter car is `CARS_CONFIG.starterModel` (the hatchback).
-- `economy.js` (pure, `ECONOMY`): prizes by position for tier 1, multiplied per tier
-  (×2.4, ×5) and again for tours (×6); a podium pays at least `typicalRepair` (40 %
-  damage on the tier's car: hatchback, saloon, coupé); the first win of a race pays
-  double once (`winBonus`); entry fees per tier, half in a town where the player owns a
-  property (`entryFee(def, homeTown)`); fine per wanted star;
-  `openTier(races, bestPositions)`: tier n + 1 opens after podiums on 2 races of tier n.
+  acceleration), upgrade cost (10 / 20 / 35 % of the model price per level, floors
+  $400 / $900 / $1,800), sell price (60 % of what was paid, minus repairs), repair cost,
+  `impactDamage(m/s, model)` (above 4 m/s, 0.8 % per m/s: ~13 % for a wall at 72 km/h;
+  × `damageFactor` of the model: the van takes half). The ladder: van $2,500, hatchback
+  $4,000, used saloon $5,000 (×0.97 wear), saloon $15,000, used coupé $22,000 (×0.9),
+  coupé $38,000, each step faster than the one before. Used models (`wear`) have a tired
+  engine: top speed and acceleration × wear. The starter car is
+  `CARS_CONFIG.starterModel` (the hatchback).
+- `economy.js` (pure, `ECONOMY`): prizes for 5 positions for tier 1, multiplied per
+  tier (×2.4, ×5), again for tours (×6) and ×1.25 in a town where the player owns a
+  property (`prizeFor(def, position, homeTown)`); a podium pays at least `typicalRepair`
+  (40 % damage on the tier's car: hatchback, saloon, coupé); the first win of a race
+  pays ×1.5 once (`winBonus`); entry fees per tier, half in a home town
+  (`entryFee(def, homeTown)`); fine per wanted star; `openTier(races, bestPositions)`:
+  tier 2 opens after podiums on 3 tier-1 races, tier 3 after 4 tier-2 races
+  (`unlockPodiums`, `unlockNeed`: at most the races of the tier).
+- `medals.js` (pure): gold, silver, bronze target times of a race: the ideal time of
+  its tier's car on the real route (the AI's corner profile, accelerating between
+  corners) × 1.1 / 1.2 / 1.35; computed when the race starts, kept by the career; a
+  better medal pays once ($2,000 / $1,000 / $500 per level × tier factor). No medals on
+  tours.
+- `race-log.js` (pure): debug times of every racer at each gate and the gap to the
+  player, printed in the console when the player finishes (`?debug=1`,
+  `__game.raceLog()`), to tune the rivals against human laps.
   Races carry `tier` in `race-catalog.js` (default 1).
 - `properties.js`: properties for sale per map (`[lat, lon]` on a road, price, capacity);
   `starter: true` (price 0) is given to every career, and added on load to careers saved
   before it existed (`starterGiven`).
 - `career.js`: the career in localStorage (`microcity.career.v1`): money, cars
   `{ id, model, upgrades, damage, garage }` (`garage: null` = the car being driven, else
-  the property it is parked in), properties, best position per race. Operations (buy a
+  the property it is parked in), properties, best position per race, best medal and
+  medal targets per race (`awardMedal`, `setTargets`). Operations (buy a
   property or a car, sell, switch, upgrade, repair (partial when the money is short; ×1.5
   by the roadside from the pause menu), race fee (`feeFor`, `homeTown`) and prize
   (`finishRace` pays the first-win bonus, `winBonus` tells it beforehand), fine (at most half the race's
@@ -396,13 +420,15 @@ including default road widths per `highway` value.
   speed, cornering); reverse when stuck, back on the route when lost and out of sight;
   after the finish, cruise 4 s then leave the map. A gate missed off the line (pushed
   wide in a corner) counts once the rival is 25–200 m past it along the route
-  (`race.js passGate`): the AI never drives back. 3 rivals; without named drivers skills
-  0.97 / 0.92 / 0.87; × `tierSkill` of the race tier (0.95 / 1 / 1.03), rubber band
-  boost `tierBoost` per tier (8 / 10 / 13 %).
+  (`race.js passGate`): the AI never drives back. 3 rivals in tier 1, 4 from tier 2
+  (`rivalCount`); without named drivers skills 0.97 / 0.92 / 0.87; × `tierSkill` of the
+  race tier (0.95 / 1 / 1.03); corner speed × √(grip / 10) of the rival's car (a van
+  corners slower than a coupé); rubber band boost `tierBoost` per tier (8 / 10 / 13 %),
+  slowdown when far ahead `tierBandSlow` (12 / 7 / 3 %).
 - `rival-roster.js` (pure): named drivers per tier (name, car model, style: calm 0.87,
   steady 0.92, aggressive 0.97 skill). `rosterFor(def, count)` picks the same distinct
   drivers of the race's tier every time (FNV hash of the race id), fastest first (front
-  of the grid); each drives its own model (vehicle type and look). Their names show in
+  of the grid: skill × top speed of the car); each drives its own model (vehicle type and look). Their names show in
   the standings and on the race card.
 - `traffic.js`: up to 14 cars spawned 90–240 m from the player (despawn beyond 320 m),
   following lane points (road edges shifted by ¼ width to the driving side: left in
@@ -429,7 +455,8 @@ including default road widths per `highway` value.
   inverse mass (mass = footprint), restitution 0.3, friction, spin from the contact point.
 - Street life (`gameplay/street-life.js`): pedestrians + police + wanted level
   (`gameplay/wanted.js`, pure) and the race rules touching them (street race: a star at
-  the start, heat while racing in sight, speeding and racing alone stop at 3 stars, no
+  the start (half a star, no star yet, in tier 1: `startHeat`), a restart out of sight
+  of the police clears the heat, heat while racing in sight, speeding and racing alone stop at 3 stars, no
   bust in the 5 s after the finish (`canBust` of the police step); closed roads: police off, wanted frozen,
   spectators). Crashes count when the player drives into the other car.
 - Frame step (`gameplay/drive-step.js`): player physics (`entities/player.js`: keys →

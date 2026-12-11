@@ -1,12 +1,14 @@
 /**
  * Glue between the career and the running game: property markers on the map (stop on
  * one: Enter buys it or opens its garage), entry fees and prize money of races, police
- * fines, car damage from impacts, the money line of the HUD and the texts that tell the
- * player what a race pays or why it is locked.
+ * fines, car damage from impacts, medals, the money line of the HUD and the texts that
+ * tell the player what a race pays or why it is locked.
  */
 import { modelOf } from '../gameplay/cars.js';
-import { formatMoney, prizeFor, raceTier } from '../gameplay/economy.js';
+import { formatMoney, raceTier } from '../gameplay/economy.js';
 import { createGarage } from './garage.js';
+import { medalTargets } from '../gameplay/medals.js';
+import { unlocksText } from '../gameplay/race-board.js';
 
 export const CAREER_UI = {
   /** Stop within this distance of a property marker, below this speed (m/s). */
@@ -59,13 +61,20 @@ export function createCareerControls({ career, properties, races, input, flash, 
         const fee = career.payEntry(a.def);
         if (fee) flash(`Entry fee ${formatMoney(fee)}`, 2);
       }
+      career.setTargets(a.def.id, medalTargets(a.def, a.route, a.race.laps));
     }
     if (a.result && a.result !== lastResult) {
       lastResult = a.result;
       if (!a.result.busted && !a.result.dnf) {
         const position = a.result.position || 1;
+        const tierBefore = career.openTier(races);
         a.result.bonus = career.winBonus(a.def, position);
         a.result.prize = career.finishRace(a.def, position);
+        Object.assign(a.result, career.awardMedal(a.def, a.result.time));
+        a.result.targets = career.targetsOf(a.def.id);
+        const tier = career.openTier(races);
+        a.result.progress = tier > tierBefore ? `Tier ${tier} unlocked!` : unlocksText(a.def, races, { bestPositions: career.bestPositions });
+        a.result.unlocked = tier > tierBefore;
       }
     }
   }
@@ -172,14 +181,14 @@ export function createCareerControls({ career, properties, races, input, flash, 
       if (why.startsWith('Locked')) return ` · <b>locked</b> (tier ${raceTier(def)})`;
       const fee = career.feeFor(def);
       const bonus = career.winBonus(def, 1);
-      return `${fee ? ` · fee ${formatMoney(fee)}` : ''} · win ${formatMoney(prizeFor(def, 1) + bonus)}`
+      return `${fee ? ` · fee ${formatMoney(fee)}` : ''} · win ${formatMoney(career.prizeFor(def, 1) + bonus)}`
         + (bonus ? ' (first win)' : '');
     },
 
     /** One line for the start menu's race list. */
     menuInfo(def) {
       if (raceTier(def) > career.openTier(races)) return `tier ${raceTier(def)}, locked`;
-      return `win ${formatMoney(prizeFor(def, 1))}`;
+      return `win ${formatMoney(career.prizeFor(def, 1))}`;
     },
 
     /** Prompt at a property marker. */

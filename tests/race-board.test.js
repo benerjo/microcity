@@ -1,6 +1,7 @@
 import { test, assert, assertEqual } from './runner.js';
-import { raceState, raceCard, unlockText, unlocksText, featuredRace, firstFocus, approxLength, tourShape } from '../src/gameplay/race-board.js';
+import { raceState, raceCard, unlockText, unlocksText, featuredRace, firstFocus, nextRace, approxLength, tourShape } from '../src/gameplay/race-board.js';
 import { prizeFor, entryFee } from '../src/gameplay/economy.js';
+import { rivalCount } from '../src/ai/rivals.js';
 
 const races = [
   { id: 'a', tier: 1, type: 'sprint', mode: 'street', waypoints: [[34.67, 33.04], [34.68, 33.05]] },
@@ -44,7 +45,26 @@ test('race board: card with length, prizes, rivals, best; first launch and first
   const home = [35.17, 33.36];
   assertEqual(featuredRace(races, ctx(), home).id, 'b', 'closest tier-1 start to the home');
   assertEqual(featuredRace(races, ctx({ a: 4 }), home), null, 'not after the first race');
+  assertEqual(featuredRace(races, ctx(), [34.67, 33.04]).id, 'b', 'a closed-road race first, even farther away');
+  assertEqual(featuredRace(races.filter((r) => r.id !== 'b'), ctx(), home).id, 'a', 'else a street race');
   assertEqual(firstFocus(races, ctx({ a: 4 }), null).id, 'b', 'first open race not raced yet');
+});
+
+test('race board: after a race the menu focuses the next open race not won yet', () => {
+  const c = ctx({ a: 1 });
+  assertEqual(nextRace(races, c, races[0]).id, 'b', 'the next new race');
+  assertEqual(nextRace(races, ctx({ a: 1, b: 1 }), races[1]).id, 'c', 'a race of the tier just opened');
+  const t1 = races.filter((r) => r.tier === 1);
+  assertEqual(nextRace(t1, ctx({ a: 1, b: 1 }), t1[1]).id, 'b', 'every open race won: stay');
+  assertEqual(nextRace(t1, ctx({ a: 2, b: 1 }), t1[1]).id, 'a', 'wraps to a race not won');
+  assertEqual(nextRace(races, c, null).id, 'b', 'nothing raced: the first focus');
+});
+
+test('race board: more rivals in later tiers, unless the race sets its own count', () => {
+  assertEqual(rivalCount({ tier: 1 }), 3);
+  assertEqual(rivalCount({ tier: 2 }), 4);
+  assertEqual(rivalCount({ tier: 3, rivals: 2 }), 2);
+  assertEqual(raceCard(races[2], races, ctx()).rivals.length, 4);
 });
 
 test('race board: a tour shape decodes its delta-coded route, one point in n and the last', () => {

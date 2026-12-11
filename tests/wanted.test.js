@@ -1,5 +1,6 @@
 import { test, assert, assertEqual } from './runner.js';
 import { createWanted, WANTED_CONFIG } from '../src/gameplay/wanted.js';
+import { startHeat } from '../src/gameplay/street-life.js';
 
 const at = (seen, extra = {}) => ({ seen, x: 0, y: 0, speed: 0, racing: false, ...extra });
 
@@ -79,4 +80,14 @@ test('wanted: frozen (closed-road race) ignores offences; heat below a star cool
   w.add(0.5);
   for (let i = 0; i < 60 * 10; i++) w.step(1 / 60, at(false));
   assertEqual(w.heat, 0);
+});
+
+test('wanted: a tier-1 street race starts below one star, later tiers with one', () => {
+  const w = createWanted();
+  w.atLeast(startHeat({ tier: 1 }, WANTED_CONFIG));
+  assertEqual(w.stars, 0);
+  assert(w.heat > 0, 'some heat: the police notice');
+  w.atLeast(startHeat({ tier: 2 }, WANTED_CONFIG));
+  assertEqual(w.stars, 1);
+  assertEqual(startHeat(undefined, WANTED_CONFIG), WANTED_CONFIG.streetRaceByTier[1]);
 });

@@ -6,6 +6,7 @@
  * changes.
  */
 import { formatTime } from '../gameplay/race.js';
+import { raceTitle } from '../gameplay/race-catalog.js';
 import { formatMoney as money } from '../gameplay/economy.js';
 import { createRacePanel, ordinal } from './race-panel.js';
 import { createTurnCue } from './turn-cue.js';
@@ -54,8 +55,13 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
     el.className = cls;
   }
 
-  const actions = (again) => `<div class="actions"><button type="button" tabindex="-1" class="primary" data-act="again"><kbd>Enter</kbd>${again}</button>`
-    + '<button type="button" tabindex="-1" data-act="leave"><kbd>Backspace</kbd>Free drive</button></div>';
+  const button = (act, key, text, primary = false) =>
+    `<button type="button" tabindex="-1"${primary ? ' class="primary"' : ''} data-act="${act}"><kbd>${escape(key)}</kbd>${text}</button>`;
+  /** Busted or DNF: Enter races again (a tour continues from its save). */
+  const actions = (again) => `<div class="actions">${button('again', 'Enter', again, true)}${button('leave', 'Backspace', 'Free drive')}</div>`;
+  /** Finished: the next race (back to the menu) first. */
+  const finishActions = () => `<div class="actions">${button('menu', 'Enter', 'Next race', true)}`
+    + `${button('again', keyName('restart'), 'Race again')}${button('leave', 'Backspace', 'Free drive')}</div>`;
 
   return {
     /** Show a banner message for a while (e.g. "GO!", "Missed checkpoint"). */
@@ -108,7 +114,7 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
         const again = a.def.tour ? 'Continue from the last save' : 'Race again';
         const fine = a.result.fine ? `<div class="money minus">Fine ${money(a.result.fine)}</div>` : '';
         const what = a.result.dnf ? 'DID NOT FINISH</div><div>Every rival finished long ago' : 'BUSTED</div><div>Race lost';
-        set(els.results, `<div class="name">${escape(a.name)}</div><div class="busted">${what}</div>${fine}`
+        set(els.results, `<div class="name">${escape(raceTitle(a.def))}</div><div class="busted">${what}</div>${fine}`
           + standingsTable(a) + actions(again));
       } else if (race && race.phase === 'finished' && a.result) {
         const r = a.result;
@@ -117,11 +123,14 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
         const record = r.isBest
           ? `<div class="record">New record!${r.previous !== null ? ` (was ${formatTime(r.previous)})` : ''}</div>`
           : `<div>Best: ${formatTime(r.previous)}</div>`;
-        const place = a.standings.length > 1 ? `<div class="pos">${ordinal(r.position)} place</div>` : '';
+        const place = a.standings.length > 1
+          ? `<div class="pos p${Math.min(4, r.position)}">${ordinal(r.position)}<small> of ${a.standings.length}</small></div>` : '';
         const prize = r.prize
           ? `<div class="money">Prize ${money(r.prize)}${r.bonus ? ` <small>(incl. first-win bonus ${money(r.bonus)})</small>` : ''}</div>` : '';
-        set(els.results, `<div class="name">${escape(a.name)}</div>${place}<div class="time">${formatTime(r.time)}</div>${prize}${record}${laps}`
-          + standingsTable(a) + actions('Race again'));
+        const medal = medalLine(r);
+        const progress = r.progress ? `<div class="progress${r.unlocked ? ' unlocked' : ''}">${escape(r.progress)}</div>` : '';
+        set(els.results, `<div class="name">${escape(raceTitle(a.def))}</div>${place}<div class="time">${formatTime(r.time)}</div>${prize}${medal}${progress}${record}${laps}`
+          + standingsTable(a) + finishActions());
       } else set(els.results, '');
 
       // Prompt (free driving: race and garage markers).
@@ -164,6 +173,19 @@ function tourPrompt(def, best, save, info) {
   if (!save) return `${name}${rec} — <b>Enter</b> to race (progress is saved)`;
   return `${name} · saved at km ${km(save.dist)}, ${formatTime(save.player.race.time)}${rec}`
     + ' — <b>Enter</b> continue · <b>R</b> start over';
+}
+
+const MEDAL_NAMES = ['', 'Gold', 'Silver', 'Bronze'];
+
+/** The medal won (with its reward), or the time the next medal needs. */
+function medalLine(r) {
+  if (!r.targets) return '';
+  if (r.medal) {
+    const reward = r.reward ? ` · +${money(r.reward)}` : '';
+    const next = r.medal > 1 ? ` · ${MEDAL_NAMES[r.medal - 1].toLowerCase()} in ${formatTime(r.targets[r.medal - 2])}` : '';
+    return `<div class="medal m${r.medal}"><i></i>${MEDAL_NAMES[r.medal]} medal${reward}${next}</div>`;
+  }
+  return `<div class="medal"><i></i>Bronze in ${formatTime(r.targets[2])}</div>`;
 }
 
 /** Finishing order: finished cars with their time, the others still racing. */

@@ -4,9 +4,9 @@
  * rivals, fee, prizes, best time and position, what it unlocks), the race to start
  * from on a first launch and the race the menu focuses first. Pure (no DOM).
  */
-import { ECONOMY, raceTier } from './economy.js';
+import { ECONOMY, raceTier, unlockNeed } from './economy.js';
 import { rosterFor, driverLabel } from '../ai/rival-roster.js';
-import { RIVAL_CONFIG } from '../ai/rivals.js';
+import { rivalCount } from '../ai/rivals.js';
 
 export const BOARD_CONFIG = {
   /** Roads wind: a route is about this much longer than its waypoints in straight lines. */
@@ -40,9 +40,12 @@ export function approxLength(def, config = BOARD_CONFIG) {
  * @typedef {{ bestPositions: Record<string, number>, openTier: number,
  *   fee: (def: any) => number, prize: (def: any, position: number) => number,
  *   best: (id: string) => ({ time: number } | null), halfFee?: (def: any) => boolean,
- *   bonus?: (def: any) => number }} BoardContext
+ *   bonus?: (def: any) => number, home?: (def: any) => boolean, medal?: (def: any) => number,
+ *   targets?: (def: any) => (number[] | null) }} BoardContext
  *   fee: entry fee for this player (discounts included); halfFee: the fee is lowered (an
- *   owned property in the race's town); bonus: what a first win would add
+ *   owned property in the race's town); bonus: what a first win would add; home: the
+ *   player owns a property in its town; medal: best medal (1 gold .. 3 bronze, 0 none);
+ *   targets: gold, silver, bronze times once known
  */
 
 /**
@@ -70,7 +73,7 @@ function podiumsIn(races, tier, bestPositions) {
  */
 export function unlockText(def, races, ctx) {
   const below = raceTier(def) - 1;
-  const need = Math.min(ECONOMY.unlockPodiums, races.filter((r) => raceTier(r) === below).length);
+  const need = unlockNeed(races, below + 1);
   const have = Math.min(need, podiumsIn(races, below, ctx.bestPositions));
   if (below > ctx.openTier) return `Unlock tier ${below} first`;
   return `Podium ${need} tier-${below} races to unlock (${have}/${need})`;
@@ -83,7 +86,7 @@ export function unlockText(def, races, ctx) {
 export function unlocksText(def, races, ctx) {
   const tier = raceTier(def);
   if (!races.some((r) => raceTier(r) === tier + 1)) return '';
-  const need = Math.min(ECONOMY.unlockPodiums, races.filter((r) => raceTier(r) === tier).length);
+  const need = unlockNeed(races, tier + 1);
   const have = Math.min(need, podiumsIn(races, tier, ctx.bestPositions));
   if (have >= need) return `Tier ${tier + 1} is open`;
   return `A podium here counts toward tier ${tier + 1} (${have}/${need})`;
@@ -96,7 +99,7 @@ export function unlocksText(def, races, ctx) {
 export function raceCard(def, races, ctx) {
   const state = raceState(def, ctx);
   const best = ctx.best(def.id);
-  const rivals = def.rivals ?? RIVAL_CONFIG.count;
+  const rivals = rivalCount(def);
   return {
     state,
     tier: raceTier(def),
@@ -109,6 +112,9 @@ export function raceCard(def, races, ctx) {
     halfFee: !!(ctx.halfFee && ctx.halfFee(def)),
     prizes: [1, 2, 3].map((p) => ctx.prize(def, p)),
     bonus: ctx.bonus ? ctx.bonus(def) : 0,
+    home: !!(ctx.home && ctx.home(def)),
+    medal: ctx.medal ? ctx.medal(def) : 0,
+    targets: ctx.targets ? ctx.targets(def) : null,
     bestTime: best ? best.time : null,
     bestPosition: ctx.bestPositions[def.id] || null,
     locked: state === 'locked' ? unlockText(def, races, ctx) : '',
@@ -123,7 +129,10 @@ export function raceCard(def, races, ctx) {
  */
 export function featuredRace(races, ctx, home) {
   if (Object.keys(ctx.bestPositions).length || races.some((r) => ctx.best(r.id))) return null;
-  const open = races.filter((r) => raceTier(r) === 1 && !r.tour);
+  const tier1 = races.filter((r) => raceTier(r) === 1 && !r.tour);
+  // A first race on closed roads: no police, no traffic.
+  const closed = tier1.filter((r) => r.mode === 'closed');
+  const open = closed.length ? closed : tier1;
   if (!open.length) return null;
   if (!home) return open[0];
   return open.reduce((a, b) => (meters(home, b.waypoints[0]) < meters(home, a.waypoints[0]) ? b : a));
@@ -138,6 +147,18 @@ export function firstFocus(races, ctx, featured) {
   if (featured) return featured;
   const open = races.filter((r) => raceState(r, ctx) !== 'locked');
   return open.find((r) => raceState(r, ctx) === 'new') || open[0] || null;
+}
+
+/**
+ * The race to focus after racing `after`: the next open race in list order that is not
+ * won yet (new ones first), else the first focus.
+ * @param {any[]} races @param {BoardContext} ctx @param {any} after
+ */
+export function nextRace(races, ctx, after) {
+  const i = races.indexOf(after);
+  if (i < 0) return firstFocus(races, ctx, null);
+  const order = [...races.slice(i + 1), ...races.slice(0, i + 1)].filter((r) => raceState(r, ctx) !== 'locked');
+  return order.find((r) => raceState(r, ctx) === 'new') || order.find((r) => raceState(r, ctx) !== 'won') || after;
 }
 
 /**

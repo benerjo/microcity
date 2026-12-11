@@ -26,6 +26,15 @@ export const LIFE_CONFIG = {
 const NONE = Object.freeze([]);
 
 /**
+ * Heat a street race starts with (by its tier).
+ * @param {{ tier?: number } | undefined} def @param {typeof import('./wanted.js').WANTED_CONFIG} config
+ */
+export function startHeat(def, config) {
+  const byTier = config.streetRaceByTier;
+  return byTier ? byTier[Math.min(byTier.length - 1, (def && def.tier) || 1)] : config.streetRace;
+}
+
+/**
  * @param {{ side: number, config?: typeof LIFE_CONFIG }} opts side: +1 right-hand traffic
  */
 export function createStreetLife({ side, config = LIFE_CONFIG }) {
@@ -65,7 +74,12 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
       const spots = race?.spectators || NONE;
       if (spots !== spectatorsOf) { pedestrians.setSpectators(spots); spectatorsOf = spots; }
       const phase = race?.race ? race.race.phase : '';
-      if (phase === 'running' && lastPhase === 'countdown' && race.mode === 'street') wanted.atLeast(wanted.config.streetRace);
+      if (phase === 'running' && lastPhase === 'countdown' && race.mode === 'street') wanted.atLeast(startHeat(race.def, wanted.config));
+      // Restarted (back to the countdown) out of sight of the police: a clean start.
+      if (phase === 'countdown' && (lastPhase === 'running' || lastPhase === 'finished') && !police.state.seen) {
+        wanted.clear();
+        police.standDown();
+      }
       if (phase === 'finished' && lastPhase === 'running' && !race.race.busted) grace = config.finishGraceS;
       lastPhase = phase;
       grace = Math.max(0, grace - dt);

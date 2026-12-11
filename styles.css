@@ -76,8 +76,26 @@ kbd {
   border-radius: var(--r-l);
   box-shadow: var(--shadow);
 }
-.start-menu .panel { left: 16px; width: min(360px, 44vw); }
-.start-menu .race-card { right: 16px; width: min(320px, 34vw); overflow-y: auto; gap: 8px; }
+.start-menu { font-size: clamp(13px, 0.55vw + 7px, 17px); }
+.start-menu .panel { left: 16px; width: clamp(270px, 22vw, 420px); }
+.start-menu .race-card { right: 16px; width: clamp(260px, 19vw, 380px); overflow-y: auto; gap: 8px; }
+/* Narrow screens: a compact card in the bottom right corner, the map keeps its room. */
+@media (max-width: 1199px) {
+  .start-menu .race-card { top: auto; bottom: 36px; max-height: 60%; gap: 5px; padding: 12px 14px; }
+  .start-menu .race-card canvas.preview { height: 70px; }
+}
+.start-menu .legend {
+  position: absolute; bottom: 36px; display: flex; flex-wrap: wrap; gap: 4px 12px; max-width: 420px;
+  padding: 6px 10px; font-size: 12px; color: var(--c-text); background: rgba(20, 22, 28, 0.8); border-radius: var(--r-m);
+}
+.start-menu .legend span { display: inline-flex; align-items: center; gap: 5px; }
+.start-menu .legend i { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #1b1b1b; background: #46b4f0; }
+.start-menu .legend i.t2 { background: #f0a030; }
+.start-menu .legend i.t3 { background: #e8483c; }
+.start-menu .legend i.won { background: transparent; border: 2.5px solid #ffd640; }
+.start-menu .legend i.podium { background: transparent; border: 2.5px solid #d8dce4; }
+.start-menu .legend i.new { background: #fff; width: 7px; height: 7px; }
+.start-menu .legend i.locked { background: transparent; border: 2.5px solid #a9a9a9; }
 .start-menu h1 { margin: 0; letter-spacing: 2px; font-size: 28px; }
 .start-menu .tagline { margin: 2px 0 12px; color: var(--c-muted); }
 .start-menu .note { margin: 0 0 10px; color: var(--c-bad); }
@@ -95,26 +113,42 @@ kbd {
 .start-menu button:focus-visible, .start-menu input:focus-visible { outline: 3px solid var(--c-accent); outline-offset: 1px; }
 .start-menu button.primary { background: var(--c-primary); border-color: var(--c-primary); color: #fff; font-weight: bold; }
 .start-menu button.primary:hover { filter: brightness(1.12); }
-.start-menu button:disabled { opacity: 0.55; cursor: default; filter: none; }
-.start-menu #continue { margin-bottom: 12px; text-align: left; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.start-menu button:disabled, .start-menu button.primary:disabled {
+  background: #3a3d45; border-color: #4a4e58; color: var(--c-muted); font-weight: normal; cursor: default; filter: none;
+}
+/* Continue: a secondary action (Start race is the one primary button). */
+.start-menu #continue {
+  margin-bottom: 12px; text-align: left; font-size: 1.05em; display: flex; align-items: center; gap: 8px;
+  background: transparent; border: 1.5px solid var(--c-primary); color: var(--c-text); font-weight: bold;
+}
+.start-menu #continue:hover { background: rgba(70, 120, 255, 0.15); }
+.start-menu #continue kbd { color: var(--c-accent); }
 .start-menu #continue small { flex: 1; font-weight: normal; opacity: 0.85; }
 .start-menu .tabs { display: flex; gap: 4px; margin-bottom: 10px; border-bottom: 1px solid var(--c-line); }
 .start-menu .tabs button { flex: 1; border: none; border-radius: var(--r-m) var(--r-m) 0 0; background: transparent; color: var(--c-muted); }
 .start-menu .tabs button.on { background: var(--c-control); color: var(--c-text); box-shadow: inset 0 -3px 0 var(--c-accent); }
 .start-menu .tab-races, .start-menu .tab-roam { flex: 1; min-height: 0; overflow-y: auto; padding: 3px; }
 .start-menu .race-list { display: flex; flex-direction: column; gap: 4px; }
+.start-menu .race-list .town {
+  display: flex; justify-content: space-between; margin: 8px 2px 0; font-size: 12px; font-weight: bold;
+  text-transform: uppercase; letter-spacing: 1px; color: var(--c-muted);
+}
+.start-menu .race-list .town:first-child { margin-top: 0; }
+.start-menu .race-list .town::after { content: attr(data-count); text-transform: none; letter-spacing: 0; font-weight: normal; }
+.start-menu .medal-dot { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 1.5px solid #1b1b1b; }
 .start-menu button.race { display: flex; align-items: center; gap: 10px; padding: 7px 10px; text-align: left; }
 .start-menu button.race.selected { background: var(--c-control-hi); border-color: #59617a; }
 /* The focused race keeps its yellow ring whether the focus came from the keyboard or not. */
 .start-menu .race-list:focus-within button.race.selected { outline: 3px solid var(--c-accent); outline-offset: 1px; }
-.start-menu button.race.s-locked { opacity: 0.45; cursor: help; }
+.start-menu button.race.s-locked { opacity: 0.6; }
+.start-menu button.race.s-locked .title { font-weight: normal; }
 .start-menu button.race .text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .start-menu button.race .title { font-weight: bold; }
 .start-menu button.race .detail { font-size: 12px; color: var(--c-muted); }
 .start-menu .pin { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid #1b1b1b; background: #46b4f0; }
 .start-menu .pin.t2 { background: #f0a030; }
 .start-menu .pin.t3 { background: #e8483c; }
-.start-menu .s-locked .pin { background: #a9a9a9; }
+.start-menu .s-locked .pin { background: transparent; border: 2.5px solid #a9a9a9; }
 .start-menu .s-won .pin { box-shadow: 0 0 0 2px #ffd640; }
 .start-menu .s-podium .pin { box-shadow: 0 0 0 2px #d8dce4; }
 .start-menu .s-new .pin { box-shadow: 0 0 0 2px #fff; }
@@ -150,11 +184,35 @@ kbd {
 .race-card .row b { text-align: right; }
 .race-card .row i { font-weight: normal; color: var(--c-good); }
 .race-card .prize { white-space: nowrap; color: var(--c-money); }
-.race-card .rivals span { color: var(--c-muted); }
+.race-card .rivals summary { color: var(--c-muted); cursor: pointer; }
 .race-card .rivals ul { margin: 2px 0 0; padding-left: 18px; }
+.race-card .prizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; text-align: center; }
+.race-card .prizes span { display: flex; flex-direction: column; padding: 3px 0; border-radius: var(--r-s); background: rgba(255, 255, 255, 0.05); color: var(--c-money); font-weight: bold; }
+.race-card .prizes small { color: var(--c-muted); font-weight: normal; }
+.race-card .medals { display: flex; gap: 8px; }
+.race-card .medals span { display: inline-flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.race-card .medals span.got { opacity: 1; }
+.race-card .muted { color: var(--c-muted); font-weight: normal; }
+.medals i, .medal-dot, #race-results .medal i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #1b1b1b; background: #555; }
+.m1 > i, .medal-dot.m1, #race-results .medal.m1 i { background: #ffd640; }
+.m2 > i, .medal-dot.m2, #race-results .medal.m2 i { background: #d8dce4; }
+.m3 > i, .medal-dot.m3, #race-results .medal.m3 i { background: #cd7f32; }
+.race-card .medal-tag { padding: 0 5px; border-radius: var(--r-s); font-size: 12px; color: #1b1b1b; background: #cd7f32; }
+.race-card .medal-tag.m1 { background: #ffd640; }
+.race-card .medal-tag.m2 { background: #d8dce4; }
 .race-card .locked { padding: 6px 8px; border-radius: var(--r-m); background: rgba(255, 106, 90, 0.15); color: var(--c-bad); }
+.race-card .locked.pulse { animation: locked-pulse 0.6s ease-out; }
+@keyframes locked-pulse { 0%, 60% { background: rgba(255, 106, 90, 0.5); transform: scale(1.03); } 100% { transform: none; } }
 .race-card .unlocks { color: var(--c-good); font-size: 13px; }
-.race-card button.start { margin-top: 4px; padding: 10px; font-size: 16px; }
+.race-card button.start { position: sticky; bottom: 0; flex: none; margin-top: 4px; padding: 10px; font-size: 1.1em; box-shadow: 0 -6px 10px var(--c-panel); }
+.race-card button.start .lock {
+  display: inline-block; width: 10px; height: 8px; margin-right: 8px; border-radius: 2px; background: currentColor;
+  position: relative; top: 1px;
+}
+.race-card button.start .lock::before {
+  content: ''; position: absolute; left: 2px; top: -5px; width: 4px; height: 5px;
+  border: 1.5px solid currentColor; border-bottom: none; border-radius: 4px 4px 0 0;
+}
 
 /* ---------------------------------------------------------------- HUD layout */
 /*
@@ -409,6 +467,11 @@ kbd {
   pointer-events: none;
 }
 #race-banner.count, #race-banner.go { font-size: clamp(64px, 9vmin, 120px); color: #fff; }
+/* Countdown digits in a dark disc: readable over pale roads and buildings. */
+#race-banner.count {
+  display: grid; place-items: center; width: 1.5em; height: 1.5em; padding: 0; border-radius: 50%;
+  background: rgba(15, 17, 22, 0.78); box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.25);
+}
 #race-banner.go { color: var(--c-good); }
 #race-banner.warn { color: var(--c-bad); }
 #race-banner.error { white-space: normal; font-size: 18px; color: var(--c-bad); background: rgba(0, 0, 0, 0.6); border-radius: var(--r-s); }
@@ -433,8 +496,15 @@ body.overlay #race-prompt, body.overlay #race-keys, body.overlay #turn-cue { vis
   text-align: center;
 }
 #race-results .name { font-weight: bold; color: var(--c-accent); }
-#race-results .pos { font-weight: bold; font-size: 20px; margin-top: 4px; }
-#race-results .time { font-weight: bold; font-size: 44px; margin: 4px 0; font-variant-numeric: tabular-nums; }
+#race-results .pos { font-weight: bold; font-size: 52px; line-height: 1.05; margin-top: 4px; color: var(--c-text); }
+#race-results .pos small { font-size: 18px; font-weight: normal; color: var(--c-muted); }
+#race-results .pos.p1 { color: #ffd640; }
+#race-results .pos.p2 { color: #d8dce4; }
+#race-results .pos.p3 { color: #e0975a; }
+#race-results .time { font-weight: bold; font-size: 26px; margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+#race-results .medal { display: flex; justify-content: center; align-items: center; gap: 6px; margin-top: 4px; }
+#race-results .progress { margin-top: 6px; color: var(--c-muted); }
+#race-results .progress.unlocked { color: var(--c-good); font-weight: bold; font-size: 18px; }
 #race-results .busted { font-weight: bold; font-size: 40px; color: #ff5a4a; margin: 4px 0; }
 #race-results .record { color: var(--c-good); font-weight: bold; }
 #race-results .laps { margin-top: 6px; color: var(--c-muted); font-size: 13px; }

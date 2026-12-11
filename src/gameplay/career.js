@@ -8,8 +8,9 @@
  * Operations return '' or the reason they were refused.
  */
 import { CAR_MODELS, UPGRADES, CARS_CONFIG, modelOf, noUpgrades, upgradeCost, sellPrice, repairCost, impactDamage, tuningOf } from './cars.js';
-import { ECONOMY, prizeFor, entryFee, fineFor, openTier, raceTier, winBonus } from './economy.js';
+import { ECONOMY, prizeFor, entryFee, fineFor, openTier, raceTier, winBonus, unlockNeed } from './economy.js';
 import { propertyOf, PROPERTIES, starterProperties } from './properties.js';
+import { medalFor, medalReward } from './medals.js';
 
 export const CAREER_KEY = 'microcity.career.v1';
 
@@ -29,6 +30,9 @@ export function newCareer() {
     earned: 0,
     /** Where the player last drove: { region, lat, lon } (the menu's "Continue"), or null. */
     lastPlace: null,
+    /** race id -> best medal (1 gold, 2 silver, 3 bronze); race id -> medal target times */
+    medals: {},
+    targets: {},
   };
 }
 
@@ -47,6 +51,8 @@ export function createCareer(storage = globalThis.localStorage || null, properti
           for (const id of starterProperties(properties)) if (!d.properties.includes(id)) d.properties.push(id);
           d.starterGiven = true;
         }
+        d.medals ??= {};
+        d.targets ??= {};
         return d;
       }
     } catch { /* new career */ }
@@ -68,6 +74,30 @@ export function createCareer(storage = globalThis.localStorage || null, properti
     get cars() { return data.cars; },
     get properties() { return data.properties; },
     get bestPositions() { return data.bestPositions; },
+    /** race id -> best medal (1 gold, 2 silver, 3 bronze). */
+    get medals() { return data.medals; },
+    /** Gold, silver, bronze target times of a race, once known (raced once), or null. */
+    targetsOf(id) { return data.targets[id] || null; },
+    /** Remember a race's medal targets (computed on its route, medals.js). */
+    setTargets(id, targets) {
+      if (!targets || String(data.targets[id]) === String(targets)) return;
+      data.targets[id] = targets;
+      save();
+    },
+    /**
+     * A finish in `time` on `def`: its medal, and the reward when better than before.
+     * @returns {{ medal: number, reward: number }}
+     */
+    awardMedal(def, time) {
+      const medal = medalFor(time, data.targets[def.id]);
+      const before = data.medals[def.id] || 0;
+      const reward = medalReward(def, medal, before);
+      if (medal && (!before || medal < before)) data.medals[def.id] = medal;
+      data.money += reward;
+      data.earned += reward;
+      save();
+      return { medal, reward };
+    },
     /** Where the player last drove ({ region, lat, lon }), or null. */
     get lastPlace() { return data.lastPlace || null; },
     /** Remember where the player drives (saved). @param {string} region @param {number} lat @param {number} lon */
@@ -171,9 +201,9 @@ export function createCareer(storage = globalThis.localStorage || null, properti
      * @returns {boolean} the damage changed
      */
     damage(speed) {
-      const d = impactDamage(speed);
-      if (d <= 0) return false;
       const car = this.current;
+      const d = impactDamage(speed, car.model);
+      if (d <= 0) return false;
       car.damage = Math.min(1, car.damage + d);
       return true;
     },
@@ -197,7 +227,7 @@ export function createCareer(storage = globalThis.localStorage || null, properti
     /** '' or why the race cannot start (locked tier, entry fee). */
     canRace(def, races) {
       if (raceTier(def) > this.openTier(races)) {
-        return `Locked: podium ${ECONOMY.unlockPodiums} tier-${raceTier(def) - 1} races first`;
+        return `Locked: podium ${unlockNeed(races, raceTier(def))} tier-${raceTier(def) - 1} races first`;
       }
       const fee = this.feeFor(def);
       return fee > data.money ? `Entry fee $${fee}: not enough money` : '';
@@ -211,6 +241,11 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       return fee;
     },
 
+    /** Prize for finishing `def` at `position` (more in a town where the player owns a property). */
+    prizeFor(def, position) {
+      return prizeFor(def, position, this.homeTown(def));
+    },
+
     /** First-win bonus that a finish at `position` would pay now. */
     winBonus(def, position) {
       return winBonus(def, position, data.bestPositions[def.id]);
@@ -222,7 +257,7 @@ export function createCareer(storage = globalThis.localStorage || null, properti
      * @returns {number} money paid
      */
     finishRace(def, position) {
-      const prize = prizeFor(def, position) + this.winBonus(def, position);
+      const prize = this.prizeFor(def, position) + this.winBonus(def, position);
       data.money += prize;
       data.earned += prize;
       if (position && position < (data.bestPositions[def.id] || Infinity)) data.bestPositions[def.id] = position;

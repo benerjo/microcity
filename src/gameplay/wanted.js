@@ -22,8 +22,10 @@ export const WANTED_CONFIG = {
   policeCrashMin: 2,
   civilianCrash: 0.25,
   civilianCrashMin: 4,
-  /** A street race starts with this much heat (one star). */
+  /** A street race starts with this much heat (one star)... */
   streetRace: 1,
+  /** ...per race tier (index = tier): half a star (no star yet) for the first races. */
+  streetRaceByTier: [1, 0.5, 1, 1],
   /** Unseen this long (s) = escaped: base + per star. */
   escapeBaseS: 6,
   escapePerStarS: 4,

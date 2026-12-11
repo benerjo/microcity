@@ -17,6 +17,8 @@ import { sameLevel } from '../world/levels.js';
 
 export const RIVAL_CONFIG = {
   count: 3,
+  /** Rivals per race tier (index = tier); a race definition can override with `rivals`. */
+  tierCount: [3, 3, 4, 4],
   /** Skill of each rival (index 0 first): scales cornering grip and top speed. */
   skills: [0.97, 0.92, 0.87],
   /** Skill multiplier per race tier (index = tier, gameplay/economy.js raceTier): easy
@@ -35,6 +37,11 @@ export const RIVAL_CONFIG = {
   /** Max boost when far behind / max slowdown when far ahead (fraction of speed). */
   bandBoost: 0.1,
   bandSlow: 0.12,
+  /** Max slowdown when far ahead, per tier: late tiers wait less for the player. */
+  tierBandSlow: [0.12, 0.12, 0.07, 0.03],
+  /** Corner speed follows the car's grip: sqrt(grip / gripRef) (a van corners slower
+   * than a coupé). */
+  gripRef: 10,
   /** Lateral spread of the rivals around the racing line (meters). */
   laneSpreadM: 0.8,
   /** Overtaking: look this far ahead for a slower car in the way (meters). */
@@ -62,6 +69,16 @@ export const RIVAL_CONFIG = {
   missedGateM: 25,
   missedGateMaxM: 200,
 };
+
+/**
+ * Rivals in a race: its own `rivals`, else the count of its tier.
+ * @param {{ rivals?: number, tier?: number }} def
+ */
+export function rivalCount(def, config = RIVAL_CONFIG) {
+  if (def.rivals != null) return def.rivals;
+  const t = Math.max(0, Math.min(config.tierCount.length - 1, def.tier || 1));
+  return config.tierCount[t];
+}
 
 /**
  * Start grid slots behind the start line, front row first. Slot positions follow the
@@ -144,6 +161,7 @@ export function createRivals({ route, checkpoints, laps, vehicleType, slots, tie
       model: d ? d.modelName : '',
       car,
       skill,
+      corner: Math.sqrt(car.tuning.grip / config.gripRef),
       baseMaxSpeed: car.tuning.maxSpeed,
       baseAccel: car.tuning.accel,
       race: createRace({ checkpoints, laps }),
@@ -163,6 +181,8 @@ export function createRivals({ route, checkpoints, laps, vehicleType, slots, tie
     gateGap: route.length / Math.max(1, checkpoints.length),
     /** Rubber band boost of this race's tier. */
     boost: config.tierBoost[t] ?? config.bandBoost,
+    /** Rubber band slowdown of this race's tier. */
+    slow: config.tierBandSlow[t] ?? config.bandSlow,
     profile: speedProfile(route, limits),
     line: racingLine(route),
     config,
@@ -201,13 +221,13 @@ export function stepRivals(field, { dt, frozen, grid, others, player, playerProg
     } else {
       // Rubber band on the gap to the player (positive: rival behind).
       const gap = player ? Math.max(-1, Math.min(1, gapMeters(playerProgress, raceProgress(race, car.x, car.y), field.gateGap) / config.bandRangeM)) : 0;
-      const band = gap > 0 ? 1 + field.boost * gap : 1 + config.bandSlow * gap;
+      const band = gap > 0 ? 1 + field.boost * gap : 1 + field.slow * gap;
       car.tuning.maxSpeed = r.baseMaxSpeed * (0.9 + 0.1 * r.skill) * band;
       car.tuning.accel = r.baseAccel * band;
       const look = lookahead(car.speed);
       const ahead = routeDistance(route, r.dist + look);
-      // Speed: the profile here and at the lookahead point (grip scaled by skill).
-      const grip = Math.sqrt(r.skill * band);
+      // Speed: the profile here and at the lookahead point (grip scaled by skill and car).
+      const grip = Math.sqrt(r.skill * band) * r.corner;
       let speed = Math.min(profileSpeedAt(route, profile, d, config.planBrake), profileSpeedAt(route, profile, ahead, config.planBrake)) * grip;
       if (!route.loop && race.next === race.checkpoints.length - 1 && route.length - d < 30) speed = Math.max(speed, 10);
       // Overtaking: a slower car ahead on our line -> step aside, or follow it.

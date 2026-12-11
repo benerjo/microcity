@@ -9,19 +9,21 @@ import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
 
 /**
  * @typedef {{ id: string, name: string, type: keyof typeof VEHICLE_TUNING, look: string, price: number,
- *   wear?: number }} CarModel
+ *   wear?: number, damageFactor?: number }} CarModel
  * type: physics (vehicle-physics.js VEHICLE_TUNING); look: silhouette (render/sprites.js SHAPES)
  * wear: a used car: top speed and acceleration × wear (a tired engine), cheap to buy
+ * damageFactor: impacts do this share of the usual damage (a sturdy van)
  */
 
 /** @type {CarModel[]} */
 export const CAR_MODELS = [
   { id: 'hatch', name: 'Hatchback', type: 'compact', look: 'hatch', price: 4000 },
-  // Used cars: a cheap first purchase (a saloon for less than a new hatchback).
-  { id: 'used-saloon', name: 'Used saloon', type: 'sedan', look: 'saloon', price: 2800, wear: 0.95 },
-  { id: 'used-coupe', name: 'Used sports coupé', type: 'sports', look: 'coupe', price: 13000, wear: 0.9 },
-  { id: 'van', name: 'Panel van', type: 'van', look: 'panel', price: 5000 },
-  { id: 'saloon', name: 'Saloon', type: 'sedan', look: 'saloon', price: 14000 },
+  // Each step of the ladder is about 4-8 % faster for about twice the price; used cars
+  // sit between the new ones. The van is slow but cheap and takes half the damage.
+  { id: 'van', name: 'Panel van', type: 'van', look: 'panel', price: 2500, damageFactor: 0.5 },
+  { id: 'used-saloon', name: 'Used saloon', type: 'sedan', look: 'saloon', price: 5000, wear: 0.97 },
+  { id: 'saloon', name: 'Saloon', type: 'sedan', look: 'saloon', price: 15000 },
+  { id: 'used-coupe', name: 'Used sports coupé', type: 'sports', look: 'coupe', price: 22000, wear: 0.9 },
   { id: 'coupe', name: 'Sports coupé', type: 'sports', look: 'coupe', price: 38000 },
 ];
 
@@ -39,13 +41,13 @@ export const CARS_CONFIG = {
   starterModel: 'hatch',
   upgradeMax: 3,
   /** Cost of upgrade level 1, 2, 3 as a share of the model price, plus a floor. */
-  upgradeShare: [0.12, 0.25, 0.45],
-  upgradeMin: [600, 1400, 3000],
+  upgradeShare: [0.1, 0.2, 0.35],
+  upgradeMin: [400, 900, 1800],
   /** A car sells for this share of what was paid for it (model and upgrades). */
   sellShare: 0.6,
   /** Damage: impacts above this speed (m/s) damage the car, damage per m/s above it. */
   damageFromMS: 4,
-  damagePerMS: 0.012,
+  damagePerMS: 0.008,
   /** Fully damaged: top speed and acceleration lose this share. */
   damageSlowdown: 0.25,
   /** Full repair: this share of the model price (a fully wrecked hatchback: $800). */
@@ -121,9 +123,10 @@ export function repairCost(car) {
   return Math.max(50, roundTo(full * Math.min(1, car.damage), 10));
 }
 
-/** Damage done by an impact of `speed` m/s. */
-export function impactDamage(speed) {
-  return Math.max(0, speed - CARS_CONFIG.damageFromMS) * CARS_CONFIG.damagePerMS;
+/** Damage done by an impact of `speed` m/s (on a car of `model`, when given). */
+export function impactDamage(speed, model = null) {
+  const f = model ? modelOf(model).damageFactor ?? 1 : 1;
+  return Math.max(0, speed - CARS_CONFIG.damageFromMS) * CARS_CONFIG.damagePerMS * f;
 }
 
 function roundTo(v, step) {
