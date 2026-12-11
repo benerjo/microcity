@@ -71,6 +71,9 @@ export function createVehicle(type, x, y, angle, tuning = VEHICLE_TUNING[type]) 
   };
 }
 
+/** Reference surface: no change to the tuning. */
+const ASPHALT = Object.freeze({ grip: 1, traction: 1, rolling: 0 });
+
 /**
  * Advance one fixed step. Does not handle collisions.
  * @param {ReturnType<typeof createVehicle>} car
@@ -79,6 +82,8 @@ export function createVehicle(type, x, y, angle, tuning = VEHICLE_TUNING[type]) 
 export function stepVehicle(car, dt) {
   const t = car.tuning;
   const c = car.controls;
+  // What the wheels are on (world/surface.js): grip, traction, extra rolling resistance.
+  const s = car.surface || ASPHALT;
   const cos = Math.cos(car.angle);
   const sin = Math.sin(car.angle);
   let vf = car.vx * cos + car.vy * sin;
@@ -92,14 +97,14 @@ export function stepVehicle(car, dt) {
   if (c.brake > 0) {
     a -= vf > 0.5 ? t.brake * c.brake : t.reverseAccel * c.brake * Math.max(0, 1 + vf / t.maxReverse);
   }
-  vf += a * dt;
+  vf += a * s.traction * dt;
 
   // Resistances never reverse the direction of travel.
-  const resist = (t.airDrag * vf * vf + t.rolling + (c.handbrake ? t.handbrakeDecel : 0)) * dt;
+  const resist = (t.airDrag * vf * vf + t.rolling + s.rolling + (c.handbrake ? t.handbrakeDecel : 0)) * dt;
   vf = Math.abs(vf) <= resist ? 0 : vf - Math.sign(vf) * resist;
 
   // Lateral grip.
-  vr *= Math.exp(-(c.handbrake ? t.handbrakeGrip : t.grip) * dt);
+  vr *= Math.exp(-(c.handbrake ? t.handbrakeGrip : t.grip) * s.grip * dt);
 
   // Steering: less wheel angle at speed, wheels turn at a finite rate.
   const target = c.steer * t.maxSteer / (1 + Math.abs(vf) / t.steerFalloff);

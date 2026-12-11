@@ -3,18 +3,21 @@
  * police and wanted level, traffic, collisions between cars, then the consequences
  * (crash heat, busted, escaped) and the player's effects and sound.
  */
+import { cachedStreetLayout } from '../world/street-layout.js';
 import { stepPlayer } from '../entities/player.js';
 import { IMPACT } from '../world/collision.js';
 
 const NONE = Object.freeze([]);
+/** Cars plus moving props, for pedestrian hits (reused). */
+const withProps = [];
 
 /**
- * @param {{ input: any, car: any, dt: number, races: any, fleet: any, life: any,
+ * @param {{ input: any, car: any, dt: number, races: any, fleet: any, life: any, props?: any,
  *   raceControls: any, world: any, effects: any, audio: any,
  *   onBusted?: (stars: number, active: any) => number }} g onBusted: pays the fine, returns it
  * @returns {number} strongest impact the player took (m/s)
  */
-export function stepDriving({ input, car, dt, races, fleet, life, raceControls, world, effects, audio, onBusted }) {
+export function stepDriving({ input, car, dt, races, fleet, life, props, raceControls, world, effects, audio, onBusted }) {
   const grid = world.obstacles;
   const roads = world.list('roads');
   let impact = stepPlayer(input, car, dt, grid, !!races?.frozen);
@@ -28,10 +31,26 @@ export function stepDriving({ input, car, dt, races, fleet, life, raceControls, 
   fleet.levels.assign(life.pedestrians.peds, true);
   raceControls.update(races, car, dt, others);
 
-  const ev = life.step(dt, { player: car, cars: fleet.all, others, roads, grid, race });
+  // Thrown benches and bollards hit pedestrians as cars do (counted for the driver who
+  // threw them).
+  let hitters = fleet.all;
+  const thrown = props?.moving.length ? props.hitters() : NONE;
+  if (thrown.length) {
+    withProps.length = 0;
+    for (const c of fleet.all) withProps.push(c);
+    for (const p of thrown) withProps.push(p);
+    hitters = withProps;
+  }
+  const ev = life.step(dt, { player: car, cars: hitters, others, roads, grid, race });
   fleet.traffic.suspended = race?.mode === 'closed';
   fleet.step(dt, { player: car, rivals: races ? races.rivalCars : NONE, police: life.police.cars, peds, roads, grid });
   life.crash(fleet.playerHit, car);
+  let propImpact = 0;
+  if (props) {
+    const points = world.list('points');
+    props.sync(points, roads, cachedStreetLayout(points, roads).furniture);
+    propImpact = props.step(dt, fleet.all, grid, car);
+  }
 
   if (ev.busted) {
     const stars = life.wanted.stars;
@@ -46,6 +65,7 @@ export function stepDriving({ input, car, dt, races, fleet, life, raceControls, 
   let at = IMPACT;
   const hit = fleet.playerHit;
   if (hit.strength > impact) { impact = hit.strength; at = hit; }
+  if (propImpact > impact) { impact = propImpact; at = props.playerHit; }
   effects.update(car, dt, impact, at);
   audio.update(car, impact);
   audio.siren(life.police.state.nearestChase);

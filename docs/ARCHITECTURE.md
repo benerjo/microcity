@@ -375,6 +375,40 @@ including default road widths per `highway` value.
   from `lanes`, tunnel walls), barriers, building shadows, tree shadows. Draw order per
   frame: ground tiles → skid marks → vehicles → smoke/sparks → tree crowns → buildings →
   debug.
+- **Street props** (`world/props.js`, pure; `render/props-render.js`): bodies made from
+  the `bench`, `bin` (amenity=waste_basket) and `bollard` (barrier=bollard) points;
+  classify.js keeps colour, material and the bench / bollard details. Benches face the
+  nearest road or path (or `direction`). Per kind (`PROP_KINDS`): mass, the closing
+  speed that tears it off, the share of speed the car keeps then, lift and spin. A bench
+  (110 kg) tears off above 2 m/s, the car keeping 88 %; a bin (12 kg) above 0.3 m/s,
+  99.5 %; a bollard is a wall below 16 m/s (the car bounces, an impact with damage) and
+  breaks off above it, the car keeping 55 %. AI cars pass through standing bollards
+  (they cannot steer around one in a street). Thrown props fly over cars above 1.6 m,
+  bounce off walls (collision.js), knock the other props, and benches and bollards join
+  the cars handed to the pedestrians, with `thrownBy` for the wanted level. Kept by OSM
+  id across chunk reloads; when a chunk unloads (loader.js), the props lying in it go
+  home if their point is still loaded, else are dropped. Drawn before the cars, flying
+  ones after. Standing props are bucketed in 8 m cells for the contact tests. The
+  fixed kinds (lamp, stop_sign, signal, beacon) come from street-layout.js: never torn
+  off, a wall at any speed; drawn above the cars by render/furniture-render.js (long
+  thin shadow, base plate, current traffic light colour).
+- **Street layout** (`world/street-layout.js`, pure): from the road node index (arms
+  per OSM node, 3+ = junction) and the `stop`, `give_way`, `traffic_signals`,
+  `crossing` and `street_lamp` points: stop signs and signal poles on the driver's
+  left kerb (left-hand traffic) of the approach, stop / give-way / signal lines and
+  "STOP" text, zebras with beacons, lamps on lit roads every 32 m away from junctions,
+  yellow kerb lines (double on primary / secondary) and white motorway edges, cut at
+  junctions and zebras. `cachedStreetLayout` recomputes when the points or roads lists
+  change (~4 ms for 1,200 roads); drive-step.js feeds its furniture to the props, and
+  ground.js draws its markings after the layer-0 roads (render/markings-render.js).
+  Traffic lights cycle (30 s, axes take turns) for the look only: AI cars do not stop.
+- **Surface** (`world/surface.js`, pure): what the player's car is on: the OSM `surface`
+  of the road or path under it (untagged: by class, tracks unpaved), else a sidewalk
+  (paved) within 4 m of a road edge, else the smallest ground area (grass, sand,
+  forest; town areas paved), else bare ground. `SURFACES` gives grip, traction and
+  rolling resistance; looked up every 0.1 s (frame.js), eased over 0.25 s and read by
+  vehicle-physics.js as `car.surface`. The road line of the HUD names loose surfaces.
+  AI cars keep asphalt grip.
 - **Trees** (`trees.js`): shadows in the ground tiles, crowns every frame above the cars
   (a car passes under a tree): five lobes around a disc, a darker rim, two greens and a
   highlight, size and lobe angle from the id. The tree list (typed array) is rebuilt only

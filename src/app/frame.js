@@ -8,6 +8,9 @@ import { stepDriving } from '../gameplay/drive-step.js';
 import { drawRaisedRoads, STYLE } from '../render/ground.js';
 import { drawBuildings } from '../render/buildings.js';
 import { drawTreeCrowns } from '../render/trees.js';
+import { drawProps } from '../render/props-render.js';
+import { drawFurniture } from '../render/furniture-render.js';
+import { createSurfaceTracker, SURFACES } from '../world/surface.js';
 import { drawVehicle } from '../render/sprites.js';
 import { drawChunkGrid, drawDebugText, drawCollisionDebug, debugLines } from '../render/debug.js';
 import { drawWaypointArrow } from '../render/map-render.js';
@@ -41,6 +44,16 @@ export function createFrame(deps) {
   let shownSpeed = -1;
   /** Waypoint bearing from the car this step (world-map.js), or null. */
   let toWaypoint = null;
+  /** The player's surface and its grip (world/surface.js). */
+  const surface = createSurfaceTracker();
+  const lists = { roads: null, areas: null };
+  const surfaceLists = () => {
+    lists.roads = state.world.list('roads');
+    lists.areas = state.world.list('areas');
+    return lists;
+  };
+  /** HUD name of a surface that grips less than asphalt, else ''. */
+  const looseSurface = (name) => (SURFACES[name].grip < 0.9 ? name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '');
 
   function update(dt) {
     const u0 = performance.now();
@@ -52,8 +65,11 @@ export function createFrame(deps) {
     if (state.phase !== 'menu' && !pause.open && !careerControls.paused && !mapScreen.open) {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
       if (state.player) {
+        // Grip of what the wheels are on, before the car moves.
+        surface.update(surfaceLists(), state.player, dt);
+        state.player.surface = surface.factors;
         const impact = stepDriving({ input, car: state.player, dt, races: state.races, fleet: state.fleet, life: state.life,
-          raceControls, world: state.world, effects, audio, onBusted: (stars, active) => careerControls.busted(stars, active) });
+          props: state.props, raceControls, world: state.world, effects, audio, onBusted: (stars, active) => careerControls.busted(stars, active) });
         if (impact > 0) state.lastImpact = impact;
         careerControls.update(state.races, state.player, dt, impact);
         roadInfo.update(state.world.list('roads'), state.player, dt);
@@ -102,6 +118,7 @@ export function createFrame(deps) {
     const now = performance.now() / 1000;
     raceControls.drawWorld(ctx, races, rect, now);
     if (races?.mode === 'free') careerControls.drawWorld(ctx, rect);
+    if (state.props) drawProps(ctx, state.props.list, alpha, rect);
     // Below the decks, the decks of bridges again (over what passes under), on the decks.
     for (const high of [false, true]) {
       if (high) drawRaisedRoads(ctx, state.world.list('roads'), rect);
@@ -113,6 +130,9 @@ export function createFrame(deps) {
         drawVehicle(ctx, pose, car, playerLook);
       }
     }
+    if (state.props?.moving.length) drawProps(ctx, state.props.moving, alpha, rect, true);
+    // Lamp posts, signs and traffic lights stand taller than the cars.
+    if (state.props) drawFurniture(ctx, state.props.list, rect, now);
     effects.drawParticles(ctx);
     const b0 = performance.now();
     // Tree crowns over the cars (their shadows are in the ground tiles), under the buildings.
@@ -149,7 +169,7 @@ export function createFrame(deps) {
       speedo.hidden = kmh < 0;
       speedo.textContent = `${kmh} km/h`;
     }
-    roadHud.update(car ? roadInfo.info : null, kmh);
+    roadHud.update(car ? roadInfo.info : null, kmh, car ? looseSurface(surface.factors.name) : '');
 
     if (debug) {
       smooth('ground', g1 - g0);
@@ -170,5 +190,5 @@ export function createFrame(deps) {
     wantedHud.update({ stars: 0, unseen: 0 }, 0);
   }
 
-  return { update, render, hideHud, timing };
+  return { update, render, hideHud, timing, surface };
 }

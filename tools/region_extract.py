@@ -45,8 +45,16 @@ def wanted_relation(tags):
     return "building" in tags or tags.get("natural") == "water"
 
 
+# Point props the game moves or collides with (amenity points are kept already).
+WANTED_BARRIER_NODES = ("bollard",)
+# Street furniture and road markings (world/street-layout.js).
+WANTED_HIGHWAY_NODES = ("street_lamp", "stop", "give_way", "traffic_signals", "crossing")
+
+
 def wanted_node(tags):
-    return tags.get("natural") == "tree" or "amenity" in tags or "shop" in tags
+    return (tags.get("natural") == "tree" or "amenity" in tags or "shop" in tags
+            or tags.get("barrier") in WANTED_BARRIER_NODES
+            or tags.get("highway") in WANTED_HIGHWAY_NODES)
 
 
 def chunk_of(v):

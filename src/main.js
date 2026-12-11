@@ -254,6 +254,7 @@ if (debug) {
     audio,
     config: CONFIG,
     timing: frame.timing,
+    surface: frame.surface,
     get world() { return state.world; },
     get player() { return state.player; },
     get races() { return state.races; },

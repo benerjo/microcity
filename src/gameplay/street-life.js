@@ -64,7 +64,8 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
       lastPhase = phase;
 
       for (const hit of pedestrians.step(dt, { roads, grid, player, cars, ambient: !closed })) {
-        if (hit.car !== player) continue;
+        // A thrown prop counts for the driver who threw it.
+        if ((hit.car.thrownBy || hit.car) !== player) continue;
         events.pedHits++;
         wanted.pedestrianHit(police.state.seen);
       }

@@ -13,6 +13,7 @@ import { findRoadSpawn } from '../world/spawn.js';
 import { createVehicle, resetVehicle, VEHICLE_TUNING } from '../entities/vehicle-physics.js';
 import { createFleet } from '../ai/fleet.js';
 import { createStreetLife } from '../gameplay/street-life.js';
+import { createProps } from '../world/props.js';
 import { createRaceSession } from '../gameplay/race-session.js';
 import { chunkBBox } from '../geo/chunks.js';
 
@@ -97,6 +98,7 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     state.races = null;
     state.fleet?.clear();
     state.life?.clear();
+    state.props?.clear();
     state.parser?.dispose();
     state.parser = null;
     groundTiles.clear();
@@ -118,6 +120,7 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     const mapKey = map.fixtureName ? `fixture:${map.fixtureName}` : map.regionName;
     state.fleet = createFleet({ region: mapKey, traffic: map.trafficOn });
     state.life = createStreetLife({ side: state.fleet.traffic.side });
+    state.props = createProps();
     camera.snapTo(0, 0, ui.viewH());
 
     let source;
@@ -155,7 +158,15 @@ export function createLoader({ state, config, map, careerControls, camera, groun
         invalidateChunk(key);
         if (key === startKey) spawnWhenReady();
       },
-      onUnloaded: invalidateChunk,
+      onUnloaded: (key) => {
+        invalidateChunk(key);
+        // Props lying in the unloaded chunk go back to their place, or are forgotten.
+        const b = chunkBBox(key);
+        const nw = state.projection.toWorld(b.north, b.west);
+        const se = state.projection.toWorld(b.south, b.east);
+        const world = state.world;
+        state.props?.unloadArea({ minX: nw.x, minY: nw.y, maxX: se.x, maxY: se.y }, (id) => world.byId.has(id));
+      },
       onFailed: (key, err) => {
         console.error(`Chunk ${key} failed:`, err);
         lastError = err.message;

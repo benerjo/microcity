@@ -3,6 +3,39 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## Street furniture and road markings (2026-12-11)
+
+- New extracted nodes: `highway=street_lamp|stop|give_way|traffic_signals|crossing`
+  (`wanted_node` in region_extract.py, same chunk format); roads keep `lit`.
+- `world/street-layout.js` lays out from the road node index: stop signs, traffic
+  light poles (one per approach at a junction), zebra beacons, lamps (mapped, and
+  every 32 m on lit roads); markings: zebras, stop / give-way / signal lines, "STOP",
+  give-way triangles, yellow kerb lines (double on primary and secondary), white
+  motorway edges. Central Limassol (1,191 roads): 18 signal nodes give 39 poles, 97
+  crossings give 73 zebras and 82 beacons, 17 stop signs, 373 lamps, 1,006 kerb lines;
+  computed in 4 ms.
+- The furniture is fixed props: a lamp hit at 25 m/s sends the car back at 3.4 m/s
+  (impact 28.5 m/s, damage), the lamp does not move. Props are now looked up in 8 m
+  cells: 0.14 ms per step with 456 props in the fixture.
+- Traffic lights cycle for the look (AI cars do not stop at them).
+
+## Street props and road surfaces (2026-12-11)
+
+- Public benches (1,930 in Cyprus), waste baskets (1,078) and bollards (402) are props
+  cars knock over (`world/props.js`). Measured from 20 m/s (18.9 m/s without obstacle
+  after the test run): bin 18.5, bench 14.7; a bollard sends the car back at 10 and
+  15 m/s (impact 11 and 17 m/s), breaks off at 25 m/s leaving 11.9 m/s. Thrown props
+  fly, spin, slide, throw the next ones, push cars, knock down pedestrians (benches and
+  bollards, counted for the driver who threw them). Kept while their chunk is loaded.
+- Models: benches (wooden slats, metal mesh, stone block, backrest / armrests from the
+  tags or varied), bins (round, square, on a post; lying once hit), bollards (metal post
+  with a cap, striped, concrete block; lying once broken); OSM colour, else material.
+- Bollards are extracted now (`barrier=bollard` nodes, `wanted_node` in
+  region_extract.py; same chunk format).
+- Grip from the surface (`world/surface.js`): OSM surface of roads and areas,
+  sidewalks next to roads, grass, sand, bare ground; 1 s of full throttle reaches
+  6.7 m/s on asphalt, 4.5 on grass. Look-up 0.011 ms every 0.1 s. Player only.
+
 ## M10: key rebinding, URL races, map loading errors (2026-12-10)
 
 - Pause menu > Controls: accelerate, brake, steer, handbrake, mute and traffic can be

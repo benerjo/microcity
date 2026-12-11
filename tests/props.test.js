@@ -1,0 +1,134 @@
+import { test, assert, assertEqual, assertClose } from './runner.js';
+import { createProps, benchAngle, PROP_KINDS } from '../src/world/props.js';
+import { propColour } from '../src/render/props-render.js';
+import { classify } from '../src/osm/classify.js';
+
+const bench = (id, x, y, extra = {}) => ({ id, cls: 'bench', x, y, colour: '', material: '', backrest: '', armrest: '', seats: 0, direction: '', ...extra });
+/** A car body as the physics uses it (compact, 4.2 x 1.8 m). */
+const car = (x, y, vx, vy = 0) => ({
+  x, y, angle: Math.atan2(vy, vx), vx, vy, yawRate: 0, halfLength: 2.1, halfWidth: 0.9, level: 0,
+  tuning: { length: 4.2, width: 1.8 },
+});
+const road = { points: new Float32Array([-50, 10, 50, 10]), bbox: { minX: -50, minY: 10, maxX: 50, maxY: 10 } };
+
+function run(props, cars, seconds) {
+  let worst = 0;
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    for (const c of cars) { c.x += c.vx / 60; c.y += c.vy / 60; }
+    worst = Math.max(worst, props.step(1 / 60, cars, null, cars[0]));
+  }
+  return worst;
+}
+
+test('props: classified with their look tags', () => {
+  const f = classify({ amenity: 'bench', colour: 'green', backrest: 'no', seats: '3' }, 'node');
+  assertEqual(f.cls, 'bench');
+  assertEqual(f.colour, 'green');
+  assertEqual(f.backrest, 'no');
+  assertEqual(f.seats, 3);
+  assertEqual(propColour('Dark Green'), '#2d4f2a');
+  assertEqual(propColour('#AABBCC'), '#aabbcc');
+  assertEqual(propColour('sparkly'), '');
+});
+
+test('props: face the nearest road, or the OSM direction', () => {
+  // Road 10 m south (+y): the front (local +y) points south, long axis east-west.
+  const a = benchAngle(bench('n1', 0, 0), [road]);
+  assertClose(Math.cos(a + Math.PI / 2), 0, 1e-6);
+  assertClose(Math.sin(a + Math.PI / 2), 1, 1e-6, 'front towards the road');
+  // Sitter looking east (90°): front = +x.
+  const e = benchAngle(bench('n2', 0, 0, { direction: '90' }), []);
+  assertClose(Math.cos(e + Math.PI / 2), 1, 1e-6);
+});
+
+test('props: a fast car tears a bench off, loses speed and throws it', () => {
+  const benches = createProps();
+  benches.sync([bench('n1', 0, 0)], []);
+  const c = car(-4, 0, 20);
+  run(benches, [c], 0.3);
+  const b = benches.list[0];
+  assert(b.loose, 'torn off');
+  assert(c.vx < 20 * PROP_KINDS.bench.kept + 0.01, `car slowed: ${c.vx}`);
+  assert(b.vx > 10, `bench thrown forward: ${b.vx}`);
+  assert(b.z > 0 || b.vz !== 0 || b.x > 3, 'bench flies');
+  assertEqual(b.thrownBy, c);
+  run(benches, [], 5);
+  assertEqual(benches.moving.length, 0, 'comes to rest');
+  assert(b.x > 8, 'rests where it landed');
+});
+
+test('props: a slow push does not move a bolted bench', () => {
+  const benches = createProps();
+  benches.sync([bench('n1', 0, 0)], []);
+  const c = car(-2.5, 0, 1);
+  run(benches, [c], 1);
+  const b = benches.list[0];
+  assertEqual(b.x, 0);
+  assert(!b.loose);
+  assert(c.x < -2.3, 'the car is stopped by the bench');
+});
+
+test('props: a thrown bench hits a parked car', () => {
+  const benches = createProps();
+  benches.sync([bench('n1', 0, 0)], []);
+  const parked = car(8, 0, 0);
+  const b = benches.list[0];
+  b.loose = true;
+  b.vx = 15;
+  benches.moving.push(b);
+  b.moving = true;
+  run(benches, [parked], 1);
+  assert(parked.vx > 0.3, `parked car pushed: ${parked.vx}`);
+  assert(b.vx < 15, 'bench slowed');
+});
+
+test('props: kept while their chunk is loaded, reset or forgotten on unload', () => {
+  const benches = createProps();
+  const points = [bench('n1', 0, 0), bench('n2', 100, 0)];
+  benches.sync(points, []);
+  const b = benches.list[0];
+  b.x = 300; b.y = 0; // thrown into another chunk
+  benches.sync([...points], []);
+  assertEqual(benches.list[0].x, 300, 'a reloaded point keeps the moved bench');
+  // The chunk where it lies unloads, its own chunk is loaded: back home.
+  benches.unloadArea({ minX: 250, minY: -50, maxX: 350, maxY: 50 }, () => true);
+  assertEqual(b.x, 0);
+  // Its own chunk unloads: forgotten.
+  benches.unloadArea({ minX: -50, minY: -50, maxX: 50, maxY: 50 }, (id) => id !== 'n1');
+  assertEqual(benches.list.length, 1);
+  assertEqual(benches.list[0].id, 'n2');
+});
+
+test('props: bins and bollards classified', () => {
+  assertEqual(classify({ amenity: 'waste_basket', colour: 'green' }, 'node').cls, 'bin');
+  const b = classify({ barrier: 'bollard', material: 'concrete' }, 'node');
+  assertEqual(b.cls, 'bollard');
+  assertEqual(b.material, 'concrete');
+});
+
+test('props: a bin barely slows the car and flies away', () => {
+  const props = createProps();
+  props.sync([{ id: 'n9', cls: 'bin', x: 0, y: 0, colour: '', material: '' }], []);
+  const c = car(-4, 0, 20);
+  run(props, [c], 0.4);
+  const bin = props.list[0];
+  assert(c.vx > 19.3, `car keeps its speed: ${c.vx}`);
+  assert(bin.loose && bin.vx > 15, `bin thrown: ${bin.vx}`);
+});
+
+test('props: a bollard stops a slow car like a wall, breaks off at speed', () => {
+  const props = createProps();
+  const bollard = { id: 'n7', cls: 'bollard', x: 0, y: 0, colour: '', material: '', bollard: '' };
+  props.sync([bollard], []);
+  const slow = car(-3, 0, 10);
+  const impact = run(props, [slow], 0.5);
+  assert(!props.list[0].loose, 'still standing');
+  assert(slow.vx < 0, `the car bounces back: ${slow.vx}`);
+  assert(impact > 9, `felt as a crash: ${impact}`);
+  const fast = createProps();
+  fast.sync([bollard], []);
+  const c = car(-3, 0, 25);
+  run(fast, [c], 0.3);
+  assert(fast.list[0].loose, 'broken off');
+  assert(c.vx < 25 * PROP_KINDS.bollard.kept + 0.5 && c.vx > 5, `car loses about half its speed: ${c.vx}`);
+});

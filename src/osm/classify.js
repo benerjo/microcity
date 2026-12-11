@@ -165,6 +165,38 @@ export function classify(tags, type) {
 
   if (type === 'node') {
     if (tags.natural === 'tree') return { group: 'point', cls: 'tree' };
+    // Street props (world/props.js): keep what changes their look.
+    if (tags.amenity === 'waste_basket') {
+      return { group: 'point', cls: 'bin', colour: tags.colour || '', material: tags.material || '' };
+    }
+    if (tags.barrier === 'bollard') {
+      return { group: 'point', cls: 'bollard', colour: tags.colour || '', material: tags.material || '', bollard: tags.bollard || '' };
+    }
+    // Street furniture and road markings (world/street-layout.js).
+    const hwNode = tags.highway;
+    if (hwNode === 'street_lamp') return { group: 'point', cls: 'street_lamp' };
+    if (hwNode === 'stop' || hwNode === 'give_way') {
+      return { group: 'point', cls: hwNode, direction: tags.direction || '' };
+    }
+    if (hwNode === 'traffic_signals') {
+      return { group: 'point', cls: 'traffic_signals', direction: tags['traffic_signals:direction'] || tags.direction || '' };
+    }
+    if (hwNode === 'crossing') {
+      const markings = tags['crossing:markings'] || '';
+      const kind = tags.crossing === 'traffic_signals' || tags.crossing_ref === 'pelican' || tags.crossing_ref === 'toucan'
+        ? 'signals'
+        : tags.crossing === 'unmarked' || markings === 'no' ? 'unmarked' : 'zebra';
+      return { group: 'point', cls: 'crossing', crossing: kind };
+    }
+    if (tags.amenity === 'bench') {
+      return {
+        group: 'point', cls: 'bench',
+        colour: tags.colour || '', material: tags.material || '',
+        backrest: tags.backrest || '', armrest: tags.armrest || '',
+        seats: Number.parseInt(tags.seats, 10) || 0,
+        direction: tags.direction || '',
+      };
+    }
     const kind = tags.amenity || tags.shop;
     if (kind) return { group: 'point', cls: 'poi', kind, name: tags['name:en'] || tags.name || '' };
     return null;
@@ -178,7 +210,7 @@ export function classify(tags, type) {
 
   const hw = tags.highway;
   if (hw && type === 'way' && ROAD_WIDTHS[hw] !== undefined) {
-    if (tags.area === 'yes') return { group: 'area', cls: 'pedestrian', layer: layerOf(tags) };
+    if (tags.area === 'yes') return { group: 'area', cls: 'pedestrian', layer: layerOf(tags), surface: tags.surface || '' };
     return {
       group: 'road',
       cls: hw,
@@ -194,12 +226,16 @@ export function classify(tags, type) {
       sidewalk: hasSidewalk(tags),
       /** Speed limit (km/h), 0 if not tagged. */
       maxspeed: parseMaxspeed(tags),
+      /** OSM surface (asphalt, gravel, sand...), '' if not tagged: grip (world/surface.js). */
+      surface: tags.surface || '',
+      /** Street lighting (lit=yes): lamps along it (world/street-layout.js). */
+      lit: tags.lit === 'yes' || tags.lit === 'automatic',
       name: tags['name:en'] || tags.name || '',
     };
   }
 
   for (const [key, values, cls] of AREA_RULES) {
-    if (values.includes(tags[key])) return { group: 'area', cls, layer: layerOf(tags) };
+    if (values.includes(tags[key])) return { group: 'area', cls, layer: layerOf(tags), surface: tags.surface || '' };
   }
 
   if (type !== 'way') return null;

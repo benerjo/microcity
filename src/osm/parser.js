@@ -5,11 +5,13 @@
  * can move to a Web Worker in M3.
  *
  * Output groups:
- *   roads:     { id, cls, width, drivable, oneway, layer, bridge, tunnel, passage, lanes, sidewalk, maxspeed, name, points, nodes, bbox }
+ *   roads:     { id, cls, width, drivable, oneway, layer, bridge, tunnel, passage, lanes, sidewalk, maxspeed, surface, lit, name, points, nodes, bbox }
  *   buildings: { id, height, layer, rings, bbox }       rings[0] = outer, rest = holes
- *   areas:     { id, cls, layer, rings, bbox }
+ *   areas:     { id, cls, layer, surface, rings, bbox }
  *   lines:     { id, cls, width, points, bbox, ... }
- *   points:    { id, cls, x, y, kind?, name? }
+ *   points:    { id, cls, x, y, kind?, name? } (cls 'tree', 'poi', or a street prop:
+ *              'bench' with colour, material, backrest, armrest, seats, direction;
+ *              'bin' with colour, material; 'bollard' with colour, material, bollard)
  * points/rings are Float32Array [x0, y0, x1, y1, ...]; rings are closed
  * (first point repeated last). Feature ids: "n123", "w123", "r123", "r123#2".
  */

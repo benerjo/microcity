@@ -1,7 +1,8 @@
 /**
  * Road line of the HUD (DOM), just above the speedometer: a speed-limit sign (dimmer
  * when the limit is the class's usual one, not tagged; red when the car is well over
- * it), the street name, and a "Wrong way" tag on a one-way street. Small on purpose: an
+ * it), the street name, a "Wrong way" tag on a one-way street, and the surface when it
+ * grips less than asphalt (gravel, grass, sand...). Small on purpose: an
  * indication, not a panel. The DOM is touched only on change.
  */
 
@@ -20,20 +21,22 @@ export function createRoadHud(el) {
      * @param {{ name: string, limit: number, limitKnown: boolean, wrongWay: boolean } | null} info
      *   gameplay/road-info.js, null to hide
      * @param {number} kmh the car's speed
+     * @param {string} [surface] loose surface to name ('' on a paved one)
      */
-    update(info, kmh) {
+    update(info, kmh, surface = '') {
       const over = !!info && info.limit > 0 && kmh > info.limit + ROAD_HUD.overKmh;
-      const key = info ? `${info.name}|${info.limit}|${info.limitKnown}|${info.wrongWay}|${over}` : '';
+      const key = info ? `${info.name}|${info.limit}|${info.limitKnown}|${info.wrongWay}|${over}|${surface}` : '';
       if (key === shown) return;
       shown = key;
-      el.hidden = !info || (!info.limit && !info.name);
+      el.hidden = !info || (!info.limit && !info.name && !surface);
       if (el.hidden) return;
       const sign = info.limit
         ? `<span class="limit${info.limitKnown ? '' : ' guess'}${over ? ' over' : ''}" title="${info.limitKnown ? 'Speed limit' : 'Usual limit (not signposted on the map)'}">${info.limit}</span>`
         : '';
       const name = info.name ? `<span class="name">${escape(info.name)}</span>` : '';
       const wrong = info.wrongWay ? '<span class="wrong">Wrong way</span>' : '';
-      el.innerHTML = sign + name + wrong;
+      const ground = surface ? `<span class="surface">${escape(surface)}</span>` : '';
+      el.innerHTML = sign + name + ground + wrong;
     },
   };
 }

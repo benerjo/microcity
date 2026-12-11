@@ -7,6 +7,8 @@
 import { BUILDING_STYLE } from './buildings.js';
 import { drawTreeShadows } from './trees.js';
 import { offsetPolyline } from '../core/geometry.js';
+import { cachedStreetLayout } from '../world/street-layout.js';
+import { drawMarkings } from './markings-render.js';
 
 export const STYLE = {
   background: '#77736b',
@@ -267,6 +269,8 @@ export function drawGround(ctx, world, rect, opts = {}) {
     let j = i;
     while (j < roads.length && roads[j].layer === layer) j++;
     drawn += drawRoadLayer(ctx, roads, i, j, rect);
+    // Crossings, stop lines and kerb lines on the ground-level roads.
+    if (layer === 0) drawMarkings(ctx, cachedStreetLayout(world.list('points'), roads), rect);
     i = j;
   }
   ctx.globalAlpha = 1;

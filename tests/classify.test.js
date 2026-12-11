@@ -91,7 +91,8 @@ test('classify: points', () => {
   assertEqual(poi.cls, 'poi');
   assertEqual(poi.kind, 'restaurant');
   assertEqual(poi.name, 'Chez Paul');
-  assertEqual(classify({ highway: 'crossing' }, 'node'), null);
+  assertEqual(classify({ highway: 'crossing' }, 'node').cls, 'crossing');
+  assertEqual(classify({ highway: 'bus_stop' }, 'node'), null);
   assertEqual(classify(undefined, 'node'), null);
 });
 
