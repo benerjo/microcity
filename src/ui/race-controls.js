@@ -18,6 +18,9 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
   /** Race to enter as soon as there is a session and a car (?race=). */
   let pending = null;
   const overlay = { route: null, gate: null, markers: null, cars: null, police: null };
+  /** A results card button clicked ('again' | 'leave'), done at the next step. */
+  let clicked = '';
+  hud.setActionHandler((name) => { clicked = name; });
 
   /** The race being driven (not finished), or null. */
   const running = (s) => (s?.active?.race && s.active.race.phase !== 'finished' ? s.active : null);
@@ -85,6 +88,10 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
       } else {
         const a = s.active;
         const finished = a.race.phase === 'finished';
+        const act = finished ? clicked : '';
+        clicked = '';
+        if (act === 'leave') return s.leave();
+        if (act === 'again') return a.def.tour && a.result?.busted ? enter(s, a.def) : s.restart();
         if (input.actionPressed('leave')) {
           if (a.def.tour && !finished && a.race.phase === 'running') hud.flash('Tour saved', 2);
           return s.leave();
@@ -105,12 +112,12 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
       else if (s?.active?.race) drawRaceWorld(ctx, s.active);
     },
 
-    /** Screen layer (CSS pixels): arrow to the next gate. */
-    drawScreen(ctx, s, pose, viewW) {
+    /** Screen layer (CSS pixels): arrow to the next gate, centred at `y`. */
+    drawScreen(ctx, s, pose, viewW, y = 112) {
       const a = running(s);
       if (!a || !pose) return;
       const g = a.checkpoints[a.race.next];
-      drawDirectionArrow(ctx, viewW / 2, 112, Math.atan2(g.y - pose.y, g.x - pose.x), Math.hypot(g.x - pose.x, g.y - pose.y));
+      drawDirectionArrow(ctx, viewW / 2, y, Math.atan2(g.y - pose.y, g.x - pose.x), Math.hypot(g.x - pose.x, g.y - pose.y));
     },
 
     /** What the minimap shows on top of the map (reused object). */
@@ -130,6 +137,24 @@ export function createRaceControls({ input, hud, canEnter = () => '' }) {
 
     updateHud(s, car, now) {
       hud.update(s, car, now);
+    },
+
+    /** The results card is up. */
+    get resultsOpen() {
+      return hud.resultsOpen;
+    },
+
+    /** Pause menu actions while racing: restart (or, in a tour, back to the last checkpoint) and leave. */
+    restart(s) {
+      const a = s?.mode === 'racing' ? s.active : null;
+      if (!a) return;
+      if (a.def.tour) { if (s.rejoin()) hud.flash('Back at the last checkpoint', 1.5); } else s.restart();
+    },
+    leave(s) {
+      const a = s?.mode === 'racing' ? s.active : null;
+      if (!a) return;
+      if (a.def.tour && a.race?.phase === 'running') hud.flash('Tour saved', 2);
+      s.leave();
     },
   };
 }

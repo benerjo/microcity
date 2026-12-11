@@ -30,18 +30,24 @@ const NO_CARS = [];
  * @param {ReturnType<import('../ui/road-hud.js').createRoadHud>} deps.roadHud
  * @param {ReturnType<import('../ui/map-screen.js').createMapScreen>} deps.mapScreen
  * @param {ReturnType<import('../gameplay/world-map.js').createWaypoint>} deps.waypoint
- * @param {HTMLElement} deps.speedo @param {() => any} deps.loop the loop (debug FPS)
+ * @param {ReturnType<import('../ui/car-hud.js').createCarHud>} deps.carHud
+ * @param {HTMLElement} deps.hudLayer @param {HTMLElement} deps.dim
+ * @param {() => any} deps.loop the loop (debug FPS)
  */
 export function createFrame(deps) {
   const { state, config, debug, input, canvas, ctx, view, camera, effects, audio, settings, groundTiles,
-    minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader, roadInfo, roadHud, mapScreen, waypoint, speedo } = deps;
+    minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader, roadInfo, roadHud, mapScreen, waypoint,
+    carHud, hudLayer, dim } = deps;
   /** Debug timings (ms, smoothed): where the frame goes. */
   const timing = { update: 0, ground: 0, buildings: 0, hud: 0, frame: 0 };
   const smooth = (key, ms) => { timing[key] += (ms - timing[key]) * 0.1; };
   const rect = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   const pose = { x: 0, y: 0, angle: 0 };
   const playerLook = { braking: false, damage: 0 };
-  let shownSpeed = -1;
+  /** Screen y of the arrow to the next gate: under the next-turn cue (HUD em units). */
+  let arrowY = 112;
+  let arrowFor = '';
+  let overlayShown = false;
   /** Waypoint bearing from the car this step (world-map.js), or null. */
   let toWaypoint = null;
   /** The player's surface and its grip (world/surface.js). */
@@ -153,7 +159,12 @@ export function createFrame(deps) {
     ctx.restore();
 
     if (car) {
-      raceControls.drawScreen(ctx, races, pose, viewW);
+      if (arrowFor !== `${viewW}x${viewH}`) {
+        arrowFor = `${viewW}x${viewH}`;
+        const style = getComputedStyle(hudLayer);
+        arrowY = (parseFloat(style.paddingTop) || 12) + 3.6 * (parseFloat(style.fontSize) || 16) + 24;
+      }
+      raceControls.drawScreen(ctx, races, pose, viewW, arrowY);
       if (toWaypoint && !toWaypoint.arrived) {
         drawWaypointArrow(ctx, viewW / 2 + (pose.x - camera.x) * camera.zoom, viewH / 2 + (pose.y - camera.y) * camera.zoom,
           Math.atan2(toWaypoint.y - pose.y, toWaypoint.x - pose.x), Math.hypot(toWaypoint.x - pose.x, toWaypoint.y - pose.y));
@@ -166,17 +177,22 @@ export function createFrame(deps) {
       minimap.draw(state.world, pose.x, pose.y, pose.angle, now, overlay);
     }
     raceControls.updateHud(races, car, now);
-    careerControls.updateHud(!!car);
+    // Money: free driving only (not in the way of the race HUD).
+    careerControls.updateHud(!!car && races?.mode !== 'racing');
+    // Pause, garage, results: dim the scene, hide the prompts.
+    const overlay = pause.open || careerControls.paused || raceControls.resultsOpen;
+    if (overlay !== overlayShown) {
+      overlayShown = overlay;
+      dim.hidden = !overlay;
+      document.body.classList.toggle('overlay', overlay);
+    }
     if (state.life) wantedHud.update(state.life.wanted, now);
     const h1 = performance.now();
 
     const kmh = car ? Math.round(Math.abs(car.speed) * 3.6) : -1;
-    if (kmh !== shownSpeed) {
-      shownSpeed = kmh;
-      speedo.hidden = kmh < 0;
-      speedo.textContent = `${kmh} km/h`;
-    }
-    roadHud.update(car ? roadInfo.info : null, kmh, car ? looseSurface(surface.factors.name) : '');
+    carHud.update(kmh, car ? careerControls.damage : 0);
+    const closedRace = races?.mode === 'racing' && races.active?.mode === 'closed';
+    roadHud.update(car ? roadInfo.info : null, kmh, car ? looseSurface(surface.factors.name) : '', closedRace);
 
     if (debug) {
       smooth('ground', g1 - g0);
@@ -191,9 +207,11 @@ export function createFrame(deps) {
   function hideHud() {
     raceControls.updateHud(null, null, performance.now() / 1000);
     careerControls.updateHud(false);
-    speedo.hidden = true;
-    shownSpeed = -1;
+    carHud.update(-1, 0);
     roadHud.update(null, 0);
+    dim.hidden = true;
+    overlayShown = false;
+    document.body.classList.remove('overlay');
     wantedHud.update({ stars: 0, unseen: 0 }, 0);
   }
 

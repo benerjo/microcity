@@ -11,8 +11,9 @@ export const WORLD_MAP_CONFIG = {
   /** Zoom limits (pixels per meter): from the whole island to a few streets. */
   minScale: 0.004,
   maxScale: 0.5,
-  /** Opening scale: about 6 km across a 900 px wide screen. */
-  openScale: 0.15,
+  /** Opening view: this many meters across the screen's short side (the streets
+   * around the car, not the island). */
+  openSpanM: 3000,
   /** A point of interest is picked within this many pixels of the cursor. */
   pickPx: 16,
   /** The waypoint is reached within this distance (m) and cleared. */
@@ -76,7 +77,7 @@ export function createMapView(config = WORLD_MAP_CONFIG) {
     x: 0,
     y: 0,
     /** Pixels per meter. */
-    scale: config.openScale,
+    scale: 0.15,
     /** Screen size (CSS pixels). */
     w: 1,
     h: 1,
@@ -86,7 +87,7 @@ export function createMapView(config = WORLD_MAP_CONFIG) {
       this.y = y;
       this.w = w;
       this.h = h;
-      this.scale = config.openScale;
+      this.scale = Math.max(config.minScale, Math.min(config.maxScale, Math.min(w, h) / config.openSpanM));
     },
     /** Screen pixel of a world point. */
     toScreen(wx, wy, out = { x: 0, y: 0 }) {

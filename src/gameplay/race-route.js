@@ -241,8 +241,15 @@ export function routeName(route, fallback) {
 export function nearestOnRoute(route, x, y, from = 0, to = route.length) {
   const { points: p, cum } = route;
   let best = Infinity, dist = from;
-  for (let i = 0; i + 1 < cum.length; i++) {
-    if (cum[i + 1] < from || cum[i] > to) continue;
+  // First segment of the stretch (binary search: a tour has thousands of segments).
+  let lo = 0, hi = cum.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (cum[mid] <= from) lo = mid; else hi = mid;
+  }
+  for (let i = lo; i + 1 < cum.length; i++) {
+    if (cum[i] > to) break;
+    if (cum[i + 1] < from) continue;
     const ax = p[2 * i], ay = p[2 * i + 1], ex = p[2 * i + 2] - ax, ey = p[2 * i + 3] - ay;
     const l2 = ex * ex + ey * ey;
     const u = l2 > 1e-9 ? Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / l2)) : 0;

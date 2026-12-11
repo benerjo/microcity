@@ -193,8 +193,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
     /** Money line of the HUD (DOM touched only when it changes). */
     updateHud(visible) {
       const cur = career.current;
-      const dmg = cur.damage > 0.005 ? ` · ${Math.round(cur.damage * 100)}% damage` : '';
-      const text = visible ? `${formatMoney(career.money)} · ${modelOf(cur.model).name}${dmg}` : '';
+      const text = visible ? `${formatMoney(career.money)} · ${modelOf(cur.model).name}` : '';
       if (text === shownMoney) return;
       shownMoney = text;
       moneyEl.hidden = !text;

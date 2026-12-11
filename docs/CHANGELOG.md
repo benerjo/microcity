@@ -3,6 +3,33 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M11 — Race HUD and UI system (2026-12-11)
+
+From the UI designer and game designer reviews.
+- Design tokens in `styles.css` (`:root` colours, radii, shadows, one system-ui font;
+  numbers in `tabular-nums` instead of monospace).
+- HUD layout: one CSS grid with fixed corner roles, sized in em of a `clamp()` on vmin,
+  minimap at 22% of the short side (110–230 px). Measured: no overlap between any two HUD
+  blocks in the 682x1248 pane nor at 2560x1080 (HUD font 13 px and 16.7 px).
+- Race panel: position as the hero ("2nd /4"), time, split gaps to the cars ahead and
+  behind (at the latest checkpoint both passed), a progress bar with checkpoint ticks,
+  rivals as dots and the player, lap and best time, the delta to the record.
+- Next-turn cue: `gameplay/route-turns.js` finds the turns (heading change over ±12 m
+  above 30°, close corners merged, angle summed: two corners 10 m apart are a hairpin);
+  the cue shows a bent SVG arrow, the distance and "Sharp" / "Hairpin" from 250 m, ringed
+  under 60 m. Fixture Marais sprint: 4 turns found on 1.37 km.
+- Car cluster: big speed and a damage bar (green, orange, red); the money line is gone
+  while racing; no speed-limit sign in closed-road races.
+- Wanted: lit stars only (all five, larger, while seen), a heat bar to the next star,
+  "Escape n s" while searching.
+- Overlays: pause, garage and results dim the scene and hide the prompts; the results
+  card has [Race again] [Free drive] buttons (they never take the focus, so Enter is not
+  pressed twice); the pause menu offers Restart race / Leave race while racing (a tour:
+  back to the last checkpoint / leave, saved); the R / B / Backspace keys show only
+  during the countdown and the first 6 s.
+- Map screen: opens with 3 km across the short side, darker roads, a title and a legend,
+  the race route in yellow.
+
 ## Career rescue and balance (2026-12-11)
 
 From the game-design review: a street race could end in a soft lock (heat 1 → 5.99

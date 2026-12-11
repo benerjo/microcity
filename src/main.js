@@ -10,7 +10,8 @@
  */
 import { createRenderScale } from './core/render-scale.js';
 import { createLoop } from './core/loop.js';
-import { createInput, BINDINGS } from './core/input.js';
+import { createInput, BINDINGS, keyLabel } from './core/input.js';
+import { createCarHud } from './ui/car-hud.js';
 import { VEHICLE_TUNING } from './entities/vehicle-physics.js';
 import { createWantedHud } from './ui/wanted-hud.js';
 import { createRoadHud } from './ui/road-hud.js';
@@ -54,6 +55,8 @@ export const CONFIG = {
   /** Render resolution cap (device pixels per CSS pixel): beyond 1.5 the vector drawing
    * gains little and fill cost grows with the square (a 2× screen = 4× the pixels). */
   maxPixelRatio: 1.5,
+  /** Minimap size limits (CSS px); between them, 22% of the screen's short side. */
+  minimapPx: [110, 230],
 };
 
 const params = new URLSearchParams(location.search);
@@ -73,7 +76,6 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const hud = document.getElementById('hud');
 const minimapCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById('minimap'));
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, CONFIG.maxPixelRatio);
-minimapCanvas.width = minimapCanvas.height = Math.round(180 * pixelRatio());
 
 /** Canvas size in CSS pixels. */
 const view = { w: 0, h: 0 };
@@ -85,6 +87,11 @@ function resize() {
   view.h = canvas.clientHeight;
   canvas.width = Math.round(view.w * dpr);
   canvas.height = Math.round(view.h * dpr);
+  // Minimap: 22% of the short side of the screen, within limits (HUD scale).
+  const mini = Math.round(Math.max(CONFIG.minimapPx[0], Math.min(CONFIG.minimapPx[1], 0.22 * Math.min(view.w, view.h))));
+  minimapCanvas.style.width = minimapCanvas.style.height = `${mini}px`;
+  const px = Math.round(mini * pixelRatio());
+  if (minimapCanvas.width !== px) minimapCanvas.width = minimapCanvas.height = px;
 }
 window.addEventListener('resize', resize);
 resize();
@@ -135,7 +142,10 @@ const raceControls = createRaceControls({
     banner: document.getElementById('race-banner'),
     prompt: document.getElementById('race-prompt'),
     results: document.getElementById('race-results'),
+    turn: document.getElementById('turn-cue'),
+    keys: document.getElementById('race-keys'),
   }, {
+    keyName: (action) => keyLabel(bindings[action]?.[0] || ''),
     raceInfo: (def) => careerControls.raceInfo(def),
     hint: (car) => careerControls.hint(car),
     locked: (def) => careerControls.canRace(def).startsWith('Locked'),
@@ -212,6 +222,13 @@ const pause = createPauseMenu({
     loader.replaceCar('switch');
     raceControls.flash('New career: a hatchback and ' + formatMoney(career.money), 3);
   },
+  race: {
+    /** 'race', 'tour' or '' (not racing): which race actions the menu offers. */
+    kind: () => (state.races?.mode === 'racing' && state.races.active?.race?.phase !== 'finished'
+      ? (state.races.active.def.tour ? 'tour' : 'race') : ''),
+    restart: () => raceControls.restart(state.races),
+    leave: () => raceControls.leave(state.races),
+  },
   roadside: {
     /** Cost of a roadside repair, or 0 (no damage, or not now). */
     cost: () => (state.player && state.races?.mode === 'free' ? career.roadsideRepairCost : 0),
@@ -228,7 +245,8 @@ const waypoint = createWaypoint();
 const mapScreen = createMapScreen({
   el: document.getElementById('map-screen'),
   waypoint,
-  context: () => ({ source: loader.source, projection: state.projection, player: state.player, roads: state.world.list('roads') }),
+  context: () => ({ source: loader.source, projection: state.projection, player: state.player, roads: state.world.list('roads'),
+    route: state.races?.mode === 'racing' ? state.races.active?.route : null }),
   pois: (projection) => [
     ...races.map((def) => ({
       kind: def.tour ? 'tour' : 'race',
@@ -249,7 +267,8 @@ const frame = createFrame({
   state, config: CONFIG, debug, input, canvas, ctx, view, camera, effects, audio, settings, groundTiles,
   minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader, mapScreen, waypoint,
   roadInfo: createRoadInfo(), roadHud: createRoadHud(document.getElementById('road')),
-  speedo: document.getElementById('speedo'),
+  carHud: createCarHud(document.getElementById('car-hud')),
+  hudLayer: document.getElementById('hud-layer'), dim: document.getElementById('dim'),
   loop: () => loop,
 });
 const loop = createLoop({

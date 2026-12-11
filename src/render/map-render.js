@@ -8,9 +8,13 @@ export const MAP_STYLE = {
   sea: '#2c4d6b',
   land: '#e6dfcf',
   landEdge: '#cfc5ae',
-  /** Main roads by rank (0 = motorway): color and width (px). */
-  roads: [['#e3893a', 3.2], ['#efa94a', 2.6], ['#f2cb6c', 2], ['#ffffff', 1.4]],
-  roadCasing: 'rgba(90, 80, 60, 0.35)',
+  /** Main roads by rank (0 = motorway): color and width (px). Dark enough to read on
+   * the beige land. */
+  roads: [['#c8502a', 3.4], ['#d8742e', 2.8], ['#b88a2e', 2.2], ['#6f675a', 1.5]],
+  roadCasing: 'rgba(50, 42, 30, 0.45)',
+  /** The route of the race being driven. */
+  route: '#ffd640',
+  routeCasing: 'rgba(20, 20, 24, 0.85)',
   town: '#3a3a3a',
   race: '#ffd640',
   raceLocked: '#a9a9a9',
@@ -31,7 +35,8 @@ const vr = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
  * @param {{ land: Float32Array | null, sea: Float32Array[], roads: { rank: number, points: Float32Array }[],
  *   towns: { x: number, y: number, label: string }[], pois: any[],
  *   player: { x: number, y: number, angle: number } | null,
- *   waypoint: { x: number, y: number } | null, hover: any, cursor: boolean }} data
+ *   waypoint: { x: number, y: number } | null, hover: any, cursor: boolean, route?: any }} data
+ *   route: the race being driven (race-route.js), drawn over the roads
  */
 export function drawMap(ctx, view, data) {
   const { w, h } = view;
@@ -89,6 +94,8 @@ export function drawMap(ctx, view, data) {
     ctx.lineWidth = width;
     ctx.stroke();
   }
+
+  if (data.route) drawRoute(ctx, view, data.route);
 
   // Towns.
   ctx.textAlign = 'center';
@@ -243,4 +250,21 @@ export function drawWaypointArrow(ctx, cx, cy, angle, distM) {
   const lx = cx + c * (R + 26), ly = cy + s * (R + 20);
   ctx.strokeText(label, lx, ly);
   ctx.fillText(label, lx, ly);
+}
+
+/** The race route: a yellow line on a dark casing, over the roads. */
+function drawRoute(ctx, view, route) {
+  const p = route.points;
+  ctx.beginPath();
+  for (let i = 0; i < p.length; i += 2) {
+    view.toScreen(p[i], p[i + 1], pt);
+    if (i === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y);
+  }
+  if (route.loop) ctx.closePath();
+  ctx.strokeStyle = MAP_STYLE.routeCasing;
+  ctx.lineWidth = 7;
+  ctx.stroke();
+  ctx.strokeStyle = MAP_STYLE.route;
+  ctx.lineWidth = 4;
+  ctx.stroke();
 }

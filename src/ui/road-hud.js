@@ -11,19 +11,24 @@ export const ROAD_HUD = {
   overKmh: 10,
 };
 
+const NO_LIMIT = Object.freeze({ limit: 0 });
 const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** @param {HTMLElement} el */
 export function createRoadHud(el) {
   let shown = '';
+  /** The road info without its limit (reused). */
+  const bare = {};
   return {
     /**
      * @param {{ name: string, limit: number, limitKnown: boolean, wrongWay: boolean } | null} info
      *   gameplay/road-info.js, null to hide
      * @param {number} kmh the car's speed
      * @param {string} [surface] loose surface to name ('' on a paved one)
+     * @param {boolean} [noLimit] no speed-limit sign (closed-road race: it means nothing there)
      */
-    update(info, kmh, surface = '') {
+    update(info, kmh, surface = '', noLimit = false) {
+      if (info && noLimit && info.limit) info = Object.assign(bare, info, NO_LIMIT);
       const over = !!info && info.limit > 0 && kmh > info.limit + ROAD_HUD.overKmh;
       const key = info ? `${info.name}|${info.limit}|${info.limitKnown}|${info.wrongWay}|${over}|${surface}` : '';
       if (key === shown) return;

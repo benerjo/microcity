@@ -28,6 +28,8 @@ import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
 import { closeRoads } from './closed-roads.js';
 import { boxHitsGrid } from '../world/collision.js';
 import { findRoadSpawn } from '../world/spawn.js';
+import { routeTurns } from './route-turns.js';
+import { trackProgress } from './race-gaps.js';
 import { snapshotTour, restoreRace } from './tour-save.js';
 
 /** Owner id of the closed-road barriers in the obstacle grid. */
@@ -154,6 +156,8 @@ export function createRaceSession({
       this.active = {
         def, name: def.town, mode: def.mode || 'street', route: null, checkpoints: [], race: null, start: null,
         best: records.get(def.id), result: null, rivals: null, standings: [], position: 1, barriers: [], spectators: [],
+        /** Turns of the route (route-turns.js); the player's distance along it (race-gaps.js). */
+        turns: [], lapDist: 0, dist: 0,
       };
       const a = this.active;
       let graph = null;
@@ -185,6 +189,7 @@ export function createRaceSession({
       }
       const route = a.route;
       a.checkpoints = placeCheckpoints(route);
+      a.turns = routeTurns(route);
       a.start = pointAt(route, 0);
       world.flushObstacles(); // walls around the start must exist before the car lands
       if (a.mode === 'closed' && graph && world.obstacles) {
@@ -352,6 +357,7 @@ export function createRaceSession({
       const frozen = this.frozen;
       playerCar = car;
       const ev = stepRace(a.race, car.prevX, car.prevY, car.x, car.y, dt);
+      trackProgress(a, car.x, car.y);
       if (a.rivals) {
         stepRivals(a.rivals, {
           dt, frozen, grid: world.obstacles, others, player: car,

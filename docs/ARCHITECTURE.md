@@ -43,8 +43,18 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   first, the better aligned with the heading at junctions): name, speed limit (OSM
   `maxspeed`, parsed by `classify.js` into km/h, else the usual limit of the class,
   flagged as a guess), wrong way (moving > 3 m/s against a one-way road for 0.6 s).
-  `ui/road-hud.js` draws it above the speedometer; `ui/wanted-hud.js` the wanted plate
-  at the top center.
+  `ui/road-hud.js` draws it above the speed (no limit sign in closed-road races).
+- HUD layout (`index.html` `#hud-layer`, `styles.css`): one CSS grid with fixed corner
+  roles: race panel top left, next-turn cue top centre (the canvas arrow to the next
+  gate under it), wanted plate and minimap top right, road line and car cluster bottom
+  left, prompts bottom centre, race keys bottom right. Sizes are in em of
+  `--hud-size` (`clamp()` on vmin) and the minimap is 22% of the screen's short side
+  (110–230 px, set by main.js `resize`), so the HUD scales from the portrait pane to
+  2560x1080 without overlaps. Colours, radii and the font are `:root` tokens; numbers use
+  `tabular-nums`. `ui/car-hud.js`: speed and damage bar. `ui/wanted-hud.js`: compact
+  lit stars, all five large while seen, a heat bar to the next star, "Escape n s" while
+  searching. Pause, garage and results set `body.overlay`: `#dim` darkens the scene and
+  the prompts hide (frame.js).
 - Map screen: `gameplay/world-map.js` (pure: overview decoding, land rectangles from
   region.json `rows`, the view with pan / zoom / screen <-> world, picking the point of
   interest under the cursor, the waypoint in lat/lon with its straight-line bearing,
@@ -54,7 +64,8 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   in the game view), `ui/map-screen.js` (DOM overlay, keyboard and mouse; the game is
   paused while it is open). Fixtures have no overview: the loaded streets are drawn.
   The minimap shows the waypoint as a diamond (pinned to the rim when out of view); the
-  race arrow moved down to 112 px under the wanted plate.
+  map opens with 3 km across the screen's short side; the route of the race being driven
+  is drawn in yellow; a title and a legend sit in the corners.
 - `ui/settings.js` (pure, storage injected): volume, mute and rebound keys (`keys`:
   only the actions that differ from `BINDINGS`) in localStorage
   (`microcity.settings.v1`). main.js builds the bindings object the input reads from
@@ -272,8 +283,18 @@ including default road widths per `highway` value.
   last; `step(car, dt, others)` steps the player's race state, then the rivals
   (`ai/rivals.js`), then `standings` (checkpoints passed, then distance to the next gate;
   finished cars by time). `rivalCars` is the array of rivals still on the map.
-- `ui/race-controls.js` (keys, events → HUD, drawing calls), `ui/race-hud.js` (DOM panel,
-  banner, prompt, results), `render/race-render.js` (markers, dashed route from the last
+  `gameplay/route-turns.js` (pure): turns where the heading over ±12 m changes by more
+  than 30°, close ones merged, angle = all the heading change around them (two close
+  corners make a hairpin); `nextTurn`, `turnKind`. `gameplay/race-gaps.js` (pure):
+  `splitGap` at the latest checkpoint both cars passed, `playerGaps`, `raceShare`, and
+  `trackProgress` (the player's `lapDist` / `dist` on the route each step, searched
+  between the last and the next checkpoint with `nearestOnRoute`).
+- `ui/race-controls.js` (keys, events → HUD, drawing calls, result buttons and the pause
+  menu's restart / leave), `ui/race-hud.js` (banner, prompt, race keys for the first
+  6 s, results card with [Race again] [Free drive] buttons that never take the focus),
+  `ui/race-panel.js` (position, time, split gaps, progress bar with checkpoint ticks and
+  rivals, lap and best), `ui/turn-cue.js` (SVG arrow bent by the turn's angle, shown from
+  250 m), `render/race-render.js` (markers, dashed route from the last
   gate to the one after next, gates, arrow to the next gate), minimap overlay (route,
   next gate, start markers with rim indicators within 3 km).
 
@@ -454,7 +475,7 @@ including default road widths per `highway` value.
   interpolated car pose so it does not jitter). It looks ahead `0.7 s` of velocity (max
   35 m) and zooms from 85 m of visible height at rest to 170 m at 35 m/s: the zoom is set
   in meters of view, so every screen size sees the same area. Free camera in debug (`C`, `ui/free-camera.js`).
-- `minimap.js`: own 180 px canvas, north up; water, parks, buildings, roads rendered into a
+- `minimap.js`: own canvas (sized by the HUD scale; a size change drops the cache), north up; water, parks, buildings, roads rendered into a
   cache covering 1400 m (re-centered when the 500 m view nears its edge, redrawn at most
   once per second when chunks change), player arrow on top.
 

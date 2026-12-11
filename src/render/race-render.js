@@ -175,7 +175,7 @@ export function drawDirectionArrow(ctx, cx, cy, angle, distM) {
   ctx.fill();
   ctx.stroke();
   ctx.restore();
-  ctx.font = 'bold 14px monospace';
+  ctx.font = 'bold 14px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fff';
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)';

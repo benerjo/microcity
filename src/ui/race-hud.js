@@ -1,30 +1,48 @@
 /**
- * Race HUD (DOM): the race panel (name, time, lap, checkpoint, split delta), a center
- * banner (countdown, GO, missed checkpoint), a bottom prompt (start a race, keys) and the
- * results panel. The DOM is only touched when a text changes.
+ * Race HUD (DOM): the race panel (ui/race-panel.js), the next-turn cue
+ * (ui/turn-cue.js), a centre banner (countdown, GO, missed checkpoint), a bottom prompt
+ * (start a race at its marker), the race keys (bottom right, only at the start of a
+ * race) and the results card with its buttons. The DOM is only touched when a text
+ * changes.
  */
-import { formatTime, totalCheckpoints } from '../gameplay/race.js';
+import { formatTime } from '../gameplay/race.js';
 import { formatMoney as money } from '../gameplay/economy.js';
+import { createRacePanel, ordinal } from './race-panel.js';
+import { createTurnCue } from './turn-cue.js';
 
 export const HUD_CONFIG = {
   /** Seconds a split delta stays on the panel. */
   deltaS: 3,
+  /** The race keys are shown for this long after the start (race time, s). */
+  keysS: 6,
 };
 
 /**
- * @param {{ panel: HTMLElement, banner: HTMLElement, prompt: HTMLElement, results: HTMLElement }} els
- * @param {{ raceInfo?: (def: any) => string, hint?: (car: any) => string, locked?: (def: any) => boolean }} [extra]
+ * @param {{ panel: HTMLElement, banner: HTMLElement, prompt: HTMLElement, results: HTMLElement,
+ *   turn: HTMLElement, keys: HTMLElement }} els
+ * @param {{ raceInfo?: (def: any) => string, hint?: (car: any) => string, locked?: (def: any) => boolean,
+ *   keyName?: (action: string) => string }} [extra]
  *   raceInfo: HTML added to a start marker's prompt (entry fee, prize, locked);
  *   hint: prompt HTML when no race prompt is shown (e.g. a property marker);
- *   locked: the race cannot be started yet (its prompt does not offer Enter)
+ *   locked: the race cannot be started yet (its prompt does not offer Enter);
+ *   keyName: label of the key bound to an action (rebindable keys)
  */
-export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locked = () => false } = {}) {
+export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locked = () => false, keyName = (a) => a } = {}) {
   const shown = new Map();
+  const panel = createRacePanel(els.panel);
+  const cue = createTurnCue(els.turn);
   let flashText = '';
   let flashClass = '';
   let flashUntil = 0;
   let delta = null;
   let deltaUntil = 0;
+  /** Result buttons: the action asked for by a click (read by race-controls). */
+  let onAction = (/** @type {string} */ _name) => {};
+  els.results.addEventListener('mousedown', (e) => e.preventDefault()); // never takes the focus
+  els.results.addEventListener('click', (e) => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('button[data-act]');
+    if (b) onAction(/** @type {HTMLElement} */ (b).dataset.act);
+  });
 
   /** Set an element's HTML (hidden when empty), only if it changed. */
   function set(el, html, cls = '') {
@@ -35,6 +53,9 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
     el.innerHTML = html;
     el.className = cls;
   }
+
+  const actions = (again) => `<div class="actions"><button type="button" tabindex="-1" class="primary" data-act="again"><kbd>Enter</kbd>${again}</button>`
+    + '<button type="button" tabindex="-1" data-act="leave"><kbd>Backspace</kbd>Free drive</button></div>';
 
   return {
     /** Show a banner message for a while (e.g. "GO!", "Missed checkpoint"). */
@@ -50,6 +71,16 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
       deltaUntil = now + HUD_CONFIG.deltaS;
     },
 
+    /** Called with 'again' or 'leave' when a result button is clicked. @param {(name: string) => void} fn */
+    setActionHandler(fn) {
+      onAction = fn;
+    },
+
+    /** The results card is up (the scene dims behind it). */
+    get resultsOpen() {
+      return !els.results.hidden;
+    },
+
     /**
      * @param {ReturnType<import('../gameplay/race-session.js').createRaceSession> | null} session
      * @param {any} car
@@ -59,6 +90,7 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
       const mode = session ? session.mode : 'free';
       const a = session?.active;
       const race = a?.race;
+      const racing = mode === 'racing' && race && race.phase !== 'finished' ? a : null;
 
       // Banner.
       let banner = '';
@@ -68,35 +100,16 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
       else if (race && race.phase === 'countdown') { banner = String(Math.ceil(race.countdown)); bannerCls = 'count'; }
       set(els.banner, escape(banner), bannerCls);
 
-      // Panel.
-      if (race && race.phase !== 'finished' && mode === 'racing') {
-        const done = race.splits.length;
-        const field = a.standings.length;
-        const lines = [
-          `<div class="name">${escape(a.name)}</div>`,
-          `<div class="mode">${a.mode === 'closed' ? 'Closed roads' : 'Street race'}</div>`,
-          field > 1 ? `<div class="pos">${ordinal(a.position)}<span>/${field}</span></div>` : '',
-          `<div class="time">${formatTime(race.time)}</div>`,
-          race.laps > 1 ? `<div>Lap ${race.lap}/${race.laps}</div>` : '',
-          a.def.tour
-            ? `<div>${km(race.next > 0 ? a.checkpoints[race.next - 1].dist : 0)} / ${km(a.route.length)} km</div>`
-            : `<div>Checkpoint ${Math.min(done + 1, totalCheckpoints(race))}/${totalCheckpoints(race)}</div>`,
-          a.best ? `<div class="best">Best ${formatTime(a.best.time)}</div>` : '',
-        ];
-        if (delta !== null && now < deltaUntil) {
-          const sign = delta < 0 ? '−' : '+';
-          lines.push(`<div class="delta ${delta < 0 ? 'ahead' : 'behind'}">${sign}${Math.abs(delta).toFixed(1)} s</div>`);
-        }
-        set(els.panel, lines.join(''));
-      } else set(els.panel, '');
+      panel.update(racing, delta !== null && now < deltaUntil ? delta : null);
+      cue.update(racing);
 
       // Results.
       if (race && race.phase === 'finished' && (a.result?.busted || a.result?.dnf)) {
-        const again = a.def.tour ? 'Enter: continue from the last checkpoint saved' : 'Enter: race again';
+        const again = a.def.tour ? 'Continue from the last save' : 'Race again';
         const fine = a.result.fine ? `<div class="money minus">Fine ${money(a.result.fine)}</div>` : '';
         const what = a.result.dnf ? 'DID NOT FINISH</div><div>Every rival finished long ago' : 'BUSTED</div><div>Race lost';
         set(els.results, `<div class="name">${escape(a.name)}</div><div class="busted">${what}</div>${fine}`
-          + standingsTable(a) + `<div class="keys">${again} · Backspace: free drive</div>`);
+          + standingsTable(a) + actions(again));
       } else if (race && race.phase === 'finished' && a.result) {
         const r = a.result;
         const laps = r.lapTimes.length > 1
@@ -107,10 +120,10 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
         const place = a.standings.length > 1 ? `<div class="pos">${ordinal(r.position)} place</div>` : '';
         const prize = r.prize ? `<div class="money">Prize ${money(r.prize)}</div>` : '';
         set(els.results, `<div class="name">${escape(a.name)}</div>${place}<div class="time">${formatTime(r.time)}</div>${prize}${record}${laps}`
-          + standingsTable(a) + '<div class="keys">Enter: race again · Backspace: free drive</div>');
+          + standingsTable(a) + actions('Race again'));
       } else set(els.results, '');
 
-      // Prompt.
+      // Prompt (free driving: race and garage markers).
       let prompt = '';
       if (mode === 'free' && session && car) {
         const m = session.markerAt(car);
@@ -119,17 +132,23 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
         } else if (m && m.def.tour) prompt = tourPrompt(m.def, session.bestOf(m.def.id), session.tourSave(m.def.id), raceInfo(m.def));
         else if (m) {
           const best = session.bestOf(m.def.id);
-          const mode = m.def.mode === 'closed' ? 'closed roads' : 'street race';
-          prompt = `<b>${escape(m.def.town)} ${m.def.type}</b> · ${mode}${m.def.laps > 1 ? ` · ${m.def.laps} laps` : ''}`
+          const kind = m.def.mode === 'closed' ? 'closed roads' : 'street race';
+          prompt = `<b>${escape(m.def.town)} ${m.def.type}</b> · ${kind}${m.def.laps > 1 ? ` · ${m.def.laps} laps` : ''}`
             + `${best ? ` · best ${formatTime(best.time)}` : ''}${raceInfo(m.def)} — <b>Enter</b> to race`;
         }
         if (!prompt) prompt = hint(car);
-      } else if (mode === 'racing' && race && race.phase !== 'finished') {
-        prompt = a.def.tour
-          ? '<b>R</b> back to the last checkpoint · <b>Backspace</b> leave (progress saved)'
-          : '<b>R</b> restart · <b>Backspace</b> leave race';
       }
       set(els.prompt, prompt);
+
+      // Race keys: during the countdown and the first seconds.
+      let keys = '';
+      if (racing && (race.phase === 'countdown' || race.time < HUD_CONFIG.keysS)) {
+        const k = (name) => `<kbd>${escape(keyName(name))}</kbd>`;
+        keys = a.def.tour
+          ? `${k('restart')}last checkpoint ${k('recover')}back on the road ${k('leave')}leave (saved)`
+          : `${k('restart')}restart ${k('recover')}back on the road ${k('leave')}leave`;
+      }
+      set(els.keys, keys);
     },
   };
 }
@@ -144,12 +163,6 @@ function tourPrompt(def, best, save, info) {
   if (!save) return `${name}${rec} — <b>Enter</b> to race (progress is saved)`;
   return `${name} · saved at km ${km(save.dist)}, ${formatTime(save.player.race.time)}${rec}`
     + ' — <b>Enter</b> continue · <b>R</b> start over';
-}
-
-/** 1 -> "1st", 2 -> "2nd"... */
-export function ordinal(n) {
-  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th';
-  return `${n}${s}`;
 }
 
 /** Finishing order: finished cars with their time, the others still racing. */

@@ -18,11 +18,13 @@ address search by Nominatim. Cars, map and sound are drawn and synthesized in co
  *   audio: { setVolume: (v: number) => void, setMuted: (m: boolean) => void, setPaused: (p: boolean) => void },
  *   onQuit: () => void, onNewCareer: () => void,
  *   bindings: Record<string, string[]>, defaults: Record<string, string[]>,
- *   roadside?: { cost: () => number, money: () => number, run: () => string } }} deps
+ *   roadside?: { cost: () => number, money: () => number, run: () => string },
+ *   race?: { kind: () => '' | 'race' | 'tour', restart: () => void, leave: () => void } }} deps
  *   bindings: the object the input reads (changed in place); defaults: core/input.js BINDINGS;
- *   roadside: a mechanic called on the spot (free driving only), cost 0 when not offered
+ *   roadside: a mechanic called on the spot (free driving only), cost 0 when not offered;
+ *   race: restart / leave the race being driven
  */
-export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bindings, defaults, roadside }) {
+export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bindings, defaults, roadside, race }) {
   let open = false;
   let confirmReset = false;
   let focusKey = 'resume';
@@ -145,9 +147,15 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
     const status = document.createElement('p');
     status.className = 'credits';
     status.textContent = view === 'main' && note ? note : '';
+    const kind = race ? race.kind() : '';
+    const raceButtons = kind ? [
+      button('restart', kind === 'tour' ? 'Back to the last checkpoint' : 'Restart race', () => { close(); race.restart(); }),
+      button('leave', kind === 'tour' ? 'Leave race (progress saved)' : 'Leave race', () => { close(); race.leave(); }),
+    ] : [];
     el.replaceChildren(
       title,
       button('resume', 'Resume', close, 'primary'),
+      ...raceButtons,
       ...repairs,
       ...(status.textContent ? [status] : []),
       volume,

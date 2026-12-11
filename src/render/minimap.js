@@ -115,6 +115,8 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
      */
     draw(world, x, y, angle, now, overlay) {
       const half = C.viewM / 2;
+      // The canvas was resized (HUD scale): the cached map has the old scale.
+      if (cache && Math.abs(scale - canvas.width / C.viewM) > 1e-9) cache = null;
       const moved = !cache || !cacheCovers(cacheX, cacheY, C.cacheM / 2, x, y, half * Math.SQRT2);
       if (moved || (dirty && now - lastDraw >= C.redrawEveryS)) {
         renderCache(world, x, y);

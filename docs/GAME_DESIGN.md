@@ -146,11 +146,16 @@ garages → unlock harder races elsewhere on the island.
   all drawn as vector shapes (no bitmap sprites).
 - Procedural engine sound (pitch by RPM), tire screech, crash, countdown beeps with
   Web Audio, police siren.
-- HUD: speed, a small road line above it (speed-limit sign, street name, "Wrong way" on a
-  one-way street), race position, lap, timer, money, wanted stars (large, top center,
-  flashing red / blue while chased), minimap (with nearby
-  police, owned garages). Pause menu (`Esc` / `P`): volume, back to the start menu, new
-  career, credits with OSM attribution; key bindings later.
+- HUD, each corner with one role and scaled to the screen: race panel top left (position
+  as the hero, time, gaps to the cars ahead and behind, a progress bar with the rivals,
+  lap, best); the next turn top centre (arrow bent like the turn, distance, sharp /
+  hairpin) with the arrow to the next gate; wanted stars and minimap top right (stars
+  large and flashing red / blue while seen, a heat bar to the next star, an escape
+  countdown while searching); road line (speed-limit sign, street name, "Wrong way",
+  loose surface) and speed with a damage bar bottom left; prompts bottom centre. Money
+  only while driving freely. Pause menu (`Esc` / `P`): resume, restart / leave the race,
+  roadside repair, volume, controls (rebinding), back to the start menu, new career,
+  credits with OSM attribution. Pause, garage and results dim the scene.
 
 ## Controls (keyboard)
 

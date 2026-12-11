@@ -10,20 +10,25 @@
 <body>
   <canvas id="game"></canvas>
 
+  <!-- In-game HUD: one grid, each corner with a fixed role (styles.css). -->
+  <div id="hud-layer" class="hud-layer">
+    <div class="hud-tl"><div id="race-panel" hidden></div></div>
+    <div class="hud-tc"><div id="turn-cue" hidden></div></div>
+    <div class="hud-tr">
+      <div id="wanted" hidden></div>
+      <div class="hud-map"><canvas id="minimap" hidden></canvas><div id="money" hidden></div><div id="streaming" hidden></div></div>
+    </div>
+    <div class="hud-bl"><div id="road" hidden></div><div id="car-hud" hidden></div></div>
+    <div class="hud-bc"><div id="race-prompt" hidden></div></div>
+    <div class="hud-br"><div id="race-keys" hidden></div></div>
+  </div>
   <div id="hud" hidden></div>
-  <div id="speedo" hidden></div>
-  <div id="road" hidden></div>
-  <div id="money" hidden></div>
+  <div id="race-banner" hidden></div>
+  <div id="dim" hidden></div>
+  <div id="race-results" hidden></div>
   <div id="garage" class="garage" hidden></div>
   <div id="pause" class="pause" hidden></div>
   <div id="map-screen" class="map-screen" hidden></div>
-  <div id="streaming" hidden></div>
-  <canvas id="minimap" hidden></canvas>
-  <div id="wanted" hidden></div>
-  <div id="race-panel" hidden></div>
-  <div id="race-banner" hidden></div>
-  <div id="race-prompt" hidden></div>
-  <div id="race-results" hidden></div>
 
   <form id="menu" class="menu" hidden>
     <h1>MicroCity</h1>

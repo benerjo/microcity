@@ -10,7 +10,7 @@
  * drag moves the map.
  */
 import { createMapView, decodeOverview, landRects, pickPoi, WORLD_MAP_CONFIG } from '../gameplay/world-map.js';
-import { drawMap } from '../render/map-render.js';
+import { drawMap, MAP_STYLE } from '../render/map-render.js';
 
 export const MAP_SCREEN = {
   /** Keyboard pan per key press (px), ×3 with Shift. */
@@ -37,7 +37,18 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
   const help = document.createElement('div');
   help.className = 'help';
   help.innerHTML = HELP;
-  el.append(canvas, info, help);
+  const title = document.createElement('div');
+  title.className = 'title';
+  title.textContent = 'Map';
+  const legend = document.createElement('div');
+  legend.className = 'legend';
+  const S = MAP_STYLE;
+  legend.innerHTML = [
+    [S.player, 'You'], [S.race, 'Race'], [S.raceLocked, 'Race (locked)'], [S.tour, 'Tour'],
+    [S.garage, 'Garage for sale'], [S.myGarage, 'Your garage'], [S.waypoint, 'Marker'],
+  ].map(([c, label]) => `<div><i style="background:${c}"></i>${label}</div>`).join('')
+    + `<div class="route"><i class="line" style="background:${S.route}"></i>Race route</div>`;
+  el.append(canvas, title, legend, info, help);
   el.tabIndex = 0;
   const ctx = canvas.getContext('2d');
   const view = createMapView();
@@ -46,7 +57,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
   let overviewDoc = null;
   let overviewLoading = null;
   let decodedFor = null;
-  const data = { land: null, sea: [], roads: [], towns: [], pois: [], player: null, waypoint: null, hover: null, cursor: true };
+  const data = { land: null, sea: [], roads: [], towns: [], pois: [], player: null, waypoint: null, hover: null, cursor: true, route: null };
   let game = null;
   let drag = null;
 
@@ -74,6 +85,8 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     }
     data.pois = pois(projection);
     data.player = player ? { x: player.x, y: player.y, angle: player.angle } : null;
+    data.route = game.route || null;
+    /** @type {HTMLElement} */ (legend.querySelector('.route')).hidden = !data.route;
     if (!overviewDoc && !overviewLoading && source?.loadOverview) {
       overviewLoading = source.loadOverview().then((doc) => {
         overviewDoc = doc;
@@ -208,6 +221,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       prepare();
       const p = data.player || { x: 0, y: 0 };
       view.open(p.x, p.y, view.w, view.h);
+      title.textContent = data.route ? 'Map · race route' : 'Map';
       data.hover = null;
       data.cursor = true;
       el.focus();
