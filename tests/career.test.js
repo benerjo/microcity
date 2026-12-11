@@ -179,3 +179,13 @@ test('career: every career owns the starter garage, old saves get it on load', (
   assertEqual(c.properties.join(), 'kyrenia-garage,limassol-starter');
   assertEqual(c.space('limassol-starter'), 1, 'room for a second car');
 });
+
+test('career: the last place driven is saved for "Continue"', () => {
+  const store = memStorage();
+  const c = createCareer(store);
+  assertEqual(c.lastPlace, null);
+  c.setLastPlace('cyprus', 34.6751234567, 33.0441);
+  const again = createCareer(store).lastPlace;
+  assertEqual(again.region, 'cyprus');
+  assertClose(again.lat, 34.675123, 1e-9);
+});

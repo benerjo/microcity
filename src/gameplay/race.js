@@ -68,22 +68,7 @@ export function stepRace(race, px, py, x, y, dt) {
   }
   race.time += dt;
   const cps = race.checkpoints;
-  if (passesGate(cps[race.next], px, py, x, y)) {
-    race.splits.push(race.time);
-    if (race.next < cps.length - 1) {
-      race.next++;
-      return 'checkpoint';
-    }
-    race.lapTimes.push(race.time - race.lapStart);
-    race.lapStart = race.time;
-    if (race.lap >= race.laps) {
-      race.phase = 'finished';
-      return 'finish';
-    }
-    race.lap++;
-    race.next = 0;
-    return 'lap';
-  }
+  if (passesGate(cps[race.next], px, py, x, y)) return passGate(race);
   const lastJ = Math.min(cps.length - 1, race.next + 1 + race.config.missedLookahead);
   for (let j = race.next + 1; j < lastJ; j++) {
     if (!crossesGate(cps[j], px, py, x, y)) continue;
@@ -93,6 +78,30 @@ export function stepRace(race, px, py, x, y, dt) {
     return 'missed';
   }
   return null;
+}
+
+/**
+ * The next checkpoint counts as passed (crossed, or credited to an AI driver that went
+ * past it off its line): split time, then the next gate, a new lap or the finish.
+ * @param {ReturnType<typeof createRace>} race
+ * @returns {'checkpoint' | 'lap' | 'finish'}
+ */
+export function passGate(race) {
+  const cps = race.checkpoints;
+  race.splits.push(race.time);
+  if (race.next < cps.length - 1) {
+    race.next++;
+    return 'checkpoint';
+  }
+  race.lapTimes.push(race.time - race.lapStart);
+  race.lapStart = race.time;
+  if (race.lap >= race.laps) {
+    race.phase = 'finished';
+    return 'finish';
+  }
+  race.lap++;
+  race.next = 0;
+  return 'lap';
 }
 
 /**

@@ -3,6 +3,34 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M12 — Start menu on the map (2026-12-11)
+
+- The start menu is the island map (land, coast, main roads, towns, drawn like the map
+  screen) with the menu panel on the left and the race card on the right; the region is
+  fitted between them. Each race is a pin: tier color (blue, orange, red; tours purple),
+  gold ring won, silver ring podium, white dot never driven, grey padlock locked; the
+  races of one town are laid side by side; the focused race has a yellow ring and its
+  route drawn.
+- Keyboard: Up / Down between the open races (locked ones are dimmed and skipped;
+  pointing at one shows what unlocks it, e.g. "Podium 2 tier-1 races to unlock (1/2)"),
+  Enter starts the race directly (the game starts on its marker and enters it),
+  Left / Right switch tabs, C continues. One yellow focus ring; styled buttons.
+- Race card: tier and state, kind, approximate length (waypoints × 1.3, laps; none for
+  tours), entry fee, prizes 1st–3rd, best time and position,
+  rivals, what a podium counts toward, a vector route preview (the waypoints; a tour's
+  pre-computed route), the Start button (or why
+  it cannot start: locked, fee).
+- "Continue" starts where the player last drove (saved in the career every 150 m), else
+  at the garage bought last; a new career gets a "Start here" race: the tier-1 race
+  nearest the starter garage (Limassol seafront), focused first.
+- Free roam tab: towns, owned garages, address search.
+- Named rivals (`ai/rival-roster.js`): 16 drivers in three tiers, each with a car model
+  and a style (calm, steady, aggressive); a race always gets the same drivers of its
+  tier, who drive their own cars (tier 1: hatchbacks and vans; tier 3: coupés and
+  saloons). Names in the standings and on the card.
+- Fix found with the named rivals: a rival pushed wide past a corner gate never drove
+  back and stayed "racing" forever; a gate is now credited 25 m past it along the route.
+
 ## M11 — Race HUD and UI system (2026-12-11)
 
 From the UI designer and game designer reviews.

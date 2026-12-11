@@ -1,0 +1,30 @@
+import { test, assert, assertEqual } from './runner.js';
+import { rosterFor, driverLabel, ROSTER, STYLES } from '../src/ai/rival-roster.js';
+import { modelOf } from '../src/gameplay/cars.js';
+
+test('rival roster: a race always gets the same distinct drivers of its tier, fastest first', () => {
+  const def = { id: 'limassol-seafront', tier: 1 };
+  const a = rosterFor(def, 3), b = rosterFor(def, 3);
+  assertEqual(a.map((d) => d.name).join(), b.map((d) => d.name).join(), 'stable');
+  assertEqual(new Set(a.map((d) => d.name)).size, 3, 'distinct');
+  const names = ROSTER[1].map((d) => d.name);
+  assert(a.every((d) => names.includes(d.name)), 'from tier 1');
+  for (let i = 1; i < a.length; i++) assert(a[i - 1].skill >= a[i].skill, 'fastest first');
+  const other = rosterFor({ id: 'paphos-europis', tier: 1 }, 3).map((d) => d.name).join();
+  const t3 = rosterFor({ id: 'kyrenia-harbour', tier: 3 }, 3);
+  assert(t3.every((d) => ROSTER[3].some((r) => r.name === d.name)), 'tier 3 drivers');
+  assert(other.length > 0);
+});
+
+test('rival roster: drivers carry their car and skill; more asked than the tier has', () => {
+  const all = rosterFor({ id: 'x', tier: 2 }, 99);
+  assertEqual(all.length, ROSTER[2].length);
+  for (const d of all) {
+    const m = modelOf(d.model);
+    assertEqual(d.type, m.type);
+    assertEqual(d.look, m.look);
+    assertEqual(d.skill, STYLES[d.style].skill);
+  }
+  assertEqual(driverLabel({ name: 'Andreas', modelName: 'Saloon', style: 'aggressive' }), 'Andreas (saloon, aggressive)');
+  assertEqual(rosterFor({ id: 'y' }, 2).length, 2, 'no tier: tier 1');
+});

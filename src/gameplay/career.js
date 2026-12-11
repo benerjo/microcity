@@ -28,6 +28,8 @@ export function newCareer() {
     /** race id -> best finishing position */
     bestPositions: {},
     earned: 0,
+    /** Where the player last drove: { region, lat, lon } (the menu's "Continue"), or null. */
+    lastPlace: null,
   };
 }
 
@@ -67,6 +69,13 @@ export function createCareer(storage = globalThis.localStorage || null, properti
     get cars() { return data.cars; },
     get properties() { return data.properties; },
     get bestPositions() { return data.bestPositions; },
+    /** Where the player last drove ({ region, lat, lon }), or null. */
+    get lastPlace() { return data.lastPlace || null; },
+    /** Remember where the player drives (saved). @param {string} region @param {number} lat @param {number} lon */
+    setLastPlace(region, lat, lon) {
+      data.lastPlace = { region, lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6 };
+      save();
+    },
     /** The car being driven. */
     get current() { return data.cars.find((c) => c.garage === null); },
     /** Physics of the car being driven (model, upgrades, damage). */

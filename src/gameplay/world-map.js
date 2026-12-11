@@ -126,6 +126,33 @@ export function createMapView(config = WORLD_MAP_CONFIG) {
 }
 
 /**
+ * Pins too close to read on screen (races of one town on the island map) side by side:
+ * pins within `gapPx` of a group join it, and each group is laid out in a row centered
+ * on its mean position. Sets `px`, `py` (screen pixels) on every pin.
+ * @param {{ sx: number, sy: number, px?: number, py?: number }[]} pins sx, sy: true position
+ * @param {number} gapPx
+ */
+export function spreadPins(pins, gapPx) {
+  /** @type {{ x: number, y: number, pins: any[] }[]} */
+  const groups = [];
+  for (const p of pins) {
+    const g = groups.find((q) => q.pins.some((o) => Math.hypot(o.sx - p.sx, o.sy - p.sy) < gapPx));
+    if (g) g.pins.push(p); else groups.push({ x: 0, y: 0, pins: [p] });
+  }
+  for (const g of groups) {
+    const n = g.pins.length;
+    g.x = g.pins.reduce((a, p) => a + p.sx, 0) / n;
+    g.y = g.pins.reduce((a, p) => a + p.sy, 0) / n;
+    g.pins.sort((a, b) => a.sx - b.sx);
+    g.pins.forEach((p, i) => {
+      p.px = g.x + (i - (n - 1) / 2) * gapPx;
+      p.py = g.y;
+    });
+  }
+  return pins;
+}
+
+/**
  * The point of interest closest to a screen pixel, within `pickPx`.
  * @template {{ x: number, y: number }} P
  * @param {P[]} pois @param {ReturnType<typeof createMapView>} view

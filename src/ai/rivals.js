@@ -7,7 +7,7 @@
  */
 import { createVehicle, stepVehicle, resetVehicle } from '../entities/vehicle-physics.js';
 import { resolveVehicleCollisions, boxHitsGrid } from '../world/collision.js';
-import { createRace, stepRace } from '../gameplay/race.js';
+import { createRace, stepRace, passGate } from '../gameplay/race.js';
 import { pointAt } from '../gameplay/race-route.js';
 import {
   speedProfile, racingLine, projectOnRoute, routeDistance, profileSpeedAt, offsetPointAt,
@@ -57,6 +57,10 @@ export const RIVAL_CONFIG = {
    * (stopped on the line, a rival would block the others). */
   coolDownSpeed: 8,
   coolDownS: 4,
+  /** A gate missed off the line (pushed wide in a corner): counted once the rival is
+   * this far past it along the route (the AI never drives back), up to missedGateMaxM. */
+  missedGateM: 25,
+  missedGateMaxM: 200,
 };
 
 /**
@@ -119,19 +123,25 @@ export function raceProgress(race, x, y) {
  *   slots: { x: number, y: number, angle: number, dist?: number }[], config?: typeof RIVAL_CONFIG }} opts
  *   slots: one per rival (the player's slot excluded); dist: distance along the route
  *   when known (a resumed tour), else found near the start
+ * @param {{ name: string, type: string, look: string, skill: number }[]} [opts.drivers] named
+ *   drivers (ai/rival-roster.js), one per slot: their car and skill; without them every
+ *   rival drives `vehicleType` with the default skills
  */
-export function createRivals({ route, checkpoints, laps, vehicleType, slots, tier = 1, config = RIVAL_CONFIG }) {
+export function createRivals({ route, checkpoints, laps, vehicleType, slots, tier = 1, drivers = null, config = RIVAL_CONFIG }) {
   const rivals = [];
   const t = Math.max(0, Math.min(config.tierSkill.length - 1, tier | 0));
   for (let i = 0; i < slots.length; i++) {
     const s = slots[i];
-    const car = createVehicle(vehicleType, s.x, s.y, s.angle);
-    const skill = Math.min(1.05, config.skills[i % config.skills.length] * config.tierSkill[t]);
+    const d = drivers && drivers[i];
+    const car = createVehicle(d ? d.type : vehicleType, s.x, s.y, s.angle);
+    const skill = Math.min(1.05, (d ? d.skill : config.skills[i % config.skills.length]) * config.tierSkill[t]);
     car.tuning = { ...car.tuning }; // own copy: rubber banding changes it
     car.color = config.colors[i % config.colors.length];
+    if (d) car.look = d.look;
     rivals.push({
       index: i,
-      name: `Rival ${i + 1}`,
+      name: d ? d.name : `Rival ${i + 1}`,
+      model: d ? d.modelName : '',
       car,
       skill,
       baseMaxSpeed: car.tuning.maxSpeed,
@@ -222,12 +232,20 @@ export function stepRivals(field, { dt, frozen, grid, others, player, playerProg
     stepVehicle(car, dt);
     resolveVehicleCollisions(car, grid);
     if (race.phase !== 'finished') {
-      const ev = stepRace(race, car.prevX, car.prevY, car.x, car.y, dt);
+      let ev = stepRace(race, car.prevX, car.prevY, car.x, car.y, dt);
+      if (ev !== 'finish' && race.phase === 'running' && pastGate(route, race, d, config)) ev = passGate(race);
       if (ev === 'finish') finished++;
     }
     recover(r, route, player, dt, config);
   }
   return finished;
+}
+
+/** The rival at route distance `d` is well past its next gate (it went by off the gate). */
+function pastGate(route, race, d, config) {
+  let ahead = d - race.checkpoints[race.next].dist;
+  if (route.loop) ahead = ((ahead % route.length) + route.length) % route.length;
+  return ahead > config.missedGateM && ahead < config.missedGateMaxM;
 }
 
 function aheadPoint(route, d, line, r, car) {

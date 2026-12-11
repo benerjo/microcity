@@ -21,6 +21,8 @@ import './audio.test.js';
 import './region.test.js';
 import './roadgraph.test.js';
 import './race.test.js';
+import './rival-roster.test.js';
+import './race-board.test.js';
 import './route-turns.test.js';
 import './race-session.test.js';
 import './tour.test.js';

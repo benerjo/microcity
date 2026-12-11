@@ -35,6 +35,24 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   street life; the player's car once the start chunk is in); `updateStreaming`;
   `replaceCar` (career car changed: retune in place or a new vehicle); `stop()` back to
   the start menu (the career is kept, `lat`/`lon`/`race` leave the URL).
+- Start menu: `ui/menu.js` (DOM: "Continue", the Races and Free roam tabs, keys Up /
+  Down / W / S between the open races, Enter starts, Left / Right / R / F tabs, C
+  continues) over `ui/menu-map.js` (canvas: the region fitted between the panels, land,
+  coast and main roads drawn by `render/map-render.js`, a race pin per race from
+  `drawRacePin`: tier color, gold ring won, silver podium, white dot new, grey padlock
+  locked, yellow focus ring; pins closer than 24 px laid side by side by
+  `world-map.js spreadPins`; the focused race's route) and `ui/race-card.js` (the card
+  and its route preview). The data comes from `gameplay/race-board.js` (pure): a race's
+  state (`locked` above the open tier, `new`, `raced`, `podium`, `won`), what unlocks it
+  ("Podium 2 tier-1 races to unlock (1/2)"), what a podium there counts toward, its card
+  (approximate length: waypoints in straight lines × 1.3, laps; rivals; fee; prizes 1st–3rd;
+  best time and position), the featured race of a first launch (the tier-1 race nearest
+  the starter garage, "Start here") and the first focus (featured, else the first open
+  race never driven). A race from the menu is queued (`raceControls.queue`): the game
+  starts on its marker and enters it. Route shapes: the waypoints, or a tour's
+  pre-computed route (`tours/<id>.json`, one point in 8). "Continue" starts at the
+  career's `lastPlace` on this map (saved by `ui/career-controls.js` every 150 m driven),
+  else at the garage bought last.
 - `app/frame.js`: the loop's `update(dt)` (pause key, driving, career, traffic toggle,
   mute, free camera, streaming, obstacle budget; nothing while the garage or the pause
   menu is open) and `render(alpha, frameDt)`, plus `hideHud()` for the start menu.
@@ -350,9 +368,16 @@ including default road widths per `highway` value.
   line + its lane + a passing side step when a slower car is ahead within 16 m, speed =
   profile × √(skill × band); rubber band ±10–12 % on the gap to the player (accel, top
   speed, cornering); reverse when stuck, back on the route when lost and out of sight;
-  after the finish, cruise 4 s then leave the map. 3 rivals, skills 0.97 / 0.92 / 0.87,
-  × `tierSkill` of the race tier (0.95 / 1 / 1.03), rubber band boost `tierBoost` per
-  tier (8 / 10 / 13 %).
+  after the finish, cruise 4 s then leave the map. A gate missed off the line (pushed
+  wide in a corner) counts once the rival is 25–200 m past it along the route
+  (`race.js passGate`): the AI never drives back. 3 rivals; without named drivers skills
+  0.97 / 0.92 / 0.87; × `tierSkill` of the race tier (0.95 / 1 / 1.03), rubber band
+  boost `tierBoost` per tier (8 / 10 / 13 %).
+- `rival-roster.js` (pure): named drivers per tier (name, car model, style: calm 0.87,
+  steady 0.92, aggressive 0.97 skill). `rosterFor(def, count)` picks the same distinct
+  drivers of the race's tier every time (FNV hash of the race id), fastest first (front
+  of the grid); each drives its own model (vehicle type and look). Their names show in
+  the standings and on the race card.
 - `traffic.js`: up to 14 cars spawned 90–240 m from the player (despawn beyond 320 m),
   following lane points (road edges shifted by ¼ width to the driving side: left in
   Cyprus, `leftHand` regions; middle of one-way roads), random choice at junctions (no

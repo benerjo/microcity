@@ -31,6 +31,7 @@ import { findRoadSpawn } from '../world/spawn.js';
 import { routeTurns } from './route-turns.js';
 import { trackProgress } from './race-gaps.js';
 import { snapshotTour, restoreRace } from './tour-save.js';
+import { rosterFor } from '../ai/rival-roster.js';
 
 /** Owner id of the closed-road barriers in the obstacle grid. */
 const BARRIERS = 'race:barriers';
@@ -229,7 +230,8 @@ export function createRaceSession({
       const slots = gridSlots(a.route, count + 1, world.obstacles ? slotFree(world.obstacles, tuning) : undefined);
       const mine = slots[slots.length - 1]; // the player starts at the back
       a.rivals = count > 0
-        ? createRivals({ route: a.route, checkpoints: a.checkpoints, laps, vehicleType: vehicle, tier: a.def.tier || 1, slots: slots.slice(0, count) })
+        ? createRivals({ route: a.route, checkpoints: a.checkpoints, laps, vehicleType: vehicle, tier: a.def.tier || 1, slots: slots.slice(0, count),
+          drivers: rosterFor(a.def, count) })
         : null;
       rivalCars = a.rivals ? a.rivals.rivals.map((r) => r.car) : NONE;
       a.standings = [];
@@ -250,6 +252,7 @@ export function createRaceSession({
       a.rivals = save.rivals.length
         ? createRivals({
           route: a.route, checkpoints: a.checkpoints, laps, vehicleType: typeNow(), tier: a.def.tier || 1,
+          drivers: rosterFor(a.def, save.rivals.length),
           slots: save.rivals.map((r) => ({ ...this.worldPose(r.car), dist: r.dist })),
         })
         : null;

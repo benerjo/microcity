@@ -23,6 +23,11 @@ export const MAP_STYLE = {
   myGarage: '#50c878',
   player: '#ff4030',
   waypoint: '#ff4fd8',
+  /** Start menu race pins: fill by tier (index = tier), ring by state, focus ring. */
+  tiers: ['#a9a9a9', '#46b4f0', '#f0a030', '#e8483c'],
+  won: '#ffd640',
+  podium: '#d8dce4',
+  focus: '#ffd640',
 };
 
 const pt = { x: 0, y: 0 };
@@ -267,4 +272,64 @@ function drawRoute(ctx, view, route) {
   ctx.strokeStyle = MAP_STYLE.route;
   ctx.lineWidth = 4;
   ctx.stroke();
+}
+
+/**
+ * A race pin of the start menu: a disc of its tier's color with a chequered flag; a gold
+ * ring when won, a silver one for a podium, a white dot on a race never driven; grey and
+ * faded when locked; a thick yellow ring when focused.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ tier: number, state: string, tour?: boolean, focus?: boolean }} pin
+ */
+export function drawRacePin(ctx, x, y, pin) {
+  const S = MAP_STYLE;
+  const locked = pin.state === 'locked';
+  ctx.save();
+  ctx.translate(x, y);
+  if (pin.focus) ctx.scale(1.3, 1.3);
+  ctx.globalAlpha = locked ? 0.55 : 1;
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = '#1b1b1b';
+  ctx.fillStyle = locked ? S.raceLocked : pin.tour ? S.tour : S.tiers[pin.tier] || S.race;
+  ctx.beginPath();
+  ctx.arc(0, 0, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  if (locked) {
+    // Padlock.
+    ctx.fillStyle = '#1b1b1b';
+    ctx.fillRect(-3.5, -1, 7, 5.5);
+    ctx.strokeStyle = '#1b1b1b';
+    ctx.beginPath();
+    ctx.arc(0, -1.5, 2.4, Math.PI, 0);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#1b1b1b';
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2 === 0) ctx.fillRect(-4 + i * 3, -4 + j * 3, 3, 3);
+    ctx.fillRect(-5, -4, 1.2, 10);
+  }
+  if (pin.state === 'won' || pin.state === 'podium') {
+    ctx.strokeStyle = pin.state === 'won' ? S.won : S.podium;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 11.5, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (pin.state === 'new') {
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#1b1b1b';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(7, -7, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  if (pin.focus) {
+    ctx.strokeStyle = S.focus;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
 }

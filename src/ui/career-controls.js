@@ -14,17 +14,24 @@ export const CAREER_UI = {
   markerMaxSpeed: 9,
   /** Damage is saved at most this often while driving (seconds). */
   saveEveryS: 5,
+  /** The last place driven ("Continue" in the start menu) is saved after moving this far (m). */
+  placeEveryM: 150,
 };
 
 /**
  * @param {{ career: ReturnType<import('../gameplay/career.js').createCareer>,
  *   properties: import('../gameplay/properties.js').Property[], races: any[],
  *   input: ReturnType<import('../core/input.js').createInput>, flash: (text: string, s?: number) => void,
- *   moneyEl: HTMLElement, garageEl: HTMLElement, onCarChanged: (what: 'switch' | 'tuning') => void }} deps
+ *   moneyEl: HTMLElement, garageEl: HTMLElement, onCarChanged: (what: 'switch' | 'tuning') => void,
+ *   region: string }} deps
+ *   region: the map ("cyprus", "fixture:<name>"): the last place driven is kept per map
  */
-export function createCareerControls({ career, properties, races, input, flash, moneyEl, garageEl, onCarChanged }) {
+export function createCareerControls({ career, properties, races, input, flash, moneyEl, garageEl, onCarChanged, region }) {
   /** Property markers in world meters (set for each game session). */
   let markers = [];
+  let projection = null;
+  /** Where the last place was saved (world meters), or null. */
+  let placeAt = null;
   let lastRace = null;
   let lastResult = null;
   let dirty = false;
@@ -63,8 +70,23 @@ export function createCareerControls({ career, properties, races, input, flash, 
     get paused() { return garage.open; },
 
     /** Place the property markers for a game session. @param {{ toWorld: (lat: number, lon: number) => { x: number, y: number } }} projection */
-    setProjection(projection) {
-      markers = properties.map((p) => ({ p, ...projection.toWorld(p.lat, p.lon) }));
+    setProjection(p) {
+      projection = p;
+      placeAt = null;
+      markers = properties.map((q) => ({ p: q, ...p.toWorld(q.lat, q.lon) }));
+    },
+
+    /**
+     * Where "Continue" starts: the last place driven on this map, else the garage bought
+     * last (the starter one on a new career).
+     * @returns {{ lat: number, lon: number, label: string } | null}
+     */
+    continueAt() {
+      const last = career.lastPlace;
+      if (last && last.region === region) return { lat: last.lat, lon: last.lon, label: 'where you left off' };
+      const owned = career.properties.map((id) => properties.find((p) => p.id === id)).filter(Boolean);
+      const home = owned[owned.length - 1];
+      return home ? { lat: home.lat, lon: home.lon, label: home.name } : null;
     },
 
     /** The car the player drives: its vehicle type, its look and its own tuning. */
@@ -102,6 +124,11 @@ export function createCareerControls({ career, properties, races, input, flash, 
      */
     update(session, car, dt, impact) {
       settleRace(session);
+      if (car && projection && (!placeAt || Math.hypot(car.x - placeAt.x, car.y - placeAt.y) > CAREER_UI.placeEveryM)) {
+        placeAt = { x: car.x, y: car.y };
+        const g = projection.toGeo(car.x, car.y);
+        career.setLastPlace(region, g.lat, g.lon);
+      }
       if (car && impact > 0 && career.damage(impact)) {
         onCarChanged('tuning');
         dirty = true;
