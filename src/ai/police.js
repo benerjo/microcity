@@ -14,6 +14,10 @@ import { drawVehicle } from '../render/sprites.js';
 import { sameLevel } from '../world/levels.js';
 
 export const POLICE_CONFIG = {
+  /** Light bar: red / blue cycles per second, each car off by up to this share (and
+   * started at a random point of its cycle), so several cars never flash in step. */
+  lightHz: 3,
+  lightHzSpread: 0.12,
   /** Police cars around the player by stars (0-5). */
   counts: [2, 3, 4, 5, 6, 7],
   spawnMinM: 150,
@@ -95,6 +99,8 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
 
   function add(car, agent) {
     car.police = true;
+    car.lightHz = config.lightHz * (1 + (rng.next() * 2 - 1) * config.lightHzSpread);
+    car.lightPhase = rng.next();
     agent.car = car;
     agents.push(agent);
     cars.push(car);
@@ -358,7 +364,7 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
         if (car.x < rect.minX - 5 || car.x > rect.maxX + 5 || car.y < rect.minY - 5 || car.y > rect.maxY + 5) continue;
         lerpTransform(car, alpha, pose);
         drawVehicle(ctx, pose, car, { braking: car.controls.brake > 0 && car.speed > 0.5 });
-        if (car.siren) drawLights(ctx, pose, now);
+        if (car.siren) drawLights(ctx, pose, (now * car.lightHz + car.lightPhase) % 1 < 0.5);
       }
     },
 
@@ -371,8 +377,8 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
 }
 
 /** Flashing red / blue glow on the roof. */
-function drawLights(ctx, pose, now) {
-  const on = Math.floor(now * 6) % 2 === 0;
+/** Light bar glow: red when `on`, else blue. */
+function drawLights(ctx, pose, on) {
   ctx.save();
   ctx.translate(pose.x, pose.y);
   ctx.rotate(pose.angle);
