@@ -79,7 +79,7 @@ export function debugLines({ state, camera, loop, groundTiles, timing, car }) {
   const geo = state.projection.toGeo(camera.x, camera.y);
   const t = (k) => timing[k].toFixed(1);
   const lines = [
-    `FPS ${loop.stats.fps}   buildings ${state.buildingsDrawn}   tiles ${groundTiles.stats.tiles}${groundTiles.stats.fallback ? ` (vectors: ${state.drawn} drawn)` : ''}`,
+    `FPS ${loop.stats.fps}   res x${(state.renderDpr || 1).toFixed(2)}   buildings ${state.buildingsDrawn}   tiles ${groundTiles.stats.tiles}${groundTiles.stats.fallback ? ' (filling)' : ''}`,
     `cam ${camera.x.toFixed(0)}, ${camera.y.toFixed(0)} m   zoom ${camera.zoom.toFixed(2)} px/m${state.freeCamera ? '  FREE (C)' : ''}`,
     `geo ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)}`,
     `ms: update ${timing.update.toFixed(2)}/step  render ${t('frame')} (ground ${t('ground')}  buildings ${t('buildings')}  hud+minimap ${t('hud')})`,

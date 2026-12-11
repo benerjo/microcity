@@ -8,6 +8,7 @@
  * and enter it), traffic=0 (no civilian traffic; T toggles it), debug=1.
  * Debug: C toggles a free camera (arrows/WASD to pan, wheel or +/- to zoom).
  */
+import { createRenderScale } from './core/render-scale.js';
 import { createLoop } from './core/loop.js';
 import { createInput, BINDINGS } from './core/input.js';
 import { VEHICLE_TUNING } from './entities/vehicle-physics.js';
@@ -68,7 +69,7 @@ const career = createCareer(fixtureName ? null : undefined);
 const settings = createSettings(fixtureName ? null : undefined);
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('game'));
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false });
 const hud = document.getElementById('hud');
 const minimapCanvas = /** @type {HTMLCanvasElement} */ (document.getElementById('minimap'));
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, CONFIG.maxPixelRatio);
@@ -76,8 +77,10 @@ minimapCanvas.width = minimapCanvas.height = Math.round(180 * pixelRatio());
 
 /** Canvas size in CSS pixels. */
 const view = { w: 0, h: 0 };
+/** Lowers the resolution when the GPU cannot keep up (core/render-scale.js). */
+const renderScale = createRenderScale();
 function resize() {
-  const dpr = pixelRatio();
+  const dpr = pixelRatio() * renderScale.scale;
   view.w = canvas.clientWidth;
   view.h = canvas.clientHeight;
   canvas.width = Math.round(view.w * dpr);
@@ -239,12 +242,19 @@ const frame = createFrame({
   speedo: document.getElementById('speedo'),
   loop: () => loop,
 });
-const loop = createLoop({ update: frame.update, render: frame.render });
+const loop = createLoop({
+  update: frame.update,
+  render: (alpha, frameDt) => {
+    if (renderScale.update(frameDt)) resize();
+    frame.render(alpha, frameDt);
+  },
+});
 loop.start();
 
 if (debug) {
   window.__game = {
     state,
+    renderScale,
     camera,
     loop,
     input,

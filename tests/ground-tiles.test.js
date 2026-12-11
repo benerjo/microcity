@@ -22,9 +22,9 @@ function fakeCtx() {
   return { images: 0, drawImage() { this.images++; }, save: nop, restore: nop, beginPath: nop, rect: nop, clip: nop, fillRect: nop };
 }
 
-test('ground tiles: renders a few tiles per frame, vectors until complete, then cached', () => {
+test('ground tiles: renders a few tiles per frame, then cached; never a vector pass', () => {
   const calls = [];
-  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 2, budgetMs: 1e9, maxTiles: 100 };
+  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 2, budgetMs: 1e9, maxTiles: 100, prefetchRing: 0 };
   const tiles = createGroundTiles({ background: '#000', config, drawWorld: (c, r) => calls.push({ ...r }) });
   const rect = { minX: 0, minY: 0, maxX: 15, maxY: 7 }; // scale 8 -> tiles of 8 m: 2 x 1
   assertEqual(tiles.draw(fakeCtx(), rect, 8), true, '2 tiles fit the budget');
@@ -38,20 +38,47 @@ test('ground tiles: renders a few tiles per frame, vectors until complete, then 
   const wide = { minX: 0, minY: 0, maxX: 31, maxY: 15 }; // 4 x 2 tiles, 6 missing
   calls.length = 0;
   assertEqual(tiles.draw(fakeCtx(), wide, 8), false, 'missing tiles');
-  assertEqual(calls.length, 3, '2 tile renders + one vector pass for the tiles still missing');
-  assert(calls[2].minY >= 8 - 1e-9, 'vector pass limited to the missing row (y >= 8)');
+  assertEqual(calls.length, 2, 'only the 2 tile renders of the budget');
   tiles.draw(fakeCtx(), wide, 8);
   assertEqual(tiles.draw(fakeCtx(), wide, 8), true, 'complete after 3 frames');
 
   tiles.invalidate({ minX: 20, minY: 0, maxX: 22, maxY: 1 });
   calls.length = 0;
-  tiles.draw(fakeCtx(), wide, 8);
+  const shown = fakeCtx();
+  assertEqual(tiles.draw(shown, wide, 8), true, 'stale tile rendered again in the frame');
   assertEqual(calls.length, 1, 'only the invalidated tile is rendered again');
   assert(calls[0].minX < 16 + 0.2 && calls[0].maxX > 24 - 0.2, 'tile 2 with its border');
+  assertEqual(shown.images, 8);
+});
+
+test('ground tiles: a stale tile stays on screen until its turn', () => {
+  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 1, budgetMs: 1e9, maxTiles: 100, prefetchRing: 0 };
+  const tiles = createGroundTiles({ background: '#000', config, drawWorld: () => {} });
+  const rect = { minX: 0, minY: 0, maxX: 15, maxY: 7 };
+  tiles.draw(fakeCtx(), rect, 8);
+  tiles.draw(fakeCtx(), rect, 8);
+  tiles.invalidate(rect);
+  const ctx = fakeCtx();
+  assertEqual(tiles.draw(ctx, rect, 8), false, 'one of the two still stale');
+  assertEqual(ctx.images, 2, 'both drawn');
+});
+
+test('ground tiles: missing tiles borrow a cached coarser tile; LOD keeps its scale near the midpoint', () => {
+  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 1, budgetMs: 1e9, maxTiles: 100, prefetchRing: 0 };
+  const tiles = createGroundTiles({ background: '#000', config, drawWorld: () => {} });
+  tiles.draw(fakeCtx(), { minX: 0, minY: 0, maxX: 15, maxY: 15 }, 4); // scale 4: one 16 m tile
+  // Zoom in clearly: scale 8, 2 x 2 tiles of 8 m, one rendered, three borrowed.
+  const ctx = fakeCtx();
+  assertEqual(tiles.draw(ctx, { minX: 0, minY: 0, maxX: 15, maxY: 15 }, 8), false);
+  assertEqual(ctx.images, 4, '1 own tile + 3 parts of the coarser one');
+  // 5.9 px/m is past the 4/8 midpoint (5.66) but within the hysteresis: still scale 8.
+  const near = fakeCtx();
+  tiles.draw(near, { minX: 0, minY: 0, maxX: 15, maxY: 15 }, 5.9);
+  assertEqual(tiles.stats.rendered, 1, 'keeps rendering scale-8 tiles');
 });
 
 test('ground tiles: least recently used tiles are evicted', () => {
-  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 100, budgetMs: 1e9, maxTiles: 4, keepVisibleTimes: 1 };
+  const config = { ...TILE_CONFIG, tilePx: 64, rendersPerFrame: 100, budgetMs: 1e9, maxTiles: 4, keepVisibleTimes: 1, prefetchRing: 0 };
   const tiles = createGroundTiles({ background: '#000', config, drawWorld: () => {} });
   tiles.draw(fakeCtx(), { minX: 0, minY: 0, maxX: 31, maxY: 7 }, 8); // 4 tiles
   tiles.draw(fakeCtx(), { minX: 100, minY: 0, maxX: 107, maxY: 7 }, 8); // 1 more

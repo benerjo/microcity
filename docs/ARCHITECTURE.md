@@ -363,11 +363,21 @@ including default road widths per `highway` value.
   cars with a flashing light glow, closed-road barriers as red/white dashed segments
   (`race-render.js`).
 - **Ground layer** (`ground-tiles.js`): `ground.js` (vector drawing with a cached `Path2D`
-  per feature) is rendered into 512 px world tiles at a power-of-two scale ≥ the screen
-  scale (LOD), 3 tiles per frame, LRU of 48 tiles (~1 MB each); a 1 px border overlaps
-  neighbors so no seams show. While a visible tile is missing the frame draws vectors.
-  Tiles over a chunk that loads or unloads (+30 m) are invalidated. Measured: 0.1 ms of
-  main-thread time per frame vs 0.3–0.5 ms for vectors (Paris fixture).
+  per feature) is rendered into 512 px world tiles at the power-of-two scale nearest the
+  screen scale (LOD, kept until the zoom is 0.2 octave past the midpoint), up to 6 tiles
+  per frame within 5 ms: missing visible tiles, then stale ones, then a one-tile ring
+  around the view. LRU of max(48, 2x visible + ring) tiles (~1 MB each); a 1 px border
+  overlaps neighbors so no seams show. A visible tile still missing shows the matching
+  part of a cached coarser tile (or finer ones), else the background: no vector pass
+  (it cost 36 ms a frame on a 3440x1440 screen at 1.5x). Tiles over a chunk that loads
+  or unloads (+30 m) become stale: shown until rendered again. The frame skips its
+  background fill while the tiles cover the view.
+- **Render resolution** (`core/render-scale.js`, pure; main.js): the canvas pixel ratio
+  (capped at 1.5) times a factor from 1 down to 0.6, lowered by 15 % when frames average
+  1.25x the display's refresh interval (the shortest frame time seen, so a 30 Hz screen
+  is not taken for a slow GPU), raised by 10 % after 5 s of room, never above the scale
+  that was too slow for 30 s. The canvas context is opaque (`alpha: false`). Measured:
+  a full frame at 5160x2160 device px costs ~26 ms of GPU fill for 1.3 ms of JS.
   Tiles are not rendered in a worker: canvas drawing is main-thread here, and the
   gain did not justify it.
 - **Ground content** (`ground.js`): areas, waterways, then roads layer by layer (bridge

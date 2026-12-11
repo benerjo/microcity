@@ -30,6 +30,7 @@ import './world-map.test.js';
 import './props.test.js';
 import './surface.test.js';
 import './street-layout.test.js';
+import './render-scale.test.js';
 import './driver.test.js';
 import './vehicle-contacts.test.js';
 import './traffic.test.js';

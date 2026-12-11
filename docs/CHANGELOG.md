@@ -3,6 +3,18 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## Large screens: frame rate (2026-12-11)
+
+- Reported: 13–20 FPS on a wide screen. Measured on a 3440x1440 view at 1.5x (5160x2160
+  device px): 1.3 ms of JS per frame but ~26 ms in total: the GPU fill of the pixels.
+- Dynamic render resolution (`core/render-scale.js`): the pixel ratio drops by steps
+  (down to 0.6x) when frames come late against the display's refresh, rises back with
+  room. Opaque canvas context; no full-screen background fill under complete tiles.
+- Ground tiles: no vector fallback (a missing tile borrows a cached tile of the next
+  scale), stale tiles kept on screen after a chunk loads, a ring of tiles prefetched,
+  LOD hysteresis, 6 renders per frame. Cold start at 5160x2160: 74 ms per frame before,
+  11 ms after; driving: ~1.5 ms both.
+
 ## Street furniture and road markings (2026-12-11)
 
 - New extracted nodes: `highway=street_lamp|stop|give_way|traffic_signals|crossing`

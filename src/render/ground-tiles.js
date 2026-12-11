@@ -2,9 +2,13 @@
  * Ground layer cache: the static map (areas, roads, barriers, buildings, trees) is
  * pre-rendered into fixed world tiles at a power-of-two scale (level of detail), and
  * each frame only blits the visible tiles. Tiles are rendered within a time budget per
- * frame; a visible tile still missing is drawn as vectors clipped to its square (only
- * that tile, not the whole screen).
- * Tiles overlapping a chunk that loads or unloads are invalidated.
+ * frame: missing visible tiles first, then stale ones, then a ring around the view
+ * (ready before the camera gets there). A visible tile still missing is replaced by a
+ * cached tile of the next coarser or finer scale, else left as background: never a
+ * vector pass over the screen (tens of ms on a large screen).
+ * Tiles overlapping a chunk that loads or unloads become stale: still shown until
+ * rendered again. The scale keeps its level of detail until the zoom moves clearly away
+ * (no flip-flop when the camera zooms with speed).
  */
 
 export const TILE_CONFIG = {
@@ -15,8 +19,13 @@ export const TILE_CONFIG = {
   /** ...but always keep this many times the tiles visible in a frame (big screens). */
   keepVisibleTimes: 2,
   /** Tile renders allowed per frame: at least one, more while within budgetMs. */
-  rendersPerFrame: 3,
-  budgetMs: 4,
+  rendersPerFrame: 6,
+  budgetMs: 5,
+  /** Tiles rendered ahead around the visible ones (once those are done). */
+  prefetchRing: 1,
+  /** Keep the current LOD scale until the ideal one is this far beyond the midpoint
+   * (in powers of two). */
+  lodHysteresis: 0.2,
   /** LOD scales (device px per meter) are powers of two in this range. */
   minScale: 0.5,
   maxScale: 32,
@@ -64,9 +73,42 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
   const tileRect = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   const stats = { tiles: 0, rendered: 0, fallback: false };
 
-  function render(key, scale, tx, ty, sizeM) {
+  let currentScale = 0;
+
+  function pickScale(devicePxPerM) {
+    if (currentScale) {
+      const ideal = Math.log2(Math.max(devicePxPerM, 1e-6));
+      const cur = Math.log2(currentScale);
+      const clampedIdeal = Math.min(Math.log2(config.maxScale), Math.max(Math.log2(config.minScale), ideal));
+      if (Math.abs(clampedIdeal - cur) < 0.5 + config.lodHysteresis) return currentScale;
+    }
+    currentScale = lodScale(devicePxPerM, config);
+    return currentScale;
+  }
+
+  /** A missing tile: the part of a cached coarser tile over it, else finer tiles. */
+  function substitute(ctx, scale, tx, ty, sizeM) {
+    const wx = tx * sizeM, wy = ty * sizeM;
+    const parent = tiles.get(`${scale / 2}:${Math.floor(tx / 2)}:${Math.floor(ty / 2)}`);
+    if (parent) {
+      parent.used = frame;
+      const k = parent.scale;
+      ctx.drawImage(parent.canvas, (wx - parent.x) * k, (wy - parent.y) * k, sizeM * k, sizeM * k, wx, wy, sizeM, sizeM);
+      return;
+    }
+    for (let dy = 0; dy < 2; dy++) {
+      for (let dx = 0; dx < 2; dx++) {
+        const c = tiles.get(`${scale * 2}:${2 * tx + dx}:${2 * ty + dy}`);
+        if (!c) continue;
+        c.used = frame;
+        ctx.drawImage(c.canvas, c.x, c.y, c.sizeM, c.sizeM);
+      }
+    }
+  }
+
+  function render(key, scale, tx, ty, sizeM, old) {
     const px = config.tilePx + 2; // 1 px border on each side overlaps neighbors: no seams
-    const canvas = spare.pop() || createCanvas(px, px);
+    const canvas = old ? old.canvas : spare.pop() || createCanvas(px, px);
     const ctx = canvas.getContext('2d');
     const border = 1 / scale;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -78,7 +120,7 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
     tileRect.maxX = (tx + 1) * sizeM + border;
     tileRect.maxY = (ty + 1) * sizeM + border;
     drawWorld(ctx, tileRect);
-    tiles.set(key, { canvas, scale, x: tileRect.minX, y: tileRect.minY, sizeM: sizeM + 2 * border, used: frame });
+    tiles.set(key, { canvas, scale, x: tileRect.minX, y: tileRect.minY, sizeM: sizeM + 2 * border, used: frame, stale: false });
   }
 
   function evict() {
@@ -99,83 +141,67 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
      * @param {CanvasRenderingContext2D} ctx
      * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect visible world rect
      * @param {number} devicePxPerM current screen scale
-     * @returns {boolean} false if some tile was missing and vectors were drawn instead
+     * @returns {boolean} false if some visible tile was missing or stale
      */
     draw(ctx, rect, devicePxPerM) {
       frame++;
-      const scale = lodScale(devicePxPerM, config);
+      const scale = pickScale(devicePxPerM);
       const sizeM = config.tilePx / scale;
       const { tx0, ty0, tx1, ty1 } = tileRange(rect, sizeM);
-      maxTiles = Math.max(config.maxTiles, (tx1 - tx0 + 1) * (ty1 - ty0 + 1) * config.keepVisibleTimes);
+      const ring = config.prefetchRing;
+      maxTiles = Math.max(config.maxTiles,
+        (tx1 - tx0 + 1 + 2 * ring) * (ty1 - ty0 + 1 + 2 * ring) * config.keepVisibleTimes);
       const end = now() + config.budgetMs;
       let rendered = 0;
-      let complete = true;
-      for (let ty = ty0; ty <= ty1; ty++) {
-        for (let tx = tx0; tx <= tx1; tx++) {
-          const key = `${scale}:${tx}:${ty}`;
-          const tile = tiles.get(key);
-          if (tile) {
-            tile.used = frame;
-          } else if (rendered < config.rendersPerFrame && (rendered === 0 || now() < end)) {
+      // Pass 0: visible tiles missing; 1: visible but stale; 2: the ring around.
+      passes: for (let pass = 0; pass < 3; pass++) {
+        const r = pass === 2 ? ring : 0;
+        for (let ty = ty0 - r; ty <= ty1 + r; ty++) {
+          for (let tx = tx0 - r; tx <= tx1 + r; tx++) {
+            if (pass === 2 && tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1) continue;
+            const key = `${scale}:${tx}:${ty}`;
+            const t = tiles.get(key);
+            if (t) t.used = frame;
+            if (pass === 1 ? !(t && t.stale) : t) continue;
+            if (rendered >= config.rendersPerFrame || (rendered > 0 && now() >= end)) break passes;
             rendered++;
-            render(key, scale, tx, ty, sizeM);
-          } else {
-            complete = false;
+            render(key, scale, tx, ty, sizeM, t);
           }
         }
       }
       stats.rendered = rendered;
-      stats.fallback = !complete;
-      // Missing tiles: one vector pass over their bounding box, clipped to their squares.
-      let mx0 = Infinity, my0 = Infinity, mx1 = -Infinity, my1 = -Infinity;
-      if (!complete) {
-        ctx.save();
-        ctx.beginPath();
-      }
+      let complete = true;
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx++) {
           const t = tiles.get(`${scale}:${tx}:${ty}`);
           if (t) {
             ctx.drawImage(t.canvas, t.x, t.y, t.sizeM, t.sizeM);
+            if (t.stale) complete = false;
             continue;
           }
-          ctx.rect(tx * sizeM, ty * sizeM, sizeM, sizeM);
-          mx0 = Math.min(mx0, tx * sizeM);
-          my0 = Math.min(my0, ty * sizeM);
-          mx1 = Math.max(mx1, (tx + 1) * sizeM);
-          my1 = Math.max(my1, (ty + 1) * sizeM);
+          complete = false;
+          substitute(ctx, scale, tx, ty, sizeM);
         }
       }
-      if (!complete) {
-        ctx.clip();
-        tileRect.minX = Math.max(mx0, rect.minX);
-        tileRect.minY = Math.max(my0, rect.minY);
-        tileRect.maxX = Math.min(mx1, rect.maxX);
-        tileRect.maxY = Math.min(my1, rect.maxY);
-        ctx.fillStyle = background;
-        ctx.fillRect(tileRect.minX, tileRect.minY, tileRect.maxX - tileRect.minX, tileRect.maxY - tileRect.minY);
-        drawWorld(ctx, tileRect);
-        ctx.restore();
-      }
+      stats.fallback = !complete;
       evict();
       stats.tiles = tiles.size;
       return complete;
     },
 
-    /** Drop tiles overlapping a world rect (map data changed there). */
+    /** Map data changed over a world rect: its tiles are stale (shown until redrawn). */
     invalidate(rect) {
-      for (const [key, t] of tiles) {
+      for (const t of tiles.values()) {
         if (t.x <= rect.maxX && t.x + t.sizeM >= rect.minX && t.y <= rect.maxY && t.y + t.sizeM >= rect.minY) {
-          tiles.delete(key);
-          spare.push(t.canvas);
+          t.stale = true;
         }
       }
-      spare.length = Math.min(spare.length, 8);
     },
 
     clear() {
       tiles.clear();
       spare.length = 0;
+      currentScale = 0;
     },
   };
 }

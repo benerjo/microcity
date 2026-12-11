@@ -89,15 +89,22 @@ export function createFrame(deps) {
     if (debug) smooth('update', performance.now() - u0);
   }
 
+  let groundComplete = false;
+
   function render(alpha, frameDt) {
     const r0 = performance.now();
     const viewW = view.w;
     const viewH = view.h;
     const dpr = canvas.width / viewW;
+    state.renderDpr = dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = state.phase === 'menu' ? '#1b1d22' : STYLE.background;
-    ctx.fillRect(0, 0, viewW, viewH);
-    if (state.phase === 'menu') return;
+    // The ground tiles cover the whole view once complete: no need to fill under them
+    // (a full-screen fill is a real cost on large screens).
+    if (state.phase === 'menu' || !groundComplete) {
+      ctx.fillStyle = state.phase === 'menu' ? '#1b1d22' : STYLE.background;
+      ctx.fillRect(0, 0, viewW, viewH);
+    }
+    if (state.phase === 'menu') { groundComplete = false; return; }
 
     const car = state.player;
     if (car) {
@@ -111,7 +118,7 @@ export function createFrame(deps) {
     camera.apply(ctx, viewW, viewH);
     camera.visibleRect(viewW, viewH, 10, rect);
     const g0 = performance.now();
-    groundTiles.draw(ctx, rect, camera.zoom * dpr);
+    groundComplete = groundTiles.draw(ctx, rect, camera.zoom * dpr);
     const g1 = performance.now();
     effects.drawSkids(ctx, rect);
     const races = state.races;
