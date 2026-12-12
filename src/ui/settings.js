@@ -22,12 +22,15 @@ export const SETTINGS_CONFIG = {
 export const SCENERY_OPTIONS = [
   { key: 'streetDetail', label: 'Street detail (manholes, cracks, grass, bays)', ground: true },
   { key: 'parkedCars', label: 'Parked cars', props: ['parked'] },
-  { key: 'terraces', label: 'Café terraces' },
+  { key: 'terraces', label: 'Café terraces', props: ['cafe_table', 'cafe_chair'] },
   { key: 'windTrees', label: 'Trees in the wind' },
   { key: 'birds', label: 'Pigeons' },
   { key: 'surf', label: 'Surf on the coast' },
   { key: 'roofDetail', label: 'Roof detail (ridges, domes, solar heaters)' },
   { key: 'powerLines', label: 'Power lines', ground: true, props: ['power_tower', 'power_pole'] },
+  { key: 'energy', label: 'Substations and solar farms', ground: true },
+  { key: 'boats', label: 'Boats in the marinas' },
+  { key: 'signs', label: 'Name signs on shops, hotels and churches' },
 ];
 
 /** @returns {Record<string, boolean>} every scenery option on */

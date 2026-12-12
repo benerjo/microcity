@@ -204,3 +204,23 @@ test('props: a power pylon is a wall at any speed', () => {
     assert(c.vx < 0, `the car bounces back at ${speed} m/s: ${c.vx.toFixed(1)}`);
   }
 });
+
+test('props: a car sends café tables, chairs and umbrellas flying', async () => {
+  const { terraceProps } = await import('../src/world/scenery.js');
+  const set = terraceProps([{ id: 't:n1:0', x: 0, y: 0, angle: 0, umbrella: '#c8463c', table: '#e8e2d4' }]);
+  assertEqual(set.length, 5, 'a table and four chairs');
+  assertEqual(set[0].umbrella, '#c8463c', 'the umbrella goes with the table');
+  const props = createProps();
+  props.sync([], [], set);
+  assertEqual(props.list.length, 5);
+  const c = car(-4, 0, 15);
+  run(props, [c], 0.5);
+  const table = props.list.find((p) => p.cls === 'cafe_table');
+  assert(table.loose && Math.hypot(table.vx, table.vy) > 8, `table thrown: ${table.vx}`);
+  assert(props.list.filter((p) => p.cls === 'cafe_chair' && p.loose).length >= 2, 'chairs in the way thrown too');
+  assert(c.vx > 13.5, `the car barely slows: ${c.vx}`);
+  const excluded = createProps();
+  excluded.exclude(new Set(['cafe_table', 'cafe_chair']));
+  excluded.sync([], [], terraceProps([{ id: 't:n2:0', x: 0, y: 0, angle: 0, umbrella: '', table: '#fff' }]));
+  assertEqual(excluded.list.length, 0, 'terraces off: none');
+});

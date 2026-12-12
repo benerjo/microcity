@@ -6,12 +6,14 @@
  *   on its side once knocked over;
  * - bollards: a metal post with a light cap, a wider concrete one, or a striped one;
  *   lying on the ground once broken off;
- * - parked cars (world/scenery.js), drawn like the traffic (sprites.js).
+ * - parked cars (world/scenery.js), drawn like the traffic (sprites.js);
+ * - café tables and chairs (terraces-render.js; the umbrellas are drawn above the cars).
  * The OSM `colour` paints them when it is set, else the material. A thrown prop grows
  * with its height and casts a shadow. Called with the camera transform applied (meters).
  */
 
 import { drawVehicle } from './sprites.js';
+import { drawTerraceProp } from './terraces-render.js';
 
 export const PROP_STYLE = {
   /** Colours for OSM colour names. */
@@ -82,6 +84,7 @@ export function drawProps(ctx, props, alpha, rect, airborne = false, style = PRO
     const z = b.prevZ + (b.z - b.prevZ) * alpha;
     const angle = b.prevAngle + (b.angle - b.prevAngle) * alpha;
     if (b.cls === 'parked') { drawParked(ctx, b, x, y, angle); continue; }
+    if (b.cls === 'cafe_table' || b.cls === 'cafe_chair') { drawTerrace(ctx, b, x, y, z, angle, style); continue; }
     const look = lookOf(b, style);
     // A knocked-over bin or bollard lies on its side: longer than it is wide.
     const lying = b.loose && b.cls !== 'bench';
@@ -105,6 +108,23 @@ export function drawProps(ctx, props, alpha, rect, airborne = false, style = PRO
     else drawBollard(ctx, look, W, style);
     ctx.restore();
   }
+}
+
+/** A café table or chair, with its shadow while it flies. */
+function drawTerrace(ctx, b, x, y, z, angle, style) {
+  ctx.save();
+  if (z > 0.05) {
+    ctx.fillStyle = style.shadow;
+    ctx.beginPath();
+    ctx.arc(x + z * 0.35, y + z * 0.5, b.halfLength, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const g = 1 + z * style.growPerM;
+  if (g !== 1) ctx.scale(g, g);
+  drawTerraceProp(ctx, b);
+  ctx.restore();
 }
 
 const parkedPose = { x: 0, y: 0, angle: 0 };

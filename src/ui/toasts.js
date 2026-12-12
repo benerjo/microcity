@@ -42,6 +42,11 @@ export function createToasts(el, config = TOAST_CONFIG) {
       const tt = t;
       t.timer = setTimeout(() => drop(tt), seconds * 1000);
     },
+    /** Take one notice away now (an offer accepted). @param {string} text */
+    dismiss(text) {
+      const t = shown.find((s) => s.text === text);
+      if (t) drop(t);
+    },
     clear() {
       while (shown.length) drop(shown[0]);
     },

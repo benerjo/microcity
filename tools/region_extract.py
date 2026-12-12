@@ -37,17 +37,20 @@ CHUNK_E7 = 50000  # 0.005 deg in 1e-7 deg units
 WAY_KEYS = ("highway", "building", "natural", "landuse", "leisure", "waterway", "railway", "barrier")
 
 
-# Overhead power lines (render/power-render.js) and police station grounds (M18).
-WANTED_POWER_WAYS = ("line", "minor_line")
+# Overhead power lines (render/power-render.js), police station grounds (M18),
+# substations and solar farms (M19, render/energy-render.js).
+WANTED_POWER_WAYS = ("line", "minor_line", "substation", "generator", "plant")
+# Piers and breakwaters: the boats moor along them (M19).
+WANTED_MAN_MADE_WAYS = ("pier", "breakwater")
 
 
 def wanted_way(tags):
     return (any(k in tags for k in WAY_KEYS) or tags.get("amenity") in ("parking", "police")
-            or tags.get("power") in WANTED_POWER_WAYS)
+            or tags.get("power") in WANTED_POWER_WAYS or tags.get("man_made") in WANTED_MAN_MADE_WAYS)
 
 
 def wanted_relation(tags):
-    return "building" in tags or tags.get("natural") == "water"
+    return "building" in tags or tags.get("natural") == "water" or tags.get("leisure") == "marina"
 
 
 # Point props the game moves or collides with (amenity points are kept already).
@@ -302,10 +305,14 @@ def _pass_ways(job):
             pts = [_coord(r) for r in refs]
             if not pts or any(p is None for p in pts):
                 continue
+            touched = set()
             if is_coast:
                 coast.append((wid, refs, pts))
-                continue
-            touched = set()
+                if wid not in member_ways:
+                    continue
+                # Also the edge of a kept relation (a marina along the shore): written
+                # untagged as a member, the coastline itself comes from `coast`.
+                tags = {}
             for i in range(len(pts) - 1):
                 segment_chunks(*pts[i], *pts[i + 1], touched)
             if len(pts) == 1:

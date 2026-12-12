@@ -14,6 +14,8 @@ import { drawMarkings } from './markings-render.js';
 import { drawRoadDetail, drawAreaTexture, drawBays } from './ground-detail.js';
 import { cachedScenery, SCENERY_CONFIG } from '../world/scenery.js';
 import { drawPowerShadows } from './power-render.js';
+import { drawEnergy } from './energy-render.js';
+import { drawPiers } from './boats-render.js';
 
 export const STYLE = {
   background: '#77736b',
@@ -296,7 +298,7 @@ const visible = (b, r, pad = 0) =>
  * @param {ReturnType<import('../world/world.js').createWorld>} world
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect visible world rect
  * @param {{ showPois?: boolean, scenery?: Record<string, boolean> }} [opts] scenery: the
- *   player's options (ui/settings.js), streetDetail and powerLines are baked here
+ *   player's options (ui/settings.js), streetDetail, powerLines and energy are baked here
  * @returns {number} number of features drawn
  */
 export function drawGround(ctx, world, rect, opts = {}) {
@@ -317,8 +319,11 @@ export function drawGround(ctx, world, rect, opts = {}) {
     }
   }
 
+  // Substation yards and solar farms (energy-render.js).
+  if (opts.scenery?.energy !== false) drawn += drawEnergy(ctx, areas, rect);
+
   // Car park bays (world/scenery.js), on the car park areas.
-  const bays = cachedScenery(world.list('points'), world.list('roads'), areas).bays;
+  const bays = cachedScenery(world.list('points'), world.list('roads'), areas, world.list('buildings')).bays;
   if (detail && bays.length) drawBays(ctx, bays, rect, SCENERY_CONFIG.bayW, SCENERY_CONFIG.bayD);
 
   const lines = world.list('lines');
@@ -329,6 +334,8 @@ export function drawGround(ctx, world, rect, opts = {}) {
     ctx.stroke(linePath(f));
     drawn++;
   }
+  // Piers and breakwaters over the water (boats-render.js).
+  drawn += drawPiers(ctx, lines, areas, rect);
 
   // Roads layer by layer (lists are sorted by layer): bridges and footbridges are drawn
   // with their shadow over what passes below them.
@@ -348,7 +355,7 @@ export function drawGround(ctx, world, rect, opts = {}) {
   ctx.setLineDash([]);
 
   for (const f of lines) {
-    if (f.cls === 'waterway' || f.cls === 'coastline' || f.cls === 'barrier' || f.cls === 'power' || !visible(f.bbox, rect, f.width)) continue;
+    if (f.cls === 'waterway' || f.cls === 'coastline' || f.cls === 'barrier' || f.cls === 'power' || f.cls === 'pier' || !visible(f.bbox, rect, f.width)) continue;
     ctx.strokeStyle = f.cls === 'rail' ? STYLE.rail : f.cls === 'tree_row' ? STYLE.treeRow : STYLE.barrier;
     ctx.lineWidth = f.width;
     ctx.stroke(linePath(f));

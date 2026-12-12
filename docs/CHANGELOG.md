@@ -3,6 +3,33 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M19 — A livelier world, part 3: harbours, energy, signs, police (2026-12-12)
+
+- Extract: substations, power generators and plants, piers and breakwaters, marina
+  relations (with their coastline edges, so Limassol and Larnaca marinas close). Region
+  rebuilt: 336.9 MB of chunks (unchanged format).
+- Boats moored stern-to along the marina piers, on the water only, rocking on the swell
+  (Limassol Marina: 28); piers and breakwaters drawn as decks.
+- Substations as fenced gravel yards with transformers (the small ones mapped as
+  buildings stay buildings); solar farms as rows of whole panels facing south (a panel
+  cut by the farm's edge is left out, not clipped).
+- Name signs on the roofs of named shops, hotels, churches and police stations.
+- Café terraces: tables, chairs and umbrellas are props now, sent flying by any car
+  (the umbrella goes with its table, folded once knocked over); in the fixture a car
+  at 50 km/h threw 4 tables and 16 chairs up to 11 m.
+- Two police cars parked in front of each police station (building, grounds or point);
+  the tow never lands on a parked car.
+- After a release in free driving: G = tow to your nearest garage ($150 + $10/km, at
+  most $500, offered 10 s, only when affordable). The police roof colour was already in
+  M17.
+- Three new scenery options: substations and solar farms, boats, name signs (on by
+  default). 279 tests.
+- Checked: in Cyprus (save backed up and restored, identical) Limassol Marina boats and
+  signs, Kolossi substation, a solar farm by Ypsonas, police cars at Limassol central
+  police; in the fixture a forced bust then G (−$155, car at the Marais garage, offer
+  toast gone). No console errors.
+- Left for M19b: day / night, kerb parking, market stalls, more boats, breakaway poles.
+
 ## M18 — Busted: taken to the police station (2026-12-12)
 
 - `tools/region_stations.py` → `stations.json`: 117 `amenity=police` features → 90

@@ -22,6 +22,8 @@ export const BINDINGS = {
   recover: ['KeyB'],
   pause: ['Escape', 'KeyP'],
   map: ['KeyM'],
+  /** Accept the tow to your garage offered after an arrest (ui/arrest-controls.js). */
+  tow: ['KeyG'],
 };
 
 /** Actions the player may rebind (pause menu), with their names. The others (Enter, R,

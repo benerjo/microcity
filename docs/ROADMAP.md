@@ -17,23 +17,17 @@ skills (`RIVAL_CONFIG.tierSkill`) and the medal factors before the release.
       visited (decide first: the versioned folders and the 331 MB of map data make a
       full offline copy unreasonable; replay of visited areas only)
 
-## M19 — A livelier world, part 3
+## M19b — A livelier world, part 4
 Each new part gets its own option in pause menu > Scenery (`SCENERY_OPTIONS`), on by
 default, so modest computers can turn it off.
-- [ ] Left from M18: on the release card, G = tow to your garage ($150 + $10/km, at
-      most $500, hidden when unaffordable); parked police cars at the stations; a
-      blue-grey roof on police buildings
-- [ ] Left from M16-M17: market stalls, washing lines, flags, boats in the marinas and
-      along the coast, kerb ramps, parked cars along the kerbs where OSM maps
-      `parking:lane` or `parking:both` (they narrow the street: check the race routes
-      and the AI); day / night with street lamps lit and lit windows
-- [ ] Power: substations (`power=substation`, 158 ways) as fenced yards; solar farms
-      (1,634 `power=generator` ways, 523 `power=plant`: check `generator:source`) as rows
-      of panels; poles that break away like the lamps
-- [ ] Buildings: signs with the name on shops, hotels and churches (`name` is already
-      kept on buildings by classify.js)
-- [ ] Trains and trams: **not available in the data** (no tram, only 2 `railway=rail`
-      ways; the rest is the old Cyprus Government Railway, closed in 1951). Revisit only
-      if Geofabrik data gains such lines
+- [ ] Day / night with street lamps lit and lit windows
+- [ ] Parked cars along the kerbs where OSM maps `parking:lane` / `parking:both` (only
+      292 ways in Cyprus; they narrow the street: check the race routes and the AI)
+- [ ] Market stalls (`amenity=marketplace`: 22 areas, 32 points), kerb ramps; boats
+      along the open coast (beaches, fishing shelters) and on more piers; power poles
+      that break away like the lamps
+- [ ] Not in the data: washing lines; flags (no `man_made=flagpole` kept: check the
+      count before adding it); trains and trams (2 `railway=rail` ways; the old Cyprus
+      Government Railway closed in 1951)
 - [ ] Frame time with the full scenery on real hardware in central Limassol (60 FPS),
       with M15b's performance check

@@ -14,11 +14,13 @@ import { drawFurniture } from '../render/furniture-render.js';
 import { drawTerraceFloor, drawUmbrellas } from '../render/terraces-render.js';
 import { drawBirds } from '../render/birds-render.js';
 import { drawShore } from '../render/shore.js';
-import { cachedScenery } from '../world/scenery.js';
 import { createSurfaceTracker, SURFACES } from '../world/surface.js';
 import { drawVehicle } from '../render/sprites.js';
 import { drawChunkGrid, drawDebugText, drawCollisionDebug, debugLines } from '../render/debug.js';
 import { drawWaypointArrow } from '../render/map-render.js';
+import { drawBoats } from '../render/boats-render.js';
+import { cachedBoats } from '../world/boats.js';
+import { drawSigns } from '../render/signs-render.js';
 
 const NO_CARS = [];
 
@@ -85,6 +87,7 @@ export function createFrame(deps) {
     if (state.phase !== 'menu' && !pause.open && !careerControls.paused && !mapScreen.open) {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
       if (state.player) arrestControls.update(dt); // busted: fade, tow, release (M18)
+      if (arrestControls.towOffered && input.actionPressed('tow')) arrestControls.acceptTow(); // paid tow to a garage
       if (state.player && !arrestControls.frozen) {
         // Grip of what the wheels are on, before the car moves.
         surface.update(surfaceLists(), state.player, dt);
@@ -148,14 +151,14 @@ export function createFrame(deps) {
     // The player's scenery options (pause menu): each part of the world's life on or off.
     const sc = settings.scenery;
     if (sc.surf) drawShore(ctx, state.world.list('lines'), rect, performance.now() / 1000);
+    if (sc.boats) drawBoats(ctx, cachedBoats(state.world.list('areas'), state.world.list('lines')), rect, performance.now() / 1000);
     effects.drawSkids(ctx, rect);
     const races = state.races;
     const now = performance.now() / 1000;
     raceControls.drawWorld(ctx, races, rect, now);
     if (races?.mode === 'free') careerControls.drawWorld(ctx, rect);
     const world = state.world;
-    const scenery = cachedScenery(world.list('points'), world.list('roads'), world.list('areas'));
-    if (sc.terraces) drawTerraceFloor(ctx, scenery.terraces, rect);
+    if (sc.terraces && state.props) drawTerraceFloor(ctx, state.props.list, rect);
     if (state.props) drawProps(ctx, state.props.list, alpha, rect);
     if (sc.birds && state.birds) drawBirds(ctx, state.birds.birds, alpha, rect, false);
     // Below the decks, the decks of bridges again (over what passes under), on the decks.
@@ -176,9 +179,10 @@ export function createFrame(deps) {
     const b0 = performance.now();
     // Tree crowns over the cars (their shadows are in the ground tiles), under the buildings.
     drawTreeCrowns(ctx, state.world.list('points'), rect, sc.windTrees ? now : 0);
-    if (sc.terraces) drawUmbrellas(ctx, scenery.terraces, rect);
+    if (sc.terraces && state.props) drawUmbrellas(ctx, state.props.list, alpha, rect);
     state.buildingsDrawn = drawBuildings(ctx, state.world.list('buildings'), rect, camera.x, camera.y, sc.roofDetail);
     if (sc.powerLines) drawPower(ctx, state.world.list('lines'), rect, camera.x, camera.y); // cables over the roofs
+    if (sc.signs) drawSigns(ctx, state.world.list('buildings'), rect, camera.zoom);
     if (sc.birds && state.birds) drawBirds(ctx, state.birds.birds, alpha, rect, true); // over the roofs
     const b1 = performance.now();
     if (debug) {

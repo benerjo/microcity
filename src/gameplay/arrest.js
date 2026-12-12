@@ -25,7 +25,21 @@ export const ARREST_CONFIG = {
   tries: 3,
   /** The car lands on a road within this distance of the station (m). */
   roadM: 150,
+  /** After a release in free driving: G tows the car to the nearest garage the player
+   * owns, offered this long (s), for base + perKm, at most max ($). */
+  towOfferS: 10,
+  towBase: 150,
+  towPerKm: 10,
+  towMax: 500,
 };
+
+/**
+ * Price of a tow over `meters` (straight line).
+ * @param {number} meters @param {typeof ARREST_CONFIG} [config] @returns {number} dollars
+ */
+export function towFee(meters, config = ARREST_CONFIG) {
+  return Math.min(config.towMax, Math.round(config.towBase + (config.towPerKm * meters) / 1000));
+}
 
 /** Stations of the fixtures (no stations.json): [[lat, lon, name], ...] by map key. */
 export const FIXTURE_STATIONS = {

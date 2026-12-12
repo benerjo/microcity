@@ -241,6 +241,17 @@ export function createCareer(storage = globalThis.localStorage || null, properti
     },
 
     /** Pay the entry fee of a race being started. */
+    /**
+     * Pay for a service (a tow): never a debt.
+     * @param {number} amount @returns {string} '' when paid, else why not
+     */
+    pay(amount) {
+      if (amount > data.money) return `Not enough money (${amount} needed)`;
+      data.money -= amount;
+      save();
+      return '';
+    },
+
     payEntry(def) {
       const fee = this.feeFor(def);
       data.money -= fee;

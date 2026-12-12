@@ -3,16 +3,19 @@
  * overlay with its card, and the tow to the nearest police station (loader.travel: the
  * station's area is loaded, the car lands on a ground road near it, facing back towards
  * where it was caught when the road is two-way). Fallbacks: the next stations, the
- * nearest garage the player owns, then the place of the arrest.
+ * nearest garage the player owns, then the place of the arrest. Released in free
+ * driving, the player is offered for a few seconds a paid tow (G) to their nearest
+ * garage, when they can afford it.
  */
-import { createArrest, nearestStations, ARREST_CONFIG } from '../gameplay/arrest.js';
+import { createArrest, nearestStations, towFee, ARREST_CONFIG } from '../gameplay/arrest.js';
 import { formatMoney } from '../gameplay/economy.js';
 
 /**
- * @param {{ el: HTMLElement, state: any, loader: any, careerControls: any,
- *   toast: (text: string, s?: number, cls?: string) => void, config?: typeof ARREST_CONFIG }} deps
+ * @param {{ el: HTMLElement, state: any, loader: any, careerControls: any, career: any,
+ *   toast: (text: string, s?: number, cls?: string) => void, dismiss?: (text: string) => void,
+ *   config?: typeof ARREST_CONFIG }} deps
  */
-export function createArrestControls({ el, state, loader, careerControls, toast, config = ARREST_CONFIG }) {
+export function createArrestControls({ el, state, loader, careerControls, career, toast, dismiss = () => {}, config = ARREST_CONFIG }) {
   const arrest = createArrest(config);
   const text = /** @type {HTMLElement} */ (el.querySelector('p'));
   /** @type {Promise<any[]> | null} */
@@ -23,6 +26,9 @@ export function createArrestControls({ el, state, loader, careerControls, toast,
   /** Bumped by each tow: a late answer of an older one is ignored. */
   let towId = 0;
   let shownFade = -1;
+  /** The tow to a garage on offer after a release: { name, lat, lon, fee, left } or null. */
+  let offer = null;
+  let towing = false;
   /** Stations in world meters for the maps, cached per projection. */
   let world = [];
   let worldOf = null;
@@ -79,6 +85,45 @@ export function createArrestControls({ el, state, loader, careerControls, toast,
     if (r?.busted) r.releasedAt = arrest.place;
   }
 
+  /** Released in free driving: offer the tow to the nearest garage the player owns. */
+  function offerTow() {
+    offer = null;
+    if (state.races?.mode === 'racing' || !state.player) return;
+    const g = state.projection.toGeo(state.player.x, state.player.y);
+    const kx = 111320 * Math.cos((g.lat * Math.PI) / 180);
+    let best = null;
+    for (const h of careerControls.homes()) {
+      const d = Math.hypot((h.lon - g.lon) * kx, (h.lat - g.lat) * 111320);
+      if (!best || d < best.d) best = { name: h.label, lat: h.lat, lon: h.lon, d };
+    }
+    if (!best || best.d < 300) return;
+    const fee = towFee(best.d, config);
+    if (career.money < fee) return;
+    offer = { ...best, fee, left: config.towOfferS, text: `Press G: tow to ${best.name} · ${formatMoney(fee)}` };
+    toast(offer.text, config.towOfferS);
+  }
+
+  async function acceptTow() {
+    const o = offer;
+    offer = null;
+    if (!o || towing || state.life?.wanted.stars) return;
+    dismiss(o.text);
+    const why = career.pay(o.fee);
+    if (why) { toast(why, 2, 'bad'); return; }
+    towing = true;
+    try {
+      const fail = await loader.travel(o.lat, o.lon, { maxRoadM: 250, status: 'Towing…' });
+      if (fail) {
+        career.pay(-o.fee); // refunded
+        toast(`No tow: ${fail}`, 3, 'bad');
+      } else {
+        toast(`Towed to ${o.name}`, 3, 'good');
+      }
+    } finally {
+      towing = false;
+    }
+  }
+
   function render() {
     const fade = arrest.fade;
     if (fade === shownFade) return;
@@ -115,7 +160,9 @@ export function createArrestControls({ el, state, loader, careerControls, toast,
       else if (ev === 'released') {
         const fine = arrest.fine ? ` · fine ${formatMoney(arrest.fine)} paid` : '';
         toast(arrest.place ? `Released from ${arrest.place}${fine}` : `Released${fine}`, 4, 'warn');
+        offerTow();
       }
+      if (offer && (offer.left -= dt) <= 0) offer = null;
       render();
     },
 
@@ -133,8 +180,15 @@ export function createArrestControls({ el, state, loader, careerControls, toast,
       return world;
     },
 
+    /** A tow to a garage is on offer (G). */
+    get towOffered() { return !!offer; },
+    /** G pressed: pay and tow the car to the offered garage. */
+    acceptTow,
+
     /** Back to the menu: the sequence is dropped. */
     clear() {
+      if (offer) dismiss(offer.text);
+      offer = null;
       towId++;
       arrest.clear();
       render();

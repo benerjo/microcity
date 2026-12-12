@@ -32,6 +32,7 @@ import './birds.test.js';
 import './roof-look.test.js';
 import './explored.test.js';
 import './arrest.test.js';
+import './harbour-energy.test.js';
 import './route-turns.test.js';
 import './race-session.test.js';
 import './tour.test.js';

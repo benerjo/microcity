@@ -247,8 +247,11 @@ export function createLoader({ state, config, map, careerControls, camera, groun
       const p = state.projection.toWorld(lat, lon);
       const t = car.tuning;
       const obstacles = state.world.obstacles;
+      // Not on a parked car (police cars wait in front of the stations).
+      const props = state.props?.list || [];
+      const clearOfProps = (x, y) => !props.some((q) => q.cls === 'parked' && Math.hypot(q.x - x, q.y - y) < t.length / 2 + q.halfLength + 0.5);
       const spot = findRoadSpawn(state.world.list('roads'), p.x, p.y,
-        (x, y, a) => Math.hypot(x - p.x, y - p.y) <= maxRoadM
+        (x, y, a) => Math.hypot(x - p.x, y - p.y) <= maxRoadM && clearOfProps(x, y)
           && !boxHitsGrid(obstacles, x, y, a, t.length / 2 + 0.3, t.width / 2 + 0.3), { groundOnly });
       if (!spot) return 'No road to land on there';
       let angle = spot.angle;

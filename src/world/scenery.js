@@ -4,7 +4,10 @@
  *   restaurants and bars (`outdoor_seating`, or untagged ones by a seeded chance);
  * - parked cars in surface car parks (`amenity=parking`): back-to-back rows of bays
  *   along the car park's longest side, about half of them taken, never on the lanes
- *   that cross it. They are props a car can push (world/props.js, kind `parked`).
+ *   that cross it. They are props a car can push (world/props.js, kind `parked`);
+ * - police cars parked at the kerb in front of police stations (buildings used as
+ *   `police`), also `parked` props.
+ * Terrace tables and chairs are props too (`cafe_table`, `cafe_chair`: `terraceProps`).
  * Seeded by OSM ids: the same place always looks the same. Recomputed when the world
  * lists change (`cachedScenery`).
  */
@@ -35,7 +38,13 @@ export const SCENERY_CONFIG = {
   paints: ['red', 'blue', 'green', 'black', 'white', 'grey', 'grey', 'white', 'black', 'yellow', 'purple'],
   types: ['compact', 'compact', 'sedan', 'sedan', 'compact', 'van'],
   /** Body size per type (m): length, width (as sprites.js and vehicle-physics.js). */
-  sizes: { compact: [4.2, 1.8], sedan: [4.6, 1.85], van: [5.2, 2.1] },
+  sizes: { compact: [4.2, 1.8], sedan: [4.6, 1.85], van: [5.2, 2.1], police: [4.6, 1.85] },
+  /** Police cars in front of a station: how many, the road within reach (m), the gap
+   * between two cars along the kerb (m). */
+  policeCars: 2,
+  policeReachM: 40,
+  policeGapM: 1.2,
+  policeMergeM: 80,
 };
 
 const rand01 = (h) => (h % 10007) / 10007;
@@ -98,6 +107,26 @@ export function terraces(points, roads, config = SCENERY_CONFIG) {
         umbrella: rand01(hk) < config.umbrellaChance ? umbrella : '', table,
       });
     }
+  }
+  return out;
+}
+
+/** Chairs around a table, in its frame (m). */
+const CHAIRS = [[0, -0.68], [0, 0.68], [-0.68, 0], [0.68, 0]];
+
+/**
+ * The terraces as props: each table (carrying its umbrella) and its four chairs.
+ * @param {ReturnType<typeof terraces>} list
+ * @returns {{ id: string, cls: 'cafe_table' | 'cafe_chair', x: number, y: number, angle: number, umbrella?: string, table?: string }[]}
+ */
+export function terraceProps(list) {
+  const out = [];
+  for (const t of list) {
+    out.push({ id: t.id, cls: 'cafe_table', x: t.x, y: t.y, angle: t.angle, umbrella: t.umbrella, table: t.table });
+    const c = Math.cos(t.angle), s = Math.sin(t.angle);
+    CHAIRS.forEach(([cx, cy], k) => {
+      out.push({ id: `${t.id}:c${k}`, cls: 'cafe_chair', x: t.x + cx * c - cy * s, y: t.y + cx * s + cy * c, angle: t.angle });
+    });
   }
   return out;
 }
@@ -172,6 +201,59 @@ export function parkedCars(areas, roads, config = SCENERY_CONFIG, bays = null) {
   return out;
 }
 
+/** Police stations: buildings used as `police` and police grounds (their centroid), and
+ * `amenity=police` points, one per place (within `policeMergeM` of an earlier one: dropped). */
+function stationSpots(buildings, points, areas, config) {
+  const spots = [];
+  const near = (x, y) => spots.some((s) => Math.hypot(s.x - x, s.y - y) < config.policeMergeM);
+  for (const b of [...buildings, ...areas]) {
+    if ((b.use !== 'police' && b.cls !== 'police') || (b.layer || 0) !== 0) continue;
+    const ring = b.rings[0];
+    let cx = 0, cy = 0;
+    const n = ring.length / 2;
+    for (let i = 0; i < ring.length; i += 2) { cx += ring[i]; cy += ring[i + 1]; }
+    if (!near(cx / n, cy / n)) spots.push({ id: b.id, x: cx / n, y: cy / n });
+  }
+  for (const p of points) {
+    if (p.cls === 'poi' && p.kind === 'police' && !near(p.x, p.y)) spots.push({ id: p.id, x: p.x, y: p.y });
+  }
+  return spots;
+}
+
+/**
+ * Police cars parked along the kerb of the street in front of each police station.
+ * @param {any[]} buildings @param {any[]} roads @param {any[]} [points] @param {any[]} [areas]
+ * @returns {ReturnType<typeof parkedCars>}
+ */
+export function policeCars(buildings, roads, config = SCENERY_CONFIG, points = [], areas = []) {
+  const out = [];
+  const R = config.policeReachM;
+  const [L, W] = config.sizes.police;
+  for (const b of stationSpots(buildings, points, areas, config)) {
+    const cx = b.x, cy = b.y;
+    let best = null, road = null;
+    for (const r of roads) {
+      if (!r.drivable || r.layer !== 0 || r.bridge || r.tunnel || r.cls === 'motorway' || r.cls === 'trunk') continue;
+      const q = nearestOnRoad(r, cx, cy, R);
+      if (q && q.d2 < R * R && (!best || q.d2 < best.d2)) { best = q; road = r; }
+    }
+    if (!best) continue;
+    // On the carriageway, at the kerb on the station's side.
+    let nx = -best.uy, ny = best.ux;
+    if ((cx - best.qx) * nx + (cy - best.qy) * ny < 0) { nx = -nx; ny = -ny; }
+    const off = Math.max(0, road.width / 2 - W / 2 - 0.2);
+    const angle = Math.atan2(best.uy, best.ux);
+    for (let k = 0; k < config.policeCars; k++) {
+      const s = (k - (config.policeCars - 1) / 2) * (L + config.policeGapM);
+      out.push({
+        id: `pol:${b.id}:${k}`, cls: 'parked', x: best.qx + nx * off + best.ux * s, y: best.qy + ny * off + best.uy * s,
+        angle, color: 'white', type: 'police', halfLength: L / 2, halfWidth: W / 2,
+      });
+    }
+  }
+  return out;
+}
+
 function bayFits(rings, x, y, ux, uy, vx, vy, config) {
   const hu = config.bayW / 2 - 0.2, hv = config.bayD / 2 - 0.2;
   for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -189,21 +271,26 @@ function nearLane(lanes, x, y, clear) {
   return false;
 }
 
-let memo = { points: null, roads: null, areas: null, value: null };
+let memo = { points: null, roads: null, areas: null, buildings: null, value: null };
 
 /**
  * Terraces, parked cars and the props to feed to world/props.js (street furniture and
- * parked cars), recomputed when a world list changes.
+ * parked cars, police cars), recomputed when a world list changes. Every caller passes
+ * the same lists (the memo holds one set).
  * @returns {{ terraces: ReturnType<typeof terraces>, parked: ReturnType<typeof parkedCars>,
  *   bays: { x: number, y: number, angle: number }[], furniture: any[] }}
  */
-export function cachedScenery(points, roads, areas) {
-  if (memo.points !== points || memo.roads !== roads || memo.areas !== areas) {
+export function cachedScenery(points, roads, areas, buildings) {
+  if (memo.points !== points || memo.roads !== roads || memo.areas !== areas || memo.buildings !== buildings) {
     const bays = [];
     const parked = parkedCars(areas, roads, SCENERY_CONFIG, bays);
+    for (const c of policeCars(buildings || [], roads, SCENERY_CONFIG, points, areas)) parked.push(c);
     memo = {
-      points, roads, areas,
-      value: { terraces: terraces(points, roads), parked, bays, furniture: [...cachedStreetLayout(points, roads).furniture, ...parked] },
+      points, roads, areas, buildings,
+      value: (() => {
+        const ts = terraces(points, roads);
+        return { terraces: ts, parked, bays, furniture: [...cachedStreetLayout(points, roads).furniture, ...parked, ...terraceProps(ts)] };
+      })(),
     };
   }
   return memo.value;

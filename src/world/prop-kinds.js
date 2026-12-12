@@ -43,6 +43,18 @@ export const PROP_KINDS = {
     liftPerSpeed: 0, maxLift: 0, spinPerSpeed: 0.04, slideDecel: 7, knocksPeople: true,
     halfLength: 2.1, halfWidth: 0.9,
   },
+  // Café terraces (world/scenery.js): a light table (its umbrella goes with it, folded
+  // once knocked over) and its chairs, sent flying by any car; they catch the air.
+  cafe_table: {
+    mass: 22, breakSpeed: 0.3, kept: 0.985, wall: false, restitution: 0.2,
+    liftPerSpeed: 0.2, maxLift: 5, spinPerSpeed: 0.8, slideDecel: 9, airDrag: 0.9, knocksPeople: false,
+    halfLength: 0.42, halfWidth: 0.42,
+  },
+  cafe_chair: {
+    mass: 5, breakSpeed: 0.2, kept: 0.997, wall: false, restitution: 0.15,
+    liftPerSpeed: 0.25, maxLift: 6, spinPerSpeed: 1.2, slideDecel: 10, airDrag: 1.4, knocksPeople: false,
+    halfLength: 0.21, halfWidth: 0.21,
+  },
   // Set in concrete, never torn off; a car bounces off as off a wall whatever its speed.
   stop_sign: { ...fixed(0.1) },
   signal: { ...fixed(0.16) },

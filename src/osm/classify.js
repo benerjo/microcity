@@ -204,6 +204,18 @@ export function buildingLook(tags) {
   };
 }
 
+/**
+ * Substation yard or solar farm, else ''.
+ * @param {Record<string,string>} tags
+ * @returns {'' | 'substation' | 'solar'}
+ */
+export function energyKind(tags) {
+  if (tags.power === 'substation') return 'substation';
+  if (tags.power !== 'generator' && tags.power !== 'plant') return '';
+  const source = tags['generator:source'] || tags['plant:source'] || '';
+  return source === 'solar' || tags['generator:method'] === 'photovoltaic' ? 'solar' : '';
+}
+
 function layerOf(tags) {
   const l = parseInt(tags.layer, 10);
   return Number.isFinite(l) ? Math.max(-5, Math.min(5, l)) : 0;
@@ -301,6 +313,20 @@ export function classify(tags, type) {
       lit: tags.lit === 'yes' || tags.lit === 'automatic',
       name: tags['name:en'] || tags.name || '',
     };
+  }
+
+  // Energy (render/energy-render.js) and harbours (world/boats.js), before the land use
+  // that may share the way.
+  const energy = energyKind(tags);
+  if (energy) return { group: 'area', cls: energy, layer: 0, surface: '' };
+  if (tags.leisure === 'marina') return { group: 'area', cls: 'marina', layer: 0, surface: '' };
+  // Police station grounds (not a building): police cars park in front (world/scenery.js).
+  if (tags.amenity === 'police') return { group: 'area', cls: 'police', layer: 0, surface: '' };
+  if (tags.man_made === 'pier' || tags.man_made === 'breakwater') {
+    if (tags.area === 'yes' || type === 'relation') {
+      return { group: 'area', cls: 'pier', layer: 0, surface: '' };
+    }
+    if (type === 'way') return { group: 'line', cls: 'pier', kind: tags.man_made, width: parseMeters(tags.width) || (tags.man_made === 'pier' ? 3 : 6) };
   }
 
   for (const [key, values, cls] of AREA_RULES) {

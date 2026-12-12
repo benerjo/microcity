@@ -276,8 +276,8 @@ const pause = createPauseMenu({
 
 const waypoint = createWaypoint();
 // Busted: taken to the nearest police station (M18).
-const arrestControls = createArrestControls({ el: document.getElementById('arrest'), state, loader, careerControls,
-  toast: (t, s, c) => toasts.show(t, s, c) });
+const arrestControls = createArrestControls({ el: document.getElementById('arrest'), state, loader, careerControls, career,
+  toast: (t, s, c) => toasts.show(t, s, c), dismiss: (t) => toasts.dismiss(t) });
 const mapScreen = createMapScreen({
   el: document.getElementById('map-screen'),
   waypoint,

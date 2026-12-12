@@ -46,7 +46,8 @@ garages → unlock harder races elsewhere on the island.
 - A lived-in town: manholes, patches and cracks on the streets, textured grass and sand,
   café terraces with umbrellas in front of cafés and restaurants, car parks full of
   parked cars (a car can shove them), pigeons that take off when a car comes by, surf
-  along the coast.
+  along the coast, boats moored in the marinas, substations and solar farms, police
+  cars in front of the police stations, name signs on shops, hotels and churches.
 - Every part of that life can be turned on or off in the pause menu (Scenery): all on
   by default; a modest computer still runs the game, with a quieter world.
 - Buildings look like what OSM says they are: red tiled roofs on houses, domes on
@@ -141,7 +142,8 @@ garages → unlock harder races elsewhere on the island.
   than the player's money). The screen fades to black ("Arrested — taken to ...") and
   the car, unchanged, is released on a road by the nearest police station (else the
   nearest garage the player owns), facing back the way it came; the police leave the
-  player alone for 10 s. Stations are on the map screen and the minimap.
+  player alone for 10 s. Stations are on the map screen and the minimap. Right after,
+  the player may pay a tow to their nearest garage (`G`, $150 + $10/km, at most $500).
 - A chase can continue after the race; the race finish does not clear the stars, but
   the police cannot bust the player in the 5 s after crossing the line.
 

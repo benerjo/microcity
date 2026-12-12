@@ -502,11 +502,14 @@ including default road widths per `highway` value.
   the world not stepped, at least 1 s and at most 8 s, fade in 0.5 s) and the `#arrest`
   overlay. The tow is `loader.travel` with `groundOnly` (`findRoadSpawn` skips bridges
   and raised roads), 150 m around the station, facing back towards the bust point on a
-  two-way road, `cancelled` once the tow is stale; it tries the 3 nearest stations within
+  two-way road, `cancelled` once the tow is stale, never on a parked car; it tries the 3 nearest stations within
   30 km, then the nearest owned garage, else the car stays. The race result gets
   `releasedAt`; the next `lastPlace` save (150 m moved) makes Continue start there.
   Stations show on the map screen (kind `police`) and the minimap in free driving
-  (`drawPoliceBadge`).
+  (`drawPoliceBadge`). Released in free driving with a garage 300 m away or more, a
+  toast offers `G` (action `tow`): a tow there for $150 + $10/km (at most $500,
+  `towFee`), paid with `career.pay` (refunded when no road is found), offered 10 s and
+  only when affordable; `toasts.dismiss` takes the offer away once taken.
 - Frame step (`gameplay/drive-step.js`): player physics (`entities/player.js`: keys →
   controls, held during a countdown) → race (rivals) → pedestrians, police, wanted →
   traffic (suspended in closed-road races) → all car pairs → crash heat, busted /
@@ -634,9 +637,15 @@ including default road widths per `highway` value.
     along their longest side, 55 % taken, none on the lanes crossing them. Parked cars
     are props (`parked`, 1,150 kg, pushed by any car, `knocksPeople`) fed to
     world/props.js with the street furniture; drawn by props-render.js with sprites.js.
-    Central Limassol: ~800 parked cars, ~400 terrace tables. Decoration only for the
-    terraces: render/terraces-render.js draws tables and chairs under the cars,
-    umbrellas above them.
+    Police cars (M19, `policeCars`): two at the kerb of the street nearest each police
+    station within 40 m (buildings used as `police`, police grounds — area cls `police`
+    —, `amenity=police` points, one per 80 m), also `parked` props.
+    Central Limassol: ~800 parked cars, ~400 terrace tables. Terrace tables and chairs
+    are props too (`terraceProps`: kinds `cafe_table` 22 kg carrying its umbrella,
+    `cafe_chair` 5 kg, light and draggy in the air: any car sends them flying, they do
+    not knock people down); render/terraces-render.js draws them (through
+    props-render.js) under the cars, the umbrellas above them, folded once their table
+    was knocked over. Terraces off: those props are never made.
   - `world/birds.js` (pure) + `render/birds-render.js`: pigeon flocks (4-9) at a quarter
     of the benches and every pedestrian square, alive within 160 m of the player only. A
     car within 11 m faster than 1.5 m/s (or within 4 m) scares them: they fly off away
@@ -646,11 +655,30 @@ including default road widths per `highway` value.
     left): a wash that swells (5 s) and two broken foam lines drifting along the shore.
   - Scenery options (pause menu > Scenery, `SCENERY_OPTIONS` in ui/settings.js, all on
     by default, each saved): street detail, parked cars, café terraces, trees in the
-    wind, pigeons, surf, roof detail, power lines. A modest computer turns some off.
-    Street detail and power line shadows are baked in the ground tiles (main.js clears
+    wind, pigeons, surf, roof detail, power lines, substations and solar farms, boats,
+    name signs. A modest computer turns some off.
+    Street detail, power line shadows and energy are baked in the ground tiles (main.js clears
     the tiles when they change); parked cars and pylons off are props never made
     (`props.exclude(classes)`, from drive-step.js); the others are skipped in frame.js.
     The options object is replaced on every change, so caches compare it by identity.
+  - M19, harbours and energy. Extract: `power=substation|generator|plant` and
+    `man_made=pier|breakwater` ways, `leisure=marina` relations (their coastline
+    members are also written untagged, so the multipolygon closes). Classes:
+    `substation`, `solar` (generator / plant with a solar source; `energyKind`),
+    `marina`, `police` areas; `pier` lines (`kind` pier / breakwater, width 3 / 6 m
+    unless tagged) or areas (`area=yes`).
+    `render/energy-render.js` (tiles, option `energy`): gravel yards inside a dashed
+    fence with seeded rows of transformers; solar rows east-west (2 m x 2.4 m panels,
+    rows every 4.2 m), whole panels only (`solarPanels`: four corners inside the farm,
+    computed once per farm), only those in the tile. `render/boats-render.js`:
+    `drawPiers` (tiles, always) and `drawBoats` (frame, option `boats`, under the cars,
+    rocking ±2° on a 4.5 s swell). `world/boats.js` (pure, `cachedBoats`): berths along
+    both sides of the piers within 60 m of a marina, stern to the pier, 80 % taken,
+    only where bow and stern are on sea or water; sail / motor / yacht / dinghy sizes,
+    seeded by the pier. Central Limassol Marina: 28 boats.
+    `render/signs-render.js` (frame, option `signs`, over the roofs): a plate with the
+    name on named buildings that have a `use` (shops, hotels, churches, police...), 8 m
+    across or more, shrunk to fit, from 5 px/m of zoom.
 - **Effects** (`effects.js`): fixed pools, updated in the simulation step: skid segments
   ring buffer (2000, fade over 25 s, 4 alpha buckets), smoke and spark particles, screen
   shake (view offset only, the camera state is untouched).
