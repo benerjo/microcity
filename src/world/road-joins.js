@@ -10,10 +10,18 @@
  *   no wider than the road it joins (a round line cap is as wide as its own road: a
  *   7 m side street ending on a 6.4 m road bulged out on the far side); a dead end gets
  *   its full round end.
+ * - narrowed ends: a way ending on a narrower road at a junction (a 9 m two-lane entry
+ *   on a 6 m roundabout ring) would stick its square end out across that road, into a
+ *   roundabout's island: its last metres narrow to the road it joins (a taper again)
+ *   and the way is drawn short of them (`trimmed`);
+ * - roundabout islands: a kerbed island inside every round or oval ring (osm/
+ *   roundabouts.js), grass, or a white dome on a mini roundabout; drawn over the ring's
+ *   inner edge so nothing pokes into it.
  * Junctions are the nodes shared by 3+ arms (see street-layout.js nodeIndex).
  */
 import { offsetPolyline } from '../core/geometry.js';
 import { nodeIndex, crossHalfWidth, arcLengths, subPolyline, keptIntervals } from './street-layout.js';
+import { ringGroups, ringCircle, ROUNDABOUT_CONFIG } from '../osm/roundabouts.js';
 
 export const JOIN_CONFIG = {
   /** Lane markings stop this far beyond the crossing road's edge (m). */
@@ -31,6 +39,13 @@ export const JOIN_CONFIG = {
   /** Two way ends continue each other when their directions from the node are this
    * close to opposite (rad). */
   straightRad: 0.6,
+  /** Narrowed ends: at most this share of the way's length at each end. */
+  trimShare: 0.4,
+  /** Islands smaller than this radius are not drawn (m); below `miniR` a white dome. */
+  minIslandR: 0.8,
+  miniR: 2.5,
+  /** Kerb around an island (m). */
+  islandKerbM: 0.45,
 };
 
 const drivable = (r) => r.drivable && !r.tunnel;
@@ -44,15 +59,19 @@ export const capped = (r) => r.drivable && !r.tunnel && (r.layer || 0) === 0 && 
  *   tapers: { points: Float32Array, half: Float32Array, sidewalk: boolean, layer: number,
  *             bbox: { minX: number, minY: number, maxX: number, maxY: number } }[],
  *   caps: { x: number, y: number, r: number, sidewalk: boolean }[],
+ *   trimmed: Map<any, Float32Array>,
+ *   islands: { x: number, y: number, r: number, mini: boolean, outline: Float32Array, inner: Float32Array }[],
  * }} markings: per road with 2+ lanes, the polylines between its lanes;
  *   tapers: a centreline from the node into the narrow way and the half width at each vertex;
- *   caps: the end discs of the `capped` roads
+ *   caps: the end discs of the `capped` roads; trimmed: the polyline to draw instead of
+ *   the way's own where its ends narrow; islands: roundabout islands
  */
 export function roadJoins(roads, config = JOIN_CONFIG) {
   const index = nodeIndex(roads);
   const markings = new Map();
   const tapers = [];
   const caps = [];
+  const trimmed = new Map();
 
   for (const r of roads) {
     if (!capped(r)) continue;
@@ -106,17 +125,78 @@ export function roadJoins(roads, config = JOIN_CONFIG) {
         const A = ends[u], B = ends[v];
         if (used.has(A) || used.has(B) || A.dx * B.dx + A.dy * B.dy > cosStraight) continue;
         if (Math.abs(A.a.road.width - B.a.road.width) < config.taperMinDiffM) continue;
+        // An arm entering a roundabout does not continue the ring.
+        if (!!A.a.road.roundabout !== !!B.a.road.roundabout) continue;
         used.add(A); used.add(B);
         const [wide, narrow] = A.a.road.width > B.a.road.width ? [A.a, B.a] : [B.a, A.a];
-        tapers.push(taper(narrow, wide.road.width, config, wide.road.sidewalk && narrow.road.sidewalk));
+        tapers.push(taper(narrow, wide.road.width, config, wide.road.sidewalk && narrow.road.sidewalk).t);
       }
     }
+    // Ends left on a narrower road at a junction narrow down to it.
+    if (e.arms < 3) continue;
+    for (const A of ends) {
+      if (used.has(A)) continue;
+      const r = A.a.road, other = crossHalfWidth(e, r);
+      if (other <= 0 || r.width / 2 - other < config.taperMinDiffM / 2 || !capped(r)) continue;
+      const { t, len } = taper(A.a, other * 2, config, !!r.sidewalk, config.trimShare);
+      tapers.push(t);
+      const cut = trimmed.get(r) || [0, 0];
+      cut[A.a.i === 0 ? 0 : 1] = len;
+      trimmed.set(r, cut);
+    }
   }
-  return { markings, tapers, caps };
+  const trimmedPoints = new Map();
+  for (const [r, [a, b]] of trimmed) {
+    const s = arcLengths(r.points), L = s[s.length - 1];
+    if (L - a - b > 0.05) trimmedPoints.set(r, subPolyline(r.points, s, a, L - b));
+  }
+  return { markings, tapers, caps, trimmed: trimmedPoints, islands: islands(roads, config) };
 }
 
-/** Centreline from the node into the narrow way, half width from wide to narrow. */
-function taper(narrow, wideW, config, sidewalk) {
+/**
+ * Roundabout islands: the inner edge of round or oval rings of ground-level roads
+ * (osm/roundabouts.js), as an outline (the ring's vertices by angle, pulled towards the
+ * centre by the ring's half width) and the same pulled in by the kerb.
+ */
+function islands(roads, config) {
+  const out = [];
+  for (const ways of ringGroups(roads.filter((r) => capped(r) && r.roundabout))) {
+    const xs = [], ys = [];
+    let half = 0;
+    for (const r of ways) {
+      half = Math.max(half, r.width / 2);
+      for (let k = 0; k < r.points.length; k += 2) { xs.push(r.points[k]); ys.push(r.points[k + 1]); }
+    }
+    const c = ringCircle(xs, ys, ISLAND_RING);
+    if (!c || c.r - half < config.minIslandR) continue;
+    const order = xs.map((x, i) => [Math.atan2(ys[i] - c.y, x - c.x), Math.hypot(x - c.x, ys[i] - c.y)]);
+    order.sort((a, b) => a[0] - b[0]);
+    const outline = (inset) => {
+      const o = new Float32Array(order.length * 2);
+      order.forEach(([a, d], i) => {
+        const rr = Math.max(0.2, d - inset);
+        o[2 * i] = c.x + Math.cos(a) * rr; o[2 * i + 1] = c.y + Math.sin(a) * rr;
+      });
+      return o;
+    };
+    const r = c.r - half;
+    out.push({
+      x: c.x, y: c.y, r, mini: r < config.miniR,
+      outline: outline(half), inner: outline(half + config.islandKerbM),
+    });
+  }
+  return out;
+}
+
+/** Islands also in oval rings (the island follows the ring, not the circle). */
+const ISLAND_RING = { ...ROUNDABOUT_CONFIG, maxDev: 0.3 };
+
+/**
+ * Centreline from the node into a way, its half width going from `nodeW` / 2 at the node
+ * to the way's own: a narrow way widening to a wide one it continues, or a wide way
+ * narrowing to the road it ends on. `len` is the taper's length along the way.
+ */
+function taper(narrow, wideW, config, sidewalk, share = config.taperShare) {
   const r = narrow.road;
   let p = r.points;
   if (narrow.i !== 0) {
@@ -126,8 +206,8 @@ function taper(narrow, wideW, config, sidewalk) {
     p = q;
   }
   const s = arcLengths(p), L = s[s.length - 1];
-  const len = Math.min(L * config.taperShare,
-    Math.max(config.taperMinM, Math.min(config.taperMaxM, config.taperPerM * (wideW - r.width))));
+  const len = Math.min(L * share,
+    Math.max(config.taperMinM, Math.min(config.taperMaxM, config.taperPerM * Math.abs(wideW - r.width))));
   const points = subPolyline(p, s, 0, len);
   const ss = arcLengths(points);
   const half = new Float32Array(ss.length);
@@ -137,7 +217,7 @@ function taper(narrow, wideW, config, sidewalk) {
     bbox.minX = Math.min(bbox.minX, points[k]); bbox.maxX = Math.max(bbox.maxX, points[k]);
     bbox.minY = Math.min(bbox.minY, points[k + 1]); bbox.maxY = Math.max(bbox.maxY, points[k + 1]);
   }
-  return { points, half, sidewalk, layer: r.layer || 0, bbox };
+  return { t: { points, half, sidewalk, layer: r.layer || 0, bbox }, len };
 }
 
 /**

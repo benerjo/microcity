@@ -195,10 +195,19 @@ stitched) and the older `out body; >; out skel` format. Runs in a module worker
 (`parser.worker.js`, 11–18 ms per dense chunk) through `createParser(origin)`
 (`parser-client.js`), which falls back to the main thread if workers fail. Output, per chunk:
 
-- `roads`: `{ id, cls, width, drivable, oneway, layer, bridge, tunnel, passage, lanes, sidewalk, name, points, nodes, bbox }`
+- `roads`: `{ id, cls, width, drivable, oneway, roundabout, layer, bridge, tunnel, passage, lanes, sidewalk, name, points, nodes, bbox }`
   (`passage` = `tunnel=building_passage` or `covered=yes`; `lanes` from the tag or the
-  width; `sidewalk` from `sidewalk=*` or the class)
+  width; `sidewalk` from `sidewalk=*` or the class; `roundabout` from
+  `junction=roundabout|circular`)
   (`nodes` = OSM node ids, kept for the road graph).
+- Roundabouts (`osm/roundabouts.js`, pure): OSM rings are polygons of 8-20 nodes, often
+  split in several ways. The roundabout ways of a chunk are grouped by shared nodes, a
+  circle is fitted (least squares); when every vertex lies within 12 % of the radius
+  (at least 0.6 m) and the vertices go round (no gap over 2.2 rad), every segment is
+  resampled along the circle every 0.12 rad. The mapped nodes stay where they are (the
+  arms and the next chunk's ways still meet them); the new vertices get negative node
+  ids unique per way (`-(way id x 4096 + k)`), plain bends for the road graph. Ovals,
+  turbo roundabouts and partial arcs stay as mapped.
 - `buildings`: `{ id, height, layer, rings, bbox }`. Multipolygon relations are assembled
   from member ways (ring stitching); several outers give several features `r123`, `r123#1`.
 - `areas`: `{ id, cls, layer, rings, bbox }` — water, park, grass, forest, sand, parking,
@@ -607,8 +616,20 @@ including default road widths per `highway` value.
   into one of another width (plain node, or straight through a junction: ends within
   0.6 rad of opposite), the narrow one widens towards the node over 3x the width
   difference (4 to 15 m). Lane markings are cut 1 m beyond the crossing road's edge at
-  junctions. `cachedRoadJoins` recomputes when the roads list changes; under 1 ms per
+  junctions. A way ending at a junction on a narrower road (a 9 m entry on a 6 m
+  roundabout ring) narrows to that road's width over the same taper length (at most 40 %
+  of the way): the taper is drawn and the way stroked short of it (`trimmed`), so its
+  square end no longer sticks out across that road. An arm and a ring never pair as a
+  straight continuation (the ring widened to the arm into the island). Roundabout
+  `islands`: for each ring of ground-level roundabout ways that goes round (oval up to
+  30 % allowed), the ring's vertices by angle pulled towards the centre by its half
+  width (inner edge) and by 0.45 m more (kerb); render/islands-render.js fills the kerb,
+  then grass, or a white painted dome below 2.5 m (mini roundabouts), over the ring's
+  inner edge. `cachedRoadJoins` recomputes when the roads list changes; under 1 ms per
   ground tile in Nicosia.
+  `tools/junction-sheet.html` (dev only, not in the site build) draws a contact sheet
+  of random junctions and roundabouts of the region with the ground renderer
+  (`?count=&size=&m=&seed=`, `?only=roundabouts`, or `?lat=&lon=` for one view).
 - **Surface** (`world/surface.js`, pure): what the player's car is on: the OSM `surface`
   of the road or path under it (untagged: by class, tracks unpaved), else a sidewalk
   (paved) within 4 m of a road edge, else the smallest ground area (grass, sand,

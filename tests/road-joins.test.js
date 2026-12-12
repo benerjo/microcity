@@ -1,4 +1,4 @@
-import { test, assert, assertEqual } from './runner.js';
+import { test, assert, assertEqual, assertClose } from './runner.js';
 import { roadJoins, taperOutline, JOIN_CONFIG } from '../src/world/road-joins.js';
 
 /** A road through the given [nodeId, x, y] vertices. */
@@ -54,4 +54,46 @@ test('road joins: end caps never wider than the road they join; dead ends get th
   assertEqual(at(-40, 0).join(), '3.2');
   const bridge = road('secondary', 6.4, 2, [[7, 0, 50], [8, 0, 90]], { layer: 1, bridge: true });
   assert(!roadJoins([bridge]).caps.length, 'bridges keep their round line caps');
+});
+
+test('road joins: a wide way ending on a narrower road narrows down to it', () => {
+  // A 9 m entry ending at node 2 on a 6 m road (a T junction).
+  const main = road('secondary', 6, 1, [[1, -40, 0], [2, 0, 0], [3, 40, 0]]);
+  const entry = road('tertiary', 9, 2, [[2, 0, 0], [4, 0, -40]]);
+  const { tapers, trimmed } = roadJoins([main, entry]);
+  const t = tapers.find((x) => x.points[0] === 0 && x.points[1] === 0);
+  assert(t, 'a taper from the node');
+  assertClose(t.half[0], 3, 1e-6, 'as wide as the road it joins at the node');
+  assertClose(t.half[t.half.length - 1], 4.5, 1e-6, 'its own width at the end');
+  const len = -t.points[t.points.length - 1];
+  const p = trimmed.get(entry);
+  assert(p, 'the way is drawn short of its narrowed end');
+  assertClose(p[1], -len, 1e-4, 'from where the taper ends');
+  assertEqual(p[p.length - 1], -40);
+  assert(!trimmed.has(main), 'the road it joins is untouched');
+  // The same width: nothing to narrow.
+  assertEqual(roadJoins([main, road('tertiary', 6, 1, [[2, 0, 0], [4, 0, -40]])]).trimmed.size, 0);
+});
+
+test('road joins: a kerbed island inside a roundabout; no taper between ring and arm', () => {
+  const ring = [];
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * 2 * Math.PI;
+    ring.push([i === 24 ? 100 : 100 + i, Math.cos(a) * 15, Math.sin(a) * 15]);
+  }
+  const rb = road('secondary', 6, 1, ring, { oneway: 1, roundabout: true });
+  const arm = road('tertiary', 9, 2, [[100, 15, 0], [200, 60, 0]]);
+  const { islands, tapers } = roadJoins([rb, arm]);
+  assertEqual(islands.length, 1);
+  const k = islands[0];
+  assertClose(k.x, 0, 1e-3); assertClose(k.y, 0, 1e-3); assertClose(k.r, 12, 1e-3);
+  assert(!k.mini);
+  for (let i = 0; i < k.outline.length; i += 2) {
+    assertClose(Math.hypot(k.outline[i], k.outline[i + 1]), 12, 1e-3, 'at the ring\'s inner edge');
+    assertClose(Math.hypot(k.inner[i], k.inner[i + 1]), 12 - JOIN_CONFIG.islandKerbM, 1e-3, 'kerb inside');
+  }
+  assert(tapers.every((t) => Math.abs(t.half[0] - 4.5) > 1e-3), 'the ring does not widen to the arm');
+  // A mini roundabout: a small island, painted.
+  const small = road('residential', 6, 1, ring.map(([n, x, y]) => [n, x / 3, y / 3]), { oneway: 1, roundabout: true });
+  assert(roadJoins([small]).islands[0].mini);
 });

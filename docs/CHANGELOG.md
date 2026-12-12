@@ -3,6 +3,21 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M19e — Junctions and roundabouts (2026-12-12)
+
+- 500 junctions checked on a contact sheet drawn by the ground renderer
+  (`tools/junction-sheet.html`, dev only): 380 random junctions and 120 roundabouts.
+  Plain junctions were clean; the roundabouts were not: polygonal rings with zigzag
+  lane markings and kerb lines, a bare ground island, and wide entries poking into it.
+- Roundabout rings resampled along their fitted circle at parse time
+  (`osm/roundabouts.js`): mapped nodes kept, new vertices with synthetic node ids;
+  driving, AI and markings follow the curve. Ovals and partial rings stay as mapped.
+- A kerbed grass island in every round or oval ring, a white painted dome in mini
+  roundabouts, drawn over the ring's inner edge.
+- A way ending on a narrower road at a junction narrows down to it (taper) instead of
+  sticking its square end out across that road; an entry no longer widens the ring.
+- Line endings: the M19d files written with CRLF are back to LF.
+
 ## M19d — A livelier world, part 6: washing lines (2026-12-12)
 
 - Washing lines on the flat roofs of homes: OSM maps none, so a placement rule puts 2-3

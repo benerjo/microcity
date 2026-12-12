@@ -10,6 +10,7 @@ import { drawTreeShadows } from './trees.js';
 import { offsetPolyline } from '../core/geometry.js';
 import { cachedStreetLayout } from '../world/street-layout.js';
 import { cachedRoadJoins, taperOutline, capped } from '../world/road-joins.js';
+import { drawIslands } from './islands-render.js';
 import { drawMarkings } from './markings-render.js';
 import { drawRoadDetail, drawAreaTexture, drawBays } from './ground-detail.js';
 import { cachedScenery, SCENERY_CONFIG } from '../world/scenery.js';
@@ -123,6 +124,22 @@ function fillJoins(ctx, joins, layer, pad, rect, onlySidewalk) {
   ctx.fill();
 }
 
+/** A way's stroke: its own polyline, or the one short of its narrowed ends (road-joins.js). */
+function roadPath(f, joins) {
+  const t = joins.trimmed.get(f);
+  if (!t) return linePath(f);
+  let p = trimmedPaths.get(t);
+  if (!p) {
+    p = new Path2D();
+    p.moveTo(t[0], t[1]);
+    for (let i = 2; i < t.length; i += 2) p.lineTo(t[i], t[i + 1]);
+    trimmedPaths.set(t, p);
+  }
+  return p;
+}
+/** @type {WeakMap<Float32Array, Path2D>} */
+const trimmedPaths = new WeakMap();
+
 /** Tunnel walls: both edges of the road, dashed. */
 function edgesPath(f) {
   let p = markings.get(f);
@@ -170,7 +187,7 @@ function drawRoadLayer(ctx, roads, i0, i1, rect) {
     if (!f.sidewalk || f.tunnel || !vis(f)) continue;
     ctx.lineWidth = f.width + 2 * SIDEWALK;
     ctx.lineCap = capped(f) ? 'butt' : 'round';
-    ctx.stroke(linePath(f));
+    ctx.stroke(roadPath(f, joins));
   }
   ctx.fillStyle = STYLE.sidewalk;
   fillJoins(ctx, joins, layer, SIDEWALK, rect, true);
@@ -193,7 +210,7 @@ function drawRoadLayer(ctx, roads, i0, i1, rect) {
     ctx.strokeStyle = f.bridge ? STYLE.bridgeEdge : STYLE.roadCasing;
     ctx.lineWidth = f.width + (f.bridge ? 2 * BRIDGE_EDGE : CASING);
     ctx.lineCap = capped(f) ? 'butt' : 'round';
-    ctx.stroke(linePath(f));
+    ctx.stroke(roadPath(f, joins));
   }
   ctx.fillStyle = STYLE.roadCasing;
   fillJoins(ctx, joins, layer, CASING / 2, rect, false);
@@ -204,12 +221,13 @@ function drawRoadLayer(ctx, roads, i0, i1, rect) {
     ctx.strokeStyle = STYLE.road;
     ctx.lineWidth = f.width;
     ctx.lineCap = capped(f) ? 'butt' : 'round';
-    ctx.stroke(linePath(f));
+    ctx.stroke(roadPath(f, joins));
     drawn++;
   }
   ctx.globalAlpha = 1;
   ctx.fillStyle = STYLE.road;
   fillJoins(ctx, joins, layer, 0, rect, false);
+  if (layer === 0) drawIslands(ctx, joins.islands, rect, STYLE.areas.grass);
 
   ctx.lineCap = 'butt';
   ctx.strokeStyle = STYLE.marking;

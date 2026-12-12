@@ -335,6 +335,8 @@ export function classify(tags, type) {
       width: roadWidth(tags),
       drivable: DRIVABLE.has(hw) && tags.access !== 'no' && tags.motor_vehicle !== 'no',
       oneway: parseOneway(tags),
+      /** Part of a roundabout ring (`junction=roundabout|circular`). */
+      roundabout: tags.junction === 'roundabout' || tags.junction === 'circular',
       layer: layerOf(tags),
       bridge: !!tags.bridge && tags.bridge !== 'no',
       tunnel: !!tags.tunnel && tags.tunnel !== 'no',

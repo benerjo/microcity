@@ -5,7 +5,7 @@
  * can move to a Web Worker in M3.
  *
  * Output groups:
- *   roads:     { id, cls, width, drivable, oneway, layer, bridge, tunnel, passage, lanes, sidewalk, maxspeed, surface, lit, name, points, nodes, bbox }
+ *   roads:     { id, cls, width, drivable, oneway, roundabout, layer, bridge, tunnel, passage, lanes, sidewalk, maxspeed, surface, lit, name, points, nodes, bbox }
  *   buildings: { id, height, layer, rings, bbox }       rings[0] = outer, rest = holes
  *   areas:     { id, cls, layer, surface, rings, bbox }
  *   lines:     { id, cls, width, points, bbox, ... }
@@ -14,8 +14,11 @@
  *              'bin' with colour, material; 'bollard' with colour, material, bollard)
  * points/rings are Float32Array [x0, y0, x1, y1, ...]; rings are closed
  * (first point repeated last). Feature ids: "n123", "w123", "r123", "r123#2".
+ * Road `nodes` are OSM node ids, plus negative synthetic ids for the vertices added
+ * along roundabout rings (roundabouts.js).
  */
 import { classify } from './classify.js';
+import { smoothRoundabouts } from './roundabouts.js';
 import { chunkBBox } from '../geo/chunks.js';
 
 /**
@@ -169,6 +172,8 @@ export function parseOsm(raw, projection) {
     out.areas.push({ id: `sea:${raw.key}`, cls: 'sea', layer: 0, rings, bbox: bboxOf(rings[0]) });
   }
 
+  // Roundabout rings resampled along their circle (roundabouts.js).
+  smoothRoundabouts(out.roads);
   return out;
 }
 
