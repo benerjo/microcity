@@ -21,6 +21,7 @@ import { drawWaypointArrow } from '../render/map-render.js';
 import { drawBoats } from '../render/boats-render.js';
 import { cachedBoats } from '../world/boats.js';
 import { drawSigns } from '../render/signs-render.js';
+import { createNight } from '../render/night-render.js';
 
 const NO_CARS = [];
 
@@ -56,6 +57,9 @@ export function createFrame(deps) {
   let arrowY = 112;
   let arrowFor = '';
   let overlayShown = false;
+  const night = createNight();
+  /** Lamp heads in view this frame (reused). */
+  const lampHeads = [];
   /** Waypoint bearing from the car this step (world-map.js), or null. */
   let toWaypoint = null;
   /** The player's surface and its grip (world/surface.js). */
@@ -88,6 +92,7 @@ export function createFrame(deps) {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
       if (state.player) arrestControls.update(dt); // busted: fade, tow, release (M18)
       if (arrestControls.towOffered && input.actionPressed('tow')) arrestControls.acceptTow(); // paid tow to a garage
+      if (state.player) state.clock.step(dt); // the time of day runs while driving
       if (state.player && !arrestControls.frozen) {
         // Grip of what the wheels are on, before the car moves.
         surface.update(surfaceLists(), state.player, dt);
@@ -183,6 +188,20 @@ export function createFrame(deps) {
     state.buildingsDrawn = drawBuildings(ctx, state.world.list('buildings'), rect, camera.x, camera.y, sc.roofDetail);
     if (sc.powerLines) drawPower(ctx, state.world.list('lines'), rect, camera.x, camera.y); // cables over the roofs
     if (sc.signs) drawSigns(ctx, state.world.list('buildings'), rect, camera.zoom);
+    if (sc.dayNight && state.clock) {
+      const clock = state.clock;
+      lampHeads.length = 0;
+      if (clock.lightsOn && state.props) {
+        for (const p of state.props.list) {
+          if (p.cls !== 'lamp' || p.loose) continue;
+          if (p.x < rect.minX - 15 || p.x > rect.maxX + 15 || p.y < rect.minY - 15 || p.y > rect.maxY + 15) continue;
+          const arm = p.feature.armM || 1.6;
+          lampHeads.push({ x: p.x + Math.cos(p.angle) * arm, y: p.y + Math.sin(p.angle) * arm });
+        }
+      }
+      night.draw(ctx, clock.darkness, { lamps: lampHeads, cars: state.fleet ? state.fleet.all : NO_CARS,
+        buildings: state.world.list('buildings'), rect, camX: camera.x, camY: camera.y, now, lightsOn: clock.lightsOn });
+    }
     if (sc.birds && state.birds) drawBirds(ctx, state.birds.birds, alpha, rect, true); // over the roofs
     const b1 = performance.now();
     if (debug) {

@@ -7,7 +7,9 @@
  * - bollards: a metal post with a light cap, a wider concrete one, or a striped one;
  *   lying on the ground once broken off;
  * - parked cars (world/scenery.js), drawn like the traffic (sprites.js);
- * - café tables and chairs (terraces-render.js; the umbrellas are drawn above the cars).
+ * - café tables and chairs (terraces-render.js; the umbrellas are drawn above the cars);
+ * - market stalls: crates of produce on a trestle under a striped awning (sagging once
+ *   knocked over).
  * The OSM `colour` paints them when it is set, else the material. A thrown prop grows
  * with its height and casts a shadow. Called with the camera transform applied (meters).
  */
@@ -85,6 +87,7 @@ export function drawProps(ctx, props, alpha, rect, airborne = false, style = PRO
     const angle = b.prevAngle + (b.angle - b.prevAngle) * alpha;
     if (b.cls === 'parked') { drawParked(ctx, b, x, y, angle); continue; }
     if (b.cls === 'cafe_table' || b.cls === 'cafe_chair') { drawTerrace(ctx, b, x, y, z, angle, style); continue; }
+    if (b.cls === 'stall') { drawStall(ctx, b, x, y, z, angle, style); continue; }
     const look = lookOf(b, style);
     // A knocked-over bin or bollard lies on its side: longer than it is wide.
     const lying = b.loose && b.cls !== 'bench';
@@ -108,6 +111,53 @@ export function drawProps(ctx, props, alpha, rect, airborne = false, style = PRO
     else drawBollard(ctx, look, W, style);
     ctx.restore();
   }
+}
+
+const PRODUCE = ['#d8432f', '#e9a22b', '#7cae3a', '#b74d8a', '#e8d24a', '#5f9a3a'];
+
+/** A market stall seen from above: the awning covers most of it, crates show in front. */
+function drawStall(ctx, b, x, y, z, angle, style) {
+  const L = b.halfLength, W = b.halfWidth;
+  ctx.save();
+  ctx.translate(x + 0.5, y + 0.7);
+  ctx.rotate(angle);
+  ctx.fillStyle = style.shadow;
+  ctx.fillRect(-L, -W, L * 2, W * 2);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const g = 1 + z * style.growPerM;
+  if (g !== 1) ctx.scale(g, g);
+  // Crates of produce along the front edge (local +y: the aisle).
+  ctx.fillStyle = '#7a5a3a';
+  ctx.fillRect(-L, W * 0.2, L * 2, W * 0.8);
+  const n = 4;
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = PRODUCE[(b.variant + i * 3) % PRODUCE.length];
+    ctx.fillRect(-L + 0.1 + (i * (L * 2 - 0.2)) / n, W * 0.32, (L * 2 - 0.2) / n - 0.12, W * 0.56);
+  }
+  // The awning: stripes of its colour and white, tilted down to the front; it sags once
+  // the stall was knocked over.
+  const front = b.loose ? W * 0.1 : W * 0.35;
+  const colour = b.feature.awning || '#c8463c';
+  const stripes = 6;
+  for (let i = 0; i < stripes; i++) {
+    ctx.fillStyle = i % 2 ? '#f2efe6' : colour;
+    const x0 = -L + (i * L * 2) / stripes;
+    if (b.loose) {
+      ctx.beginPath();
+      ctx.moveTo(x0, -W);
+      ctx.lineTo(x0 + (L * 2) / stripes, -W);
+      ctx.lineTo(x0 + (L * 2) / stripes + 0.25, front);
+      ctx.lineTo(x0 + 0.25, front);
+      ctx.fill();
+    } else ctx.fillRect(x0, -W, (L * 2) / stripes + 0.01, W + front);
+  }
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.lineWidth = 0.05;
+  ctx.strokeRect(-L, -W, L * 2, W + front);
+  ctx.restore();
 }
 
 /** A café table or chair, with its shadow while it flies. */

@@ -142,6 +142,22 @@ export function roadWidth(tags) {
   return ROAD_WIDTHS[tags.highway] ?? 3;
 }
 
+/** Kerb parking values that mean cars stand there (both OSM schemes). */
+const PARKED = new Set(['parallel', 'diagonal', 'perpendicular', 'lane', 'street_side', 'on_kerb', 'half_on_kerb',
+  'painted_area_only', 'marked', 'yes']);
+
+/**
+ * Sides of the way where cars park along the kerb: `parking:<side>` (current scheme) or
+ * `parking:lane:<side>` (old one), side = both, left or right.
+ * @param {Record<string, string>} tags @returns {'left' | 'right' | 'both' | ''}
+ */
+export function kerbParking(tags) {
+  const side = (s) => PARKED.has(tags[`parking:${s}`] || tags[`parking:lane:${s}`] || '');
+  const both = side('both');
+  const left = both || side('left'), right = both || side('right');
+  return left && right ? 'both' : left ? 'left' : right ? 'right' : '';
+}
+
 /** Classes that get a drawn sidewalk unless tagged otherwise (urban streets). */
 const SIDEWALK_DEFAULT = new Set([
   'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'road',
@@ -289,6 +305,10 @@ export function classify(tags, type) {
     return { group: 'building', cls: 'building', height: buildingHeight(tags), layer: layerOf(tags), ...buildingLook(tags) };
   }
 
+  // Marketplaces: paved, with stalls (world/market.js); before the pedestrian square
+  // that may share the way.
+  if (tags.amenity === 'marketplace' && type !== 'node') return { group: 'area', cls: 'marketplace', layer: 0, surface: '' };
+
   const hw = tags.highway;
   if (hw && type === 'way' && ROAD_WIDTHS[hw] !== undefined) {
     if (tags.area === 'yes') return { group: 'area', cls: 'pedestrian', layer: layerOf(tags), surface: tags.surface || '' };
@@ -305,6 +325,8 @@ export function classify(tags, type) {
       passage: tags.tunnel === 'building_passage' || tags.covered === 'yes',
       lanes: roadLanes(tags),
       sidewalk: hasSidewalk(tags),
+      /** Cars parked along the kerb (world/kerb-parking.js): 'left', 'right', 'both' or ''. */
+      parking: kerbParking(tags),
       /** Speed limit (km/h), 0 if not tagged. */
       maxspeed: parseMaxspeed(tags),
       /** OSM surface (asphalt, gravel, sand...), '' if not tagged: grip (world/surface.js). */

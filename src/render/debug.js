@@ -81,7 +81,7 @@ export function debugLines({ state, camera, loop, groundTiles, timing, car }) {
   const lines = [
     `FPS ${loop.stats.fps}   res x${(state.renderDpr || 1).toFixed(2)}   buildings ${state.buildingsDrawn}   tiles ${groundTiles.stats.tiles}${groundTiles.stats.fallback ? ' (filling)' : ''}`,
     `cam ${camera.x.toFixed(0)}, ${camera.y.toFixed(0)} m   zoom ${camera.zoom.toFixed(2)} px/m${state.freeCamera ? '  FREE (C)' : ''}`,
-    `geo ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)}`,
+    `geo ${geo.lat.toFixed(5)}, ${geo.lon.toFixed(5)}${state.clock ? `   time ${state.clock.label}` : ''}`,
     `ms: update ${timing.update.toFixed(2)}/step  render ${t('frame')} (ground ${t('ground')}  buildings ${t('buildings')}  hud+minimap ${t('hud')})`,
     `features ${state.world.byId.size}   chunks ${state.world.chunks.size}/${state.chunkStates.size}   walls ${state.world.obstacles.size}`,
     `traffic ${state.fleet ? state.fleet.traffic.cars.length : 0}${state.fleet?.traffic.enabled ? '' : ' (off)'}   rivals ${state.races ? state.races.rivalCars.length : 0}`,

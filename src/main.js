@@ -3,11 +3,12 @@
  * Loading a place lives in app/loader.js, the simulation step and the render in
  * app/frame.js.
  *
- * URL params: lat, lon (skip menu), fixture=<name> (offline data instead of the region),
+ * URL params: lat, lon (skip menu), hour (game clock start, e.g. 21.5), fixture=<name> (offline data instead of the region),
  * region=<name> (another region of data/regions/), vehicle=<type>, race=<id> (start at a race
  * and enter it), traffic=0 (no civilian traffic; T toggles it), debug=1.
  * Debug: C toggles a free camera (arrows/WASD to pan, wheel or +/- to zoom).
  */
+import { createClock } from './gameplay/daylight.js';
 import { createRenderScale } from './core/render-scale.js';
 import { createLoop } from './core/loop.js';
 import { createInput, BINDINGS, keyLabel } from './core/input.js';
@@ -100,7 +101,10 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+// The game clock (day and night); ?hour=21.5 starts it at that time.
+const startHour = Number.parseFloat(params.get('hour') ?? '');
 const state = {
+  clock: createClock({ hour: Number.isFinite(startHour) ? startHour : undefined }),
   /** @type {'menu'|'loading'|'ready'} */
   phase: 'menu',
   projection: null,

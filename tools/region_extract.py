@@ -40,17 +40,18 @@ WAY_KEYS = ("highway", "building", "natural", "landuse", "leisure", "waterway", 
 # Overhead power lines (render/power-render.js), police station grounds (M18),
 # substations and solar farms (M19, render/energy-render.js).
 WANTED_POWER_WAYS = ("line", "minor_line", "substation", "generator", "plant")
-# Piers and breakwaters: the boats moor along them (M19).
+# Piers and breakwaters: the boats moor along them (M19). Marketplaces: stalls (M19b).
 WANTED_MAN_MADE_WAYS = ("pier", "breakwater")
 
 
 def wanted_way(tags):
-    return (any(k in tags for k in WAY_KEYS) or tags.get("amenity") in ("parking", "police")
+    return (any(k in tags for k in WAY_KEYS) or tags.get("amenity") in ("parking", "police", "marketplace")
             or tags.get("power") in WANTED_POWER_WAYS or tags.get("man_made") in WANTED_MAN_MADE_WAYS)
 
 
 def wanted_relation(tags):
-    return "building" in tags or tags.get("natural") == "water" or tags.get("leisure") == "marina"
+    return ("building" in tags or tags.get("natural") == "water" or tags.get("leisure") == "marina"
+            or tags.get("amenity") == "marketplace")
 
 
 # Point props the game moves or collides with (amenity points are kept already).

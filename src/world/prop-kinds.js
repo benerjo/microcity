@@ -55,6 +55,13 @@ export const PROP_KINDS = {
     liftPerSpeed: 0.25, maxLift: 6, spinPerSpeed: 1.2, slideDecel: 10, airDrag: 1.4, knocksPeople: false,
     halfLength: 0.21, halfWidth: 0.21,
   },
+  // Market stalls (world/market.js): a trestle table under an awning, knocked over and
+  // pushed by any car; size from the market.
+  stall: {
+    mass: 70, breakSpeed: 0.5, kept: 0.93, wall: false, restitution: 0.2,
+    liftPerSpeed: 0.12, maxLift: 3, spinPerSpeed: 0.5, slideDecel: 8, airDrag: 0.6, knocksPeople: true,
+    halfLength: 1.3, halfWidth: 0.9,
+  },
   // Set in concrete, never torn off; a car bounces off as off a wall whatever its speed.
   stop_sign: { ...fixed(0.1) },
   signal: { ...fixed(0.16) },

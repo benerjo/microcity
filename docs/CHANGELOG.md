@@ -3,6 +3,23 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M19b — A livelier world, part 4: day and night, markets, kerb parking (2026-12-12)
+
+- A game clock (10:00 at start, `?hour=` to choose): a day lasts 24 real minutes while
+  driving; dusk from 18:30, night, dawn until 06:15. At night a blue-black veil covers
+  the world, with pools of light under the street lamps, headlight beams ahead of every
+  car, red tail lights, the police's flashing lights and lit windows on the walls that
+  face the camera (seeded: the same ones every night; none on shared walls). Night
+  costs ~1 ms of render in the fixture (2.8 ms in all), central Limassol 3.8 ms.
+- Market stalls on the OSM marketplaces (areas now extracted: region rebuilt): rows
+  of striped awnings over crates of produce; any car knocks them over. Paphos
+  municipal market: 60 stalls.
+- Cars parked along the kerbs mapped with `parking:*` / `parking:lane:*`: over the
+  kerb, the lanes clear, none at junctions or on bridges (central Limassol: 31).
+- Scenery options: day and night, market stalls (kerb parking follows parked cars).
+- Left for M19c: kerb ramps, boats along the open coast, breakaway power poles, items
+  not in the data, the frame-time check on real hardware.
+
 ## M19 — A livelier world, part 3: harbours, energy, signs, police (2026-12-12)
 
 - Extract: substations, power generators and plants, piers and breakwaters, marina

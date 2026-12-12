@@ -22,6 +22,8 @@ export const SETTINGS_CONFIG = {
 export const SCENERY_OPTIONS = [
   { key: 'streetDetail', label: 'Street detail (manholes, cracks, grass, bays)', ground: true },
   { key: 'parkedCars', label: 'Parked cars', props: ['parked'] },
+  { key: 'dayNight', label: 'Day and night' },
+  { key: 'market', label: 'Market stalls', props: ['stall'] },
   { key: 'terraces', label: 'Café terraces', props: ['cafe_table', 'cafe_chair'] },
   { key: 'windTrees', label: 'Trees in the wind' },
   { key: 'birds', label: 'Pigeons' },

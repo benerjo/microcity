@@ -224,3 +224,90 @@ test('props: a car sends café tables, chairs and umbrellas flying', async () =>
   excluded.sync([], [], terraceProps([{ id: 't:n2:0', x: 0, y: 0, angle: 0, umbrella: '', table: '#fff' }]));
   assertEqual(excluded.list.length, 0, 'terraces off: none');
 });
+
+test('props: market stalls in rows inside a marketplace, off the road, thrown by a car', async () => {
+  const { marketStalls } = await import('../src/world/market.js');
+  const { classify } = await import('../src/osm/classify.js');
+  assertEqual(classify({ amenity: 'marketplace', highway: 'pedestrian', area: 'yes' }, 'way').cls, 'marketplace');
+  const ring = [0, 0, 40, 0, 40, 20, 0, 20, 0, 0];
+  const area = { id: 'w5', cls: 'marketplace', rings: [ring], bbox: { minX: 0, minY: 0, maxX: 40, maxY: 20 } };
+  const road = { drivable: true, width: 7, points: new Float32Array([-10, 30, 50, 30]), bbox: { minX: -10, minY: 30, maxX: 50, maxY: 30 } };
+  const stalls = marketStalls([], [road], [area]);
+  assert(stalls.length > 10, `rows of stalls: ${stalls.length}`);
+  for (const s of stalls) {
+    assert(s.x > 1 && s.x < 39 && s.y > 0.5 && s.y < 19.5, `inside: ${s.x}, ${s.y}`);
+  }
+  const point = marketStalls([{ id: 'n8', cls: 'poi', kind: 'marketplace', x: 0, y: 34 }], [road], []);
+  for (const s of point) assert(Math.abs(s.y - 30) > 3.5 + 1.3, `off the carriageway: ${s.y}`);
+  assertEqual(marketStalls([], [road], [area]).map((s) => s.id).join(), stalls.map((s) => s.id).join(), 'seeded');
+  const props = createProps();
+  props.sync([], [], [{ ...stalls[0], x: 0, y: 0, angle: Math.PI / 2 }]);
+  const c = car(-5, 0, 15);
+  run(props, [c], 0.5);
+  assert(props.list[0].loose && props.list[0].vx > 5, `stall thrown: ${props.list[0].vx}`);
+  assert(c.vx > 9, `the car keeps going: ${c.vx}`);
+});
+
+test('daylight: dark at night, light by day, smooth at dusk; the clock runs', async () => {
+  const { darknessAt, createClock, DAY_CONFIG } = await import('../src/gameplay/daylight.js');
+  assertEqual(darknessAt(12), 0, 'noon');
+  assertClose(darknessAt(23), DAY_CONFIG.maxDarkness, 1e-9, 'night');
+  assertClose(darknessAt(3), DAY_CONFIG.maxDarkness, 1e-9, 'small hours');
+  const dusk = darknessAt(DAY_CONFIG.sunset + DAY_CONFIG.twilightH / 2);
+  assert(dusk > 0.1 && dusk < DAY_CONFIG.maxDarkness - 0.1, `dusk: ${dusk}`);
+  const clock = createClock({ hour: 23.5 });
+  assert(clock.lightsOn, 'lights on at night');
+  clock.step(DAY_CONFIG.dayLengthS / 24); // one game hour
+  assertClose(clock.hour, 0.5, 1e-6, 'wraps past midnight');
+  assertEqual(clock.label, '00:30');
+  assert(!createClock({ hour: 12 }).lightsOn, 'off by day');
+});
+
+test('night: lit windows on a building, on every floor, the same every night', async () => {
+  const { buildingWindows } = await import('../src/render/night-render.js');
+  const f = { id: 'w77', height: 12, rings: [[0, 0, 20, 0, 20, 10, 0, 10, 0, 0]] };
+  const w = buildingWindows(f);
+  assert(w.length > 0 && w.length % 5 === 0, `windows: ${w.length / 5}`);
+  const heights = new Set();
+  for (let i = 0; i < w.length; i += 5) {
+    heights.add(w[i + 2]);
+    assert(w[i + 2] < 12, 'below the roof');
+    // The normal points out of the building.
+    const cx = 10, cy = 5;
+    assert((w[i] - cx) * w[i + 3] + (w[i + 1] - cy) * w[i + 4] > 0, 'outward');
+  }
+  assert(heights.size >= 3, `several floors: ${[...heights]}`);
+  const again = buildingWindows({ ...f });
+  assertEqual(again.join(), w.join(), 'seeded by id');
+  // A neighbour against the east wall: none there.
+  const next = { id: 'w78', height: 12, rings: [[20, 0, 30, 0, 30, 10, 20, 10, 20, 0]], bbox: { minX: 20, minY: 0, maxX: 30, maxY: 10 } };
+  const shared = buildingWindows({ ...f }, [next]);
+  for (let i = 0; i < shared.length; i += 5) assert(shared[i] < 19.9, `not on the shared wall: ${shared[i]}`);
+  assert(shared.length < w.length || ![...Array(w.length / 5).keys()].some((i) => w[i * 5] > 19.9), 'fewer windows');
+});
+
+test('kerb parking: OSM sides, cars at the kerb off the lanes, none at the junctions', async () => {
+  const { kerbParking } = await import('../src/osm/classify.js');
+  const { kerbParked } = await import('../src/world/kerb-parking.js');
+  const { SCENERY_CONFIG } = await import('../src/world/scenery.js');
+  assertEqual(kerbParking({ 'parking:both': 'lane' }), 'both');
+  assertEqual(kerbParking({ 'parking:lane:right': 'parallel', 'parking:lane:left': 'no' }), 'right');
+  assertEqual(kerbParking({ 'parking:left': 'half_on_kerb' }), 'left');
+  assertEqual(kerbParking({ 'parking:both': 'no' }), '');
+  const road = { id: 'w3', drivable: true, width: 7, parking: 'both', layer: 0,
+    points: new Float32Array([0, 0, 200, 0]), bbox: { minX: 0, minY: 0, maxX: 200, maxY: 0 } };
+  const cross = { id: 'w4', drivable: true, width: 6, parking: '', layer: 0,
+    points: new Float32Array([100, -50, 100, 50]), bbox: { minX: 100, minY: -50, maxX: 100, maxY: 50 } };
+  const cars = kerbParked([road, cross], SCENERY_CONFIG);
+  assert(cars.length > 20, `cars along both kerbs: ${cars.length}`);
+  for (const c of cars) {
+    const inner = Math.abs(c.y) - c.halfWidth;
+    assert(inner > 3.5 - 0.75, `lanes clear: ${inner}`);
+    assert(c.x > 8 && c.x < 192, `none at the ends: ${c.x}`);
+    assert(Math.abs(c.x - 100) > 3 + 3, `none across the side street: ${c.x}`);
+  }
+  assert(cars.some((c) => c.y < 0) && cars.some((c) => c.y > 0), 'both sides');
+  const left = cars.find((c) => c.y < 0);
+  assertClose(Math.cos(left.angle), 1, 1e-9, 'the left side runs along the way');
+  assertEqual(kerbParked([{ ...road, bridge: true }], SCENERY_CONFIG).length, 0, 'not on bridges');
+});

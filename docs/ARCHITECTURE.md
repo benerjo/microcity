@@ -679,6 +679,31 @@ including default road widths per `highway` value.
     `render/signs-render.js` (frame, option `signs`, over the roofs): a plate with the
     name on named buildings that have a `use` (shops, hotels, churches, police...), 8 m
     across or more, shrunk to fit, from 5 px/m of zoom.
+  - M19b, day and night, markets, kerb parking.
+    `gameplay/daylight.js` (pure): the game clock (`state.clock`, created in main.js,
+    `?hour=` sets its start, else 10:00), stepped by frame.js while driving: 24 game
+    hours in 24 real minutes; darkness 0 by day to 0.66 at night, smoothstep through
+    a 1.25 h dusk (from 18:30) and dawn (to 06:15); lights on from 0.12.
+    `render/night-render.js` (frame, option `dayNight`, after the signs, before the
+    birds over the roofs): a veil on an offscreen canvas the screen's size, with
+    radial holes under the lamp heads and ahead of every car (`fleet.all`), drawn
+    over the world; then additive glows (lamps, headlights, tail lights, the police's
+    flashing blue / red) and lit windows: per building (`buildingWindows`, cached), a
+    seeded 45 % of the places along its outer walls (every 3.2 m, one row per 3 m
+    floor, at most 60), none on a wall against another building, drawn at their
+    height on the walls facing the camera.
+    `world/market.js` (pure, in `cachedScenery`): stalls (2.6 x 1.8 m, props `stall`
+    70 kg, any car knocks them over) on `amenity=marketplace` areas (extracted ways and
+    relations; area cls `marketplace`, paved): back-to-back rows along the longest
+    side, 80 % taken, wholly inside, at most 60; a marketplace point gets two facing
+    rows of 3 along the nearest road. None within 1.5 m of a carriageway. Paphos
+    municipal market: 60 stalls. Option `market`.
+    `world/kerb-parking.js` (pure, in `cachedScenery`, option `parkedCars`): roads
+    carry `parking` ('left' / 'right' / 'both', `kerbParking` in classify.js from
+    `parking:<side>` or `parking:lane:<side>`); a car every 6.2 m on those sides, 70 %
+    taken, its body over the kerb with 0.7 m on the carriageway (the lanes stay
+    clear), not within 9 m of the way's ends, on bridges or tunnels, or across another
+    drivable road; facing the traffic of its side (Cyprus drives on the left).
 - **Effects** (`effects.js`): fixed pools, updated in the simulation step: skid segments
   ring buffer (2000, fade over 25 s, 4 alpha buckets), smoke and spark particles, screen
   shake (view offset only, the camera state is untouched).

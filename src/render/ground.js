@@ -28,6 +28,7 @@ export const STYLE = {
     sand: '#c9b27c',
     parking: '#666569',
     pedestrian: '#8d877c',
+    marketplace: '#958e82',
     water: '#3b6a94',
     sea: '#356592',
   },
@@ -52,7 +53,7 @@ export const STYLE = {
 };
 
 /** Areas are drawn in this order (later on top). */
-const AREA_ORDER = ['sea', 'landuse', 'grass', 'forest', 'park', 'pitch', 'sand', 'parking', 'pedestrian', 'water'];
+const AREA_ORDER = ['sea', 'landuse', 'grass', 'forest', 'park', 'pitch', 'sand', 'parking', 'pedestrian', 'marketplace', 'water'];
 const CASING = 1.2; // meters added around drivable roads
 const SHADOW_STEPS = [0.5, 1];
 const SIDEWALK = 2;     // meters of sidewalk on each side

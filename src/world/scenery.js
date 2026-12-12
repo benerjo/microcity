@@ -13,6 +13,8 @@
  */
 import { cachedStreetLayout } from './street-layout.js';
 import { hashId } from './props.js';
+import { marketStalls } from './market.js';
+import { kerbParked } from './kerb-parking.js';
 
 export const SCENERY_CONFIG = {
   terraceKinds: ['cafe', 'restaurant', 'bar', 'pub', 'fast_food', 'ice_cream'],
@@ -284,12 +286,14 @@ export function cachedScenery(points, roads, areas, buildings) {
   if (memo.points !== points || memo.roads !== roads || memo.areas !== areas || memo.buildings !== buildings) {
     const bays = [];
     const parked = parkedCars(areas, roads, SCENERY_CONFIG, bays);
+    for (const c of kerbParked(roads, SCENERY_CONFIG)) parked.push(c);
     for (const c of policeCars(buildings || [], roads, SCENERY_CONFIG, points, areas)) parked.push(c);
     memo = {
       points, roads, areas, buildings,
       value: (() => {
         const ts = terraces(points, roads);
-        return { terraces: ts, parked, bays, furniture: [...cachedStreetLayout(points, roads).furniture, ...parked, ...terraceProps(ts)] };
+        return { terraces: ts, parked, bays, furniture: [...cachedStreetLayout(points, roads).furniture, ...parked, ...terraceProps(ts),
+          ...marketStalls(points, roads, areas)] };
       })(),
     };
   }
