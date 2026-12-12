@@ -3,6 +3,33 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M15 — Release (2026-12-12)
+
+- Street lamps break away (game-design review): below 5 m/s the car bounces off, above
+  the lamp falls and lies as debris without collision; the car keeps ~63 % of its speed
+  (measured 24.2 → 15.2 m/s in Paris; before, it bounced back at −3.4 m/s), its impact
+  capped at 10 m/s (~5 % damage, was ~20 %). Rivals and police knock lamps down by the
+  same rules (they drove through before); the traffic still drives through. The player
+  gets a little heat per lamp (0.15, doubled when seen). Lamps are outlined, drawn wider
+  than their hitbox and at least 3 device px, with a warm halo and a longer shadow; a
+  fallen lamp is a lying pole. Kinds moved to `world/prop-kinds.js`.
+- Waste bins: knocked 24 m by a car at 90 km/h instead of 214 m (12 m at 54 km/h,
+  37 m at 126 km/h): restitution 0.5 → 0.1, a lower hop, drag in the air, tumbling.
+- Pause: the other cars no longer shake. The render kept interpolating between the last
+  two simulation steps (~0.2 m apart) with the running loop's alpha; paused, it draws
+  the last state.
+- A map chunk that fails mid-drive is retried after 5 s, then backing off to 60 s (was
+  30 s), race corridors included wherever the player is; the HUD says "Map area
+  unavailable (n), retrying…".
+- Deploy: the previous release folder is published again with the new one (an
+  `actions/cache` entry per run), so a page left open across a deploy keeps finding its
+  lazy files.
+- README: screenshots (menu, race start in Limassol), how to play, the keys.
+- Memory review of the long-lived caches (ground tiles bounded at 48+, palettes by
+  colour, props forgotten with their chunk): nothing grows with the distance driven.
+- Left for M15b (needs human playtests and real hardware): rival and medal tuning,
+  frame rate on real machines and other browsers, offline play.
+
 ## Fixes after M14 (2026-12-11)
 
 - Shortcuts between gates: the route follows one-way streets, the player may drive any

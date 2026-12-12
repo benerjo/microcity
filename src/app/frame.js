@@ -99,6 +99,9 @@ export function createFrame(deps) {
 
   function render(alpha, frameDt) {
     const r0 = performance.now();
+    // Paused: the simulation does not step, so draw the last state as it is. Interpolating
+    // with the still-running loop's alpha would swing moving cars back and forth.
+    if (pause.open || careerControls.paused || mapScreen.open) alpha = 1;
     const viewW = view.w;
     const viewH = view.h;
     const dpr = canvas.width / viewW;

@@ -155,9 +155,13 @@ IndexedDB cache: 10–50 s per new area, frequent 502/504 and an IP ban. Removed
   camera, around the camera.
 - Unload when the square distance to the chunk edge exceeds 800 m (hysteresis against
   load/unload flapping at a border). Each load carries a token: a chunk unloaded while
-  downloading or parsing is dropped when it arrives. Failed chunks retry after 30 s.
+  downloading or parsing is dropped when it arrives. Failed chunks retry after 5 s, then
+  twice as long after each new failure (at most 60 s); pinned ones too, wherever the
+  player is. `failed` counts them.
 - Pipeline: `source.loadChunks` → `parser.parse` (worker) → `world.addChunk` →
-  `onLoaded` (spawn, ground tile invalidation). Indicator "Loading map (n)…" top-right.
+  `onLoaded` (spawn, ground tile invalidation). Indicator "Loading map (n)…" top-right,
+  or "Map area unavailable (n), retrying…" while chunks failed (a missing chunk mid-drive
+  is an empty area: no roads, buildings or walls, until it loads).
 - A static chunk is ~5 KB (median, 221 KB max) and arrives in ≤ 25 ms from a local
   server: streaming keeps up with any speed (measured 2026-12-10).
 - `pin(keys)` loads chunks whatever the player's position and keeps them until
@@ -517,10 +521,12 @@ including default road widths per `highway` value.
 - **Street props** (`world/props.js`, pure; `render/props-render.js`): bodies made from
   the `bench`, `bin` (amenity=waste_basket) and `bollard` (barrier=bollard) points;
   classify.js keeps colour, material and the bench / bollard details. Benches face the
-  nearest road or path (or `direction`). Per kind (`PROP_KINDS`): mass, the closing
+  nearest road or path (or `direction`). Per kind (`PROP_KINDS`, `world/prop-kinds.js`
+  with `PROP_CONFIG`): mass, the closing
   speed that tears it off, the share of speed the car keeps then, lift and spin. A bench
   (110 kg) tears off above 2 m/s, the car keeping 88 %; a bin (12 kg) above 0.3 m/s,
-  99.5 %; a bollard is a wall below 16 m/s (the car bounces, an impact with damage) and
+  99.5 %, and lands ~24 m away after a hit at 25 m/s (restitution 0.1, a low hop,
+  `airDrag` in the air, tumbling on the ground; it flew ~210 m before M15); a bollard is a wall below 16 m/s (the car bounces, an impact with damage) and
   breaks off above it, the car keeping 55 %. AI cars pass through standing bollards
   (they cannot steer around one in a street). Thrown props fly over cars above 1.6 m,
   bounce off walls (collision.js), knock the other props, and benches and bollards join
@@ -528,9 +534,17 @@ including default road widths per `highway` value.
   id across chunk reloads; when a chunk unloads (loader.js), the props lying in it go
   home if their point is still loaded, else are dropped. Drawn before the cars, flying
   ones after. Standing props are bucketed in 8 m cells for the contact tests. The
-  fixed kinds (lamp, stop_sign, signal, beacon) come from street-layout.js: never torn
-  off, a wall at any speed; drawn above the cars by render/furniture-render.js (long
-  thin shadow, base plate, current traffic light colour).
+  street furniture comes from street-layout.js. Lamp posts break away (`breakaway`):
+  below 5 m/s a wall; above, the lamp falls along the car's way and lies a few meters on
+  as debris without collision, the car keeping ~63 % of its speed (the impulse, then
+  `kept` 0.72), its felt impact capped at 10 m/s (~5 % damage), a small yaw kick. Race and
+  police cars knock lamps down too (traffic drives through, as through bollards);
+  `lampsDown` counts the player's for the wanted level (`lampHit` 0.15, doubled when
+  seen, never past `drivingMaxStars`). The fixed kinds (stop_sign, signal, beacon):
+  never torn off, a wall at any speed. All are drawn above the cars by
+  render/furniture-render.js (long thin shadow, base plate, current traffic light
+  colour; lamps outlined, drawn wider than their hitbox, at least 3 device px, with a
+  warm halo under the head and a darker, longer shadow; a fallen lamp as a lying pole).
 - **Street layout** (`world/street-layout.js`, pure): from the road node index (arms
   per OSM node, 3+ = junction) and the `stop`, `give_way`, `traffic_signals`,
   `crossing` and `street_lamp` points: stop signs and signal poles on the driver's
@@ -647,6 +661,10 @@ file under `v/<version>/`, `tests/index.html` redirecting to `v/<version>/tests/
 loader fetches `version.json` with `cache: 'no-store'`, so even a stale cached
 `index.html` loads the current release, and a new release never shares a URL with an old
 one. Relative imports between modules keep working inside the versioned folder.
+- The previous release's folder is published again with the new one (restored from an
+  `actions/cache` entry `release-<run>` saved by the previous run): a page left open
+  across a deploy keeps loading its lazy files (parser worker, modules) from it. No
+  cache entry (first run, evicted after 7 days unused) only means no previous folder.
 - Map data: the workflow then runs `tools/fetch_region.py cyprus _site/data/regions/cyprus`
   (Geofabrik extract cached per day with `actions/cache`). The data sits outside the
   versioned folder: releases share it, and `createStaticSource` resolves it relative to

@@ -22,6 +22,9 @@ export const WANTED_CONFIG = {
   policeCrashMin: 2,
   civilianCrash: 0.25,
   civilianCrashMin: 4,
+  /** Public property: a lamp post knocked down (doubled when seen), never past
+   * drivingMaxStars on its own. */
+  lampHit: 0.15,
   /** A street race starts with this much heat (one star)... */
   streetRace: 1,
   /** ...per race tier (index = tier): half a star (no star yet) for the first races. */
@@ -134,6 +137,9 @@ export function createWanted(config = WANTED_CONFIG) {
     /** Offences. `seen`: a police car saw it. */
     pedestrianHit(seen) {
       this.add(this.config.pedestrianHit * (seen ? 1 : 0.5));
+    },
+    lampDown(seen) {
+      this.addUpTo(this.config.lampHit * (seen ? 2 : 1), this.config.drivingMaxStars);
     },
     crash(strength, police, seen) {
       if (police && strength >= this.config.policeCrashMin) this.add(this.config.policeCrash);

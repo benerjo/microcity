@@ -4,6 +4,29 @@ Top-down 2D racing game on real OpenStreetMap data of Cyprus. Pick a town or sea
 address on the island and race on its real streets.
 Vanilla JavaScript, no build step, no dependencies.
 
+![Start menu: the races of each town on the map of Cyprus](docs/screenshots/menu.jpg)
+
+![A street race on the seafront of Limassol, at the start](docs/screenshots/race.jpg)
+
+## Play
+
+Win races to earn money, buy and upgrade cars, and buy garages around the island. Each
+tier of races opens when you reach the podium in enough races of the tier below. Street
+races are illegal: the police chase reckless drivers, and a busted driver pays a fine.
+
+| Key | Action |
+| --- | --- |
+| ↑ / W, ↓ / S | Accelerate, brake and reverse |
+| ← / A, → / D | Steer |
+| Space | Handbrake |
+| B | Back on the road |
+| R / Backspace | Restart / leave the race |
+| M | Map of the island |
+| Esc / P | Pause, settings and key bindings |
+| N, T | Sound on / off, traffic on / off |
+
+Keyboard only. The keys can be changed in the pause menu.
+
 ## Run
 
 ```

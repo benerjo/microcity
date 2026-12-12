@@ -36,7 +36,31 @@ jobs:
       - uses: actions/checkout@v7
       # Game files go under _site/v/<version>/ so each release has new URLs (no stale cache).
       - name: Assemble the versioned static site
-        run: python3 tools/build_site.py _site "${{ github.run_number }}-${GITHUB_SHA::7}"
+        id: site
+        run: |
+          version="${{ github.run_number }}-${GITHUB_SHA::7}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          python3 tools/build_site.py _site "$version"
+      # A page left open on the previous release keeps loading files from its own
+      # v/<old>/ folder (lazy modules, the parser worker): publish that folder once more.
+      # It comes from the cache saved by the previous run; none (first run, cache evicted)
+      # is fine.
+      - name: Restore the previous release folder
+        uses: actions/cache/restore@v4
+        with:
+          path: _prev
+          key: release-${{ github.run_number }}
+          restore-keys: release-
+      - name: Keep the previous release, save this one for the next run
+        run: |
+          if [ -d _prev/v ]; then cp -r _prev/v/. _site/v/; fi
+          rm -rf _prev && mkdir -p _prev/v
+          cp -r "_site/v/${{ steps.site.outputs.version }}" _prev/v/
+          ls _site/v
+      - uses: actions/cache/save@v4
+        with:
+          path: _prev
+          key: release-${{ github.run_number }}
       # Map data: the Geofabrik Cyprus extract, converted to static chunks under
       # _site/data/regions/cyprus/ (outside the versioned folder: shared by releases).
       # The extract is rebuilt daily by Geofabrik: download it at most once a day.

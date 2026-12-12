@@ -68,7 +68,7 @@ test('streamer: loads once, unloads far chunks, drops loads that finish after an
   assertEqual(d.world.added.size, near.length);
 });
 
-test('streamer: a failed chunk is retried only after retryS', async () => {
+test('streamer: a failed chunk is retried after retryS, then backs off', async () => {
   const d = fakeDeps();
   let now = 0;
   const near = chunksAround(LAT, LON, STREAM_CONFIG.loadRadiusM);
@@ -80,10 +80,18 @@ test('streamer: a failed chunk is retried only after retryS', async () => {
   assertEqual(failed.join(), near[0]);
   now = STREAM_CONFIG.retryS * 1000 - 1;
   assertEqual(s.update(LAT, LON, LAT, LON), null, 'too early');
-  d.source.fail.clear();
+  assertEqual(s.failed, 1);
+  // Fails again: the next retry waits twice as long.
   now = STREAM_CONFIG.retryS * 1000 + 1;
   await s.update(LAT, LON, LAT, LON);
+  assertEqual(s.states.get(near[0]), 'error');
+  now += STREAM_CONFIG.retryS * 1000 + 1;
+  assertEqual(s.update(LAT, LON, LAT, LON), null, 'backing off');
+  d.source.fail.clear();
+  now += STREAM_CONFIG.retryS * 1000;
+  await s.update(LAT, LON, LAT, LON);
   assertEqual(s.states.get(near[0]), 'loaded');
+  assertEqual(s.failed, 0);
 });
 
 test('streamer: pinned chunks load, settle, and survive moving away until unpinned', async () => {

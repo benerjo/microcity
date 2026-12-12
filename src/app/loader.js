@@ -247,8 +247,11 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     const ahead = state.projection.toGeo(ax, ay);
     s.update(here.lat, here.lon, ahead.lat, ahead.lon);
     const pending = s.pending;
-    ui.streaming.hidden = !state.player || pending === 0;
-    if (!ui.streaming.hidden) ui.streaming.textContent = `Loading map (${pending})…`;
+    const failed = s.failed;
+    ui.streaming.hidden = !state.player || (pending === 0 && failed === 0);
+    if (!ui.streaming.hidden) {
+      ui.streaming.textContent = pending ? `Loading map (${pending})…` : `Map area unavailable (${failed}), retrying…`;
+    }
   }
 
   return { getSource, startAt, stop, updateStreaming, replaceCar, get source() { return source; } };

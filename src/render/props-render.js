@@ -71,7 +71,8 @@ function lookOf(b, style) {
  */
 export function drawProps(ctx, props, alpha, rect, airborne = false, style = PROP_STYLE) {
   for (const b of props) {
-    if (b.kind.fixed || (b.z > 0.4) !== airborne) continue;
+    // Street furniture (lamp posts included, standing or fallen): furniture-render.js.
+    if (b.kind.fixed || b.cls === 'lamp' || (b.z > 0.4) !== airborne) continue;
     const x = b.prevX + (b.x - b.prevX) * alpha;
     const y = b.prevY + (b.y - b.prevY) * alpha;
     if (x < rect.minX - 3 || x > rect.maxX + 3 || y < rect.minY - 3 || y > rect.maxY + 3) continue;

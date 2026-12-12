@@ -1,11 +1,13 @@
 /**
  * Street props from OSM points that cars can knock over: public benches
  * (amenity=bench), waste baskets (amenity=waste_basket) and bollards (barrier=bollard);
- * and the fixed street furniture of street-layout.js (lamps, stop signs, traffic
- * lights, zebra beacons), which never moves: a car bounces off it as off a wall.
+ * and the street furniture of street-layout.js: lamp posts break away (the car keeps
+ * most of its speed, the lamp lies on the ground as debris, without collision); stop
+ * signs, traffic lights and zebra beacons never move: a car bounces off them as off a wall.
+ * Kinds and tunables: prop-kinds.js.
  * A prop stands still until a car hits it:
  * - a bench is torn off: the car loses speed, the bench flies, spins, lands and slides;
- * - a waste basket barely slows the car and flies far;
+ * - a waste basket barely slows the car and is knocked a few car lengths away;
  * - a bollard is anchored: below `breakSpeed` the car bounces off it as off a wall (an
  *   impact, with damage); above, it breaks off and the car loses a lot of speed.
  * A moving prop hits other props, cars, and (benches, bollards) pedestrians: it is handed
@@ -19,64 +21,9 @@ import { boxBoxPenetration } from './vehicle-contacts.js';
 import { resolveVehicleCollisions } from './collision.js';
 import { sameLevel } from './levels.js';
 
-/** Per kind. mass (kg); breakSpeed: closing speed (m/s) that tears it off; kept: fraction
- * of its speed a car keeps when it tears it off (on top of the impulse); wall: below
- * breakSpeed the car bounces off (else it is just held back). */
-export const PROP_KINDS = {
-  bench: {
-    mass: 110, breakSpeed: 2, kept: 0.88, wall: false, restitution: 0.35,
-    liftPerSpeed: 0.28, maxLift: 9, spinPerSpeed: 0.35, slideDecel: 7, knocksPeople: true,
-    halfWidth: 0.275,
-  },
-  bin: {
-    mass: 12, breakSpeed: 0.3, kept: 0.995, wall: false, restitution: 0.5,
-    liftPerSpeed: 0.35, maxLift: 8, spinPerSpeed: 0.9, slideDecel: 5, knocksPeople: false,
-    halfLength: 0.25, halfWidth: 0.25,
-  },
-  bollard: {
-    mass: 90, breakSpeed: 16, kept: 0.55, wall: true, wallRestitution: 0.2, restitution: 0.15,
-    liftPerSpeed: 0.06, maxLift: 2, spinPerSpeed: 0.5, slideDecel: 11, knocksPeople: true,
-    halfLength: 0.13, halfWidth: 0.13,
-  },
-  // Street furniture (world/street-layout.js): set in concrete, never torn off; a car
-  // bounces off as off a wall whatever its speed.
-  lamp: { ...fixed(0.15) },
-  stop_sign: { ...fixed(0.1) },
-  signal: { ...fixed(0.16) },
-  beacon: { ...fixed(0.11) },
-};
+import { PROP_KINDS, PROP_CONFIG } from './prop-kinds.js';
 
-function fixed(half) {
-  return {
-    mass: 500, breakSpeed: Infinity, kept: 1, wall: true, fixed: true, wallRestitution: 0.15,
-    restitution: 0.1, liftPerSpeed: 0, maxLift: 0, spinPerSpeed: 0, slideDecel: 20,
-    knocksPeople: false, halfLength: half, halfWidth: half,
-  };
-}
-
-export const PROP_CONFIG = {
-  /** A car weighs this x its footprint (m²) in kg. */
-  carMassPerM2: 150,
-  gravity: 9.81,
-  /** Bounce when landing (fraction of the falling speed). */
-  landBounce: 0.3,
-  /** Spin damping on the ground / in the air (1/s). */
-  spinDamping: 5,
-  airSpinDamping: 0.75,
-  /** Below this speed on the ground a prop stops moving. */
-  restSpeed: 0.15,
-  /** A prop higher than this (m) flies over cars and people. */
-  flyOverZ: 1.6,
-  /** Benches face the nearest road or path within this distance (m). */
-  faceRoadM: 15,
-  /** Bench length per seat, and when seats are not tagged (m). */
-  seatLength: 0.6,
-  benchLengths: [1.5, 1.8, 2.0],
-  /** Standing props are bucketed in cells this wide (m) for the contact tests. */
-  cellM: 8,
-  /** Wall contacts (collision.js). */
-  tuning: { restitution: 0.3, wallFriction: 0.4, impactSpin: 0.25 },
-};
+export { PROP_KINDS, PROP_CONFIG };
 
 /** Point classes (classify.js) that are props. */
 export const PROP_CLASSES = new Set(Object.keys(PROP_KINDS));
@@ -171,6 +118,7 @@ export function createProps(config = PROP_CONFIG) {
   let carLoss = 0;
   /** Strongest hit the player took from a prop this step. */
   const playerHit = { strength: 0, x: 0, y: 0, nx: 0, ny: 0 };
+  let lampsDown = 0;
 
   const carMass = (c) => c.tuning.length * c.tuning.width * config.carMassPerM2;
 
@@ -230,6 +178,8 @@ export function createProps(config = PROP_CONFIG) {
    */
   function hit(car, p, mCar) {
     carLoss = 0;
+    // A fallen lamp lies on the ground: debris, no collision.
+    if (p.loose && p.kind.breakaway) return 0;
     if (!sameLevel(car, p) || p.z > config.flyOverZ || car.z > config.flyOverZ) return 0;
     const r = car.halfLength + p.halfLength + 0.5;
     if (Math.abs(car.x - p.x) > r || Math.abs(car.y - p.y) > r) return 0;
@@ -274,6 +224,10 @@ export function createProps(config = PROP_CONFIG) {
       p.thrownBy = car.prop ? car.thrownBy : car;
       // Breaking an anchored post off is at least as hard as bouncing off it.
       if (k.wall) carLoss = Math.max(carLoss, k.breakSpeed);
+      if (k.maxCarLoss) carLoss = Math.min(carLoss, k.maxCarLoss);
+      if (k.yawKick) car.yawRate = (car.yawRate || 0) + ((car.x - p.x) * ny - (car.y - p.y) * nx > 0 ? 1 : -1) * -vn * k.yawKick;
+      // Falls along the car's way.
+      p.fallAngle = Math.atan2(car.vy, car.vx);
     }
     const speed = -vn;
     p.vz = Math.max(p.vz, Math.min(k.maxLift, speed * k.liftPerSpeed));
@@ -294,6 +248,10 @@ export function createProps(config = PROP_CONFIG) {
         p.vz = -p.vz * config.landBounce;
         if (p.vz < 0.8) p.vz = 0;
       }
+    }
+    if (p.z > 0 && p.kind.airDrag) {
+      const f = Math.exp(-p.kind.airDrag * dt);
+      p.vx *= f; p.vy *= f;
     }
     const v = Math.hypot(p.vx, p.vy);
     if (p.z === 0 && v > 0) {
@@ -319,6 +277,8 @@ export function createProps(config = PROP_CONFIG) {
     moving,
     playerHit,
     config,
+    /** Lamp posts the player knocked down in the last step (wanted level). */
+    get lampsDown() { return lampsDown; },
 
     /** Moving props that knock pedestrians down (benches, bollards), refreshed per call. */
     hitters() {
@@ -384,6 +344,7 @@ export function createProps(config = PROP_CONFIG) {
      */
     step(dt, cars, grid, player = null) {
       playerHit.strength = 0;
+      lampsDown = 0;
       const reach = 2.5;
       for (const car of cars) {
         if (car.pedestrian) continue;
@@ -392,9 +353,12 @@ export function createProps(config = PROP_CONFIG) {
         for (let i = 0, n = standing.length + moving.length; i < n; i++) {
           const p = i < standing.length ? standing[i] : moving[i - standing.length];
           // AI drivers cannot steer around a post in the middle of a street: standing
-          // bollards and street furniture only stop the player.
-          if (p.kind.wall && !p.loose && car !== player) continue;
-          if (hit(car, p, m) > 0 && car === player && carLoss > playerHit.strength) {
+          // bollards and fixed furniture only stop the player. Lamp posts break away for
+          // the race and police cars too (fair), not for the traffic.
+          if (p.kind.wall && !p.loose && car !== player && !(p.kind.breakaway && !car.traffic)) continue;
+          const wasUp = !p.loose;
+          if (hit(car, p, m) > 0 && car === player && wasUp && p.loose && p.kind.breakaway) lampsDown++;
+          if (car === player && carLoss > playerHit.strength) {
             playerHit.strength = carLoss;
             playerHit.x = p.x; playerHit.y = p.y;
             const d = Math.hypot(player.x - p.x, player.y - p.y) || 1;
@@ -405,7 +369,7 @@ export function createProps(config = PROP_CONFIG) {
       // Moving props knock the others (the moving list may grow while iterating).
       for (let i = 0; i < moving.length; i++) {
         const a = moving[i];
-        if (a.speed < 2) continue;
+        if (a.speed < 2 || a.kind.breakaway) continue;
         for (const p of standingNear(a.x, a.y, a.halfLength + reach)) if (p !== a) hit(a, p, a.kind.mass);
         for (let j = 0; j < moving.length; j++) if (j !== i) hit(a, moving[j], a.kind.mass);
       }

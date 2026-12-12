@@ -1,0 +1,75 @@
+/**
+ * Kinds of street props and their tunables (world/props.js): OSM benches, waste baskets
+ * and bollards, and the street furniture of street-layout.js. Pure data.
+ */
+
+/** Per kind. mass (kg); breakSpeed: closing speed (m/s) that tears it off; kept: fraction
+ * of its speed a car keeps when it tears it off (on top of the impulse); wall: below
+ * breakSpeed the car bounces off (else it is just held back); airDrag (1/s): horizontal
+ * slowdown while it flies (light props tumble and catch the air).
+ * Breakaway kinds (lamp posts) are torn off by any race or police car, not only the
+ * player; they then lie as debris without collision. maxCarLoss caps the speed (m/s) a
+ * car is felt to lose (its damage); yawKick: spin given to the car per m/s of impact. */
+export const PROP_KINDS = {
+  bench: {
+    mass: 110, breakSpeed: 2, kept: 0.88, wall: false, restitution: 0.35,
+    liftPerSpeed: 0.28, maxLift: 9, spinPerSpeed: 0.35, slideDecel: 7, knocksPeople: true,
+    halfWidth: 0.275,
+  },
+  bin: {
+    // Knocked ~15-25 m by a car at 90 km/h: a soft hit, a low hop, drag in the air and
+    // tumbling on the ground.
+    mass: 12, breakSpeed: 0.3, kept: 0.995, wall: false, restitution: 0.1,
+    liftPerSpeed: 0.12, maxLift: 3, spinPerSpeed: 0.9, slideDecel: 12, airDrag: 1.2, knocksPeople: false,
+    halfLength: 0.25, halfWidth: 0.25,
+  },
+  bollard: {
+    mass: 90, breakSpeed: 16, kept: 0.55, wall: true, wallRestitution: 0.2, restitution: 0.15,
+    liftPerSpeed: 0.06, maxLift: 2, spinPerSpeed: 0.5, slideDecel: 11, knocksPeople: true,
+    halfLength: 0.13, halfWidth: 0.13,
+  },
+  // Lamp posts break away: below ~18 km/h the car bounces off; above, the lamp falls and
+  // the car keeps ~65 % of its speed (the impulse, then `kept`), ~5 % damage at most.
+  // The pole drags on the ground: it lies a few meters from its base.
+  lamp: {
+    mass: 150, breakSpeed: 5, kept: 0.72, wall: true, wallRestitution: 0.15, restitution: 0.1,
+    liftPerSpeed: 0, maxLift: 0, spinPerSpeed: 0.3, slideDecel: 80, knocksPeople: false,
+    breakaway: true, maxCarLoss: 10, yawKick: 0.02, halfLength: 0.15, halfWidth: 0.15,
+  },
+  // Set in concrete, never torn off; a car bounces off as off a wall whatever its speed.
+  stop_sign: { ...fixed(0.1) },
+  signal: { ...fixed(0.16) },
+  beacon: { ...fixed(0.11) },
+};
+
+function fixed(half) {
+  return {
+    mass: 500, breakSpeed: Infinity, kept: 1, wall: true, fixed: true, wallRestitution: 0.15,
+    restitution: 0.1, liftPerSpeed: 0, maxLift: 0, spinPerSpeed: 0, slideDecel: 20,
+    knocksPeople: false, halfLength: half, halfWidth: half,
+  };
+}
+
+export const PROP_CONFIG = {
+  /** A car weighs this x its footprint (m²) in kg. */
+  carMassPerM2: 150,
+  gravity: 9.81,
+  /** Bounce when landing (fraction of the falling speed). */
+  landBounce: 0.3,
+  /** Spin damping on the ground / in the air (1/s). */
+  spinDamping: 5,
+  airSpinDamping: 0.75,
+  /** Below this speed on the ground a prop stops moving. */
+  restSpeed: 0.15,
+  /** A prop higher than this (m) flies over cars and people. */
+  flyOverZ: 1.6,
+  /** Benches face the nearest road or path within this distance (m). */
+  faceRoadM: 15,
+  /** Bench length per seat, and when seats are not tagged (m). */
+  seatLength: 0.6,
+  benchLengths: [1.5, 1.8, 2.0],
+  /** Standing props are bucketed in cells this wide (m) for the contact tests. */
+  cellM: 8,
+  /** Wall contacts (collision.js). */
+  tuning: { restitution: 0.3, wallFriction: 0.4, impactSpin: 0.25 },
+};

@@ -112,6 +112,11 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
       if (wanted.heat > before) crashCooldown = config.crashCooldownS;
     },
 
+    /** The player knocked down n lamp posts (props.lampsDown): a little heat. */
+    lampsDown(n) {
+      for (let i = 0; i < n; i++) wanted.lampDown(police.state.seen);
+    },
+
     /** Busted: the police got the player; stars cleared, the police stand down. */
     bust() {
       wanted.clear();

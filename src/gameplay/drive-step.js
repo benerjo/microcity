@@ -50,6 +50,7 @@ export function stepDriving({ input, car, dt, races, fleet, life, props, raceCon
     const points = world.list('points');
     props.sync(points, roads, cachedStreetLayout(points, roads).furniture);
     propImpact = props.step(dt, fleet.all, grid, car);
+    if (props.lampsDown) life.lampsDown(props.lampsDown);
   }
 
   if (ev.busted) {

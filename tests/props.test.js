@@ -132,3 +132,64 @@ test('props: a bollard stops a slow car like a wall, breaks off at speed', () =>
   assert(fast.list[0].loose, 'broken off');
   assert(c.vx < 25 * PROP_KINDS.bollard.kept + 0.5 && c.vx > 5, `car loses about half its speed: ${c.vx}`);
 });
+
+const lampProp = (props) => {
+  props.sync([], [], [{ id: 'f:lamp:0:0', cls: 'lamp', x: 0, y: 0, angle: 0, armM: 1.6 }]);
+  return props.list[0];
+};
+
+test('props: a lamp post stops a slow car, breaks away at speed and lies as debris', () => {
+  const slow = createProps();
+  lampProp(slow);
+  const s = car(-2.4, 0, 3);
+  run(slow, [s], 0.5);
+  assert(!slow.list[0].loose, 'still standing');
+  assert(s.vx <= 0, `the slow car bounces: ${s.vx}`);
+
+  const props = createProps();
+  const lamp = lampProp(props);
+  const c = car(-3, 0, 25);
+  let down = 0, impact = 0;
+  for (let t = 0; t < 0.4; t += 1 / 60) {
+    c.x += c.vx / 60; c.y += c.vy / 60;
+    impact = Math.max(impact, props.step(1 / 60, [c], null, c));
+    down += props.lampsDown;
+  }
+  assert(lamp.loose, 'knocked down');
+  assertEqual(down, 1, 'counted once for the wanted level');
+  assert(c.vx > 25 * 0.6 && c.vx < 25 * 0.7, `car keeps about 65 %: ${c.vx}`);
+  assert(impact <= PROP_KINDS.lamp.maxCarLoss + 1e-9 && impact > 5, `damage capped: ${impact}`);
+  // It lies near its base; another car drives over it.
+  run(props, [], 3);
+  assert(Math.hypot(lamp.x, lamp.y) < 8, `lies near its base: ${lamp.x}`);
+  const next = car(lamp.x - 3, lamp.y, 20);
+  run(props, [next], 0.4);
+  assertClose(next.vx, 20, 1e-9, 'debris has no collision');
+});
+
+test('props: race and police cars knock lamps down too, traffic drives through', () => {
+  const player = car(-100, 50, 0);
+  const rival = createProps();
+  lampProp(rival);
+  const r = car(-3, 0, 25);
+  for (let t = 0; t < 0.4; t += 1 / 60) { r.x += r.vx / 60; rival.step(1 / 60, [player, r], null, player); }
+  assert(rival.list[0].loose, 'a rival knocks it down');
+  assert(r.vx < 25 * 0.7, `and pays for it: ${r.vx}`);
+  const traffic = createProps();
+  lampProp(traffic);
+  const t0 = { ...car(-3, 0, 25), traffic: true };
+  for (let t = 0; t < 0.4; t += 1 / 60) { t0.x += t0.vx / 60; traffic.step(1 / 60, [player, t0], null, player); }
+  assert(!traffic.list[0].loose, 'traffic does not');
+  assertEqual(t0.vx, 25);
+});
+
+test('props: a bin hit at 90 km/h lands a few car lengths away', () => {
+  const props = createProps();
+  props.sync([{ id: 'n9', cls: 'bin', x: 0, y: 0, colour: '', material: '' }], []);
+  const c = car(-4, 0, 25);
+  run(props, [c], 0.3);
+  run(props, [], 8);
+  const bin = props.list[0];
+  const d = Math.hypot(bin.x, bin.y);
+  assert(d > 10 && d < 30, `bin travelled ${d.toFixed(1)} m`);
+});

@@ -1,6 +1,7 @@
 /**
- * Fixed street furniture seen from above (world/street-layout.js, world/props.js):
- * lamp posts with their arm over the road, stop signs, traffic lights with an arm over
+ * Street furniture seen from above (world/street-layout.js, world/props.js):
+ * lamp posts with their arm over the road (outlined, with a warm halo so they read at
+ * race speed; a knocked-down lamp lies on the ground), stop signs, traffic lights with an arm over
  * the lane and the light they show now, zebra beacons (black and white posts with a
  * flashing orange globe). Each stands on a base plate and casts a long thin shadow away
  * from the light, so it reads as tall and set in the ground. Drawn above the cars (they
@@ -18,7 +19,18 @@ export const FURNITURE_STYLE = {
   pole: '#7d8287',
   poleTop: '#b4b9bd',
   lampHead: '#3b3e42',
-  lampGlass: '#f4efd2',
+  lampGlass: '#ffe9a8',
+  /** Lamps: drawn pole radius (the hitbox is smaller: forgiving), outline, halo under the
+   * head, a darker and longer shadow, and a minimum pole radius in device pixels. */
+  lampPoleR: 0.22,
+  lampOutline: '#1c1d1f',
+  lampOutlineW: 0.08,
+  lampHalo: 'rgba(255, 214, 120, 0.25)',
+  lampHaloR: 1.2,
+  lampShadow: 'rgba(25, 24, 22, 0.5)',
+  lampShadowScale: 1.3,
+  lampMinPx: 3,
+  fallenPole: '#6a6e72',
   signRed: '#c8202a',
   signWhite: '#f2f2f2',
   signalHead: '#1d1f22',
@@ -30,36 +42,43 @@ export const FURNITURE_STYLE = {
 
 /**
  * @param {CanvasRenderingContext2D} ctx
- * @param {any[]} props every prop (only the fixed ones are drawn)
+ * @param {any[]} props every prop (only the street furniture is drawn)
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect
  * @param {number} time seconds (traffic lights, beacons)
  */
 export function drawFurniture(ctx, props, rect, time, style = FURNITURE_STYLE) {
   const lx = -BUILDING_STYLE.light.x, ly = -BUILDING_STYLE.light.y;
-  // Shadows first, all of them under every post.
-  ctx.strokeStyle = style.shadow;
+  const t = ctx.getTransform();
+  const minR = style.lampMinPx / (Math.hypot(t.a, t.b) || 1);
+  // Shadows first, all of them under every post (a fallen lamp casts none).
   ctx.lineCap = 'round';
   for (const p of props) {
-    if (!p.kind.fixed || !inRect(p, rect)) continue;
-    const d = style.heights[p.cls] * style.shadowPerM;
-    ctx.lineWidth = p.halfWidth * 1.6;
+    if (!isFurniture(p) || p.loose || !inRect(p, rect)) continue;
+    const lamp = p.cls === 'lamp';
+    const d = style.heights[p.cls] * style.shadowPerM * (lamp ? style.lampShadowScale : 1);
+    ctx.strokeStyle = lamp ? style.lampShadow : style.shadow;
+    ctx.lineWidth = (lamp ? Math.max(style.lampPoleR, minR) : p.halfWidth) * 1.6;
     ctx.beginPath();
     ctx.moveTo(p.x, p.y);
     ctx.lineTo(p.x + lx * d, p.y + ly * d);
     ctx.stroke();
   }
   for (const p of props) {
-    if (!p.kind.fixed || !inRect(p, rect)) continue;
+    if (!isFurniture(p) || !inRect(p, rect)) continue;
     ctx.save();
     ctx.translate(p.x, p.y);
+    if (p.loose) { drawFallenLamp(ctx, p, style); ctx.restore(); continue; }
     ctx.rotate(p.angle);
-    if (p.cls === 'lamp') drawLamp(ctx, p, style);
+    if (p.cls === 'lamp') drawLamp(ctx, p, Math.max(style.lampPoleR, minR), style);
     else if (p.cls === 'stop_sign') drawStopSign(ctx, p, style);
     else if (p.cls === 'signal') drawSignal(ctx, p, time, style);
     else drawBeacon(ctx, p, time, style);
     ctx.restore();
   }
 }
+
+/** Fixed furniture and lamp posts (which break away). */
+export const isFurniture = (p) => p.kind.fixed || p.cls === 'lamp';
 
 const inRect = (p, r) => p.x > r.minX - 6 && p.x < r.maxX + 6 && p.y > r.minY - 6 && p.y < r.maxY + 6;
 
@@ -77,10 +96,30 @@ function post(ctx, r, style) {
   ctx.fill();
 }
 
-/** Local +x points towards the road (the arm). */
-function drawLamp(ctx, p, style) {
+/** Local +x points towards the road (the arm). r: drawn pole radius. */
+function drawLamp(ctx, p, r, style) {
   const arm = p.feature.armM || 1.6;
-  post(ctx, p.halfWidth, style);
+  ctx.fillStyle = style.lampHalo;
+  ctx.beginPath();
+  ctx.arc(arm, 0, style.lampHaloR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = style.lampOutline;
+  const o = style.lampOutlineW;
+  ctx.fillRect(-r * 2 - o, -r * 2 - o, (r * 2 + o) * 2, (r * 2 + o) * 2);
+  ctx.fillStyle = style.base;
+  ctx.fillRect(-r * 2, -r * 2, r * 4, r * 4);
+  ctx.fillStyle = style.lampOutline;
+  ctx.beginPath();
+  ctx.arc(0, 0, r + o, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = style.pole;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = style.poleTop;
+  ctx.beginPath();
+  ctx.arc(-r * 0.3, -r * 0.3, r * 0.45, 0, Math.PI * 2);
+  ctx.fill();
   ctx.strokeStyle = style.pole;
   ctx.lineWidth = 0.1;
   ctx.beginPath();
@@ -94,6 +133,27 @@ function drawLamp(ctx, p, style) {
   ctx.fillStyle = style.lampGlass;
   ctx.beginPath();
   ctx.ellipse(arm + 0.05, 0, 0.24, 0.11, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** A knocked-down lamp: the pole lying along the way it fell, its head dark. */
+function drawFallenLamp(ctx, p, style) {
+  ctx.rotate(p.fallAngle ?? p.angle);
+  const len = style.heights.lamp;
+  ctx.fillStyle = style.shadow;
+  ctx.fillRect(0, -0.05, len, 0.3);
+  ctx.strokeStyle = style.lampOutline;
+  ctx.lineWidth = 0.26;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(len, 0);
+  ctx.stroke();
+  ctx.strokeStyle = style.fallenPole;
+  ctx.lineWidth = 0.16;
+  ctx.stroke();
+  ctx.fillStyle = style.lampHead;
+  ctx.beginPath();
+  ctx.ellipse(len, 0, 0.38, 0.2, 0, 0, Math.PI * 2);
   ctx.fill();
 }
 

@@ -16,8 +16,10 @@ export const STREAM_CONFIG = {
   aheadS: 6,
   maxAheadM: 300,
   aheadRadiusM: 250,
-  /** A chunk that failed is retried after this delay. */
-  retryS: 30,
+  /** A chunk that failed is retried after retryS, then twice as long after each new
+   * failure, up to retryMaxS (a server hiccup heals fast, an outage is not hammered). */
+  retryS: 5,
+  retryMaxS: 60,
 };
 
 /**
@@ -76,6 +78,10 @@ export function createStreamer({ source, parse, world, config = STREAM_CONFIG, o
   /** key -> token of the current load, so a load finishing after an unload is dropped */
   const tokens = new Map();
   const failedAt = new Map();
+  /** Failures in a row per chunk (back-off). */
+  const failures = new Map();
+  const retryDue = (key, now) =>
+    now - failedAt.get(key) > Math.min(config.retryMaxS, config.retryS * 2 ** ((failures.get(key) || 1) - 1)) * 1000;
   let nextToken = 1;
   /** Keys kept loaded whatever the distance (see pin). */
   const pinned = new Set();
@@ -96,6 +102,7 @@ export function createStreamer({ source, parse, world, config = STREAM_CONFIG, o
     if (tokens.get(key) !== token) return;
     states.set(key, 'error');
     failedAt.set(key, clock());
+    failures.set(key, (failures.get(key) || 0) + 1);
     onFailed?.(key, err);
     checkWaiters();
   }
@@ -117,6 +124,7 @@ export function createStreamer({ source, parse, world, config = STREAM_CONFIG, o
           if (tokens.get(key) !== token) return;
           world.addChunk(key, parsed);
           states.set(key, 'loaded');
+          failures.delete(key);
           onLoaded?.(key);
           checkWaiters();
         }, (err) => fail(key, token, err));
@@ -128,6 +136,13 @@ export function createStreamer({ source, parse, world, config = STREAM_CONFIG, o
   return {
     /** @type {ReadonlyMap<string, string>} */
     states,
+
+    /** Number of chunks that failed (retried later). */
+    get failed() {
+      let n = 0;
+      for (const s of states.values()) if (s === 'error') n++;
+      return n;
+    },
 
     /** Number of chunks still loading. */
     get pending() {
@@ -145,9 +160,14 @@ export function createStreamer({ source, parse, world, config = STREAM_CONFIG, o
       const fresh = [];
       for (const key of wantedChunks(lat, lon, aheadLat, aheadLon, config)) {
         const s = states.get(key);
-        if (!s || (s === 'error' && now - failedAt.get(key) > config.retryS * 1000)) fresh.push(key);
+        if (!s || (s === 'error' && retryDue(key, now))) fresh.push(key);
       }
-      for (const key of pinned) if (!states.has(key) && !fresh.includes(key)) fresh.push(key);
+      // Pinned chunks (a race corridor) too, failed ones included, wherever the player is.
+      for (const key of pinned) {
+        if (fresh.includes(key)) continue;
+        const s = states.get(key);
+        if (!s || (s === 'error' && retryDue(key, now))) fresh.push(key);
+      }
       for (const key of chunksToUnload(states.keys(), lat, lon, config.unloadRadiusM)) {
         if (pinned.has(key)) continue;
         const wasLoaded = states.get(key) === 'loaded';
@@ -156,6 +176,7 @@ export function createStreamer({ source, parse, world, config = STREAM_CONFIG, o
         if (wasLoaded) onUnloaded?.(key);
         tokens.delete(key);
         failedAt.delete(key);
+        failures.delete(key);
       }
       return fresh.length ? load(fresh) : null;
     },
