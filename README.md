@@ -48,5 +48,14 @@ Open http://localhost:8000/ — tests at http://localhost:8000/tests/, or headle
 - [Architecture](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md) (what is left)
 - [Changelog](docs/CHANGELOG.md) (what is done)
+- [Cars](docs/CARS.md) (every car the player can drive)
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+## License
+
+MicroCity is free software, licensed under the
+[GNU General Public License, version 3 or (at your option) any later version](LICENSE)
+(`GPL-3.0-or-later`). Every source file carries the GPL notice.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under
+the [Open Database License](https://opendatacommons.org/licenses/odbl/) (ODbL), not the
+GPL.

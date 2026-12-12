@@ -1,3 +1,22 @@
+/*
+ * MicroCity: a top-down racing game on the real streets of Cyprus.
+ * Copyright (C) 2026 benerjo
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 /**
  * Race gaps for the HUD: time to the car ahead and behind (taken at the last checkpoint
  * both cars passed, like split times on TV) and each car's share of the race done (the

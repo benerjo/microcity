@@ -26,6 +26,9 @@ See `docs/GAME_DESIGN.md` (what), `docs/ARCHITECTURE.md` (how), `docs/ROADMAP.md
 - **Vector art style, not pixel art**: cars, trees, map and UI are drawn as vector shapes
   (Canvas paths); no bitmap sprites, no pixelated scaling.
 - **OSM attribution** "© OpenStreetMap contributors" must always be visible in-game (ODbL).
+- **License: GPL-3.0-or-later** (`LICENSE`). Every source file (`.js`, `.py`, `.html`,
+  `.css`) starts with the GPL notice ending in `SPDX-License-Identifier: GPL-3.0-or-later`
+  (after `<!DOCTYPE html>` in HTML): copy it from an existing file into every new one.
 
 ## Running
 
