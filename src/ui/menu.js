@@ -34,8 +34,9 @@ const KEYS = {
  * @param {(def: any) => ({ points: number[][], loop: boolean } | null | Promise<{ points: number[][], loop: boolean } | null>)} opts.routeOf
  *   the route shape of a race ([lat, lon] points) for the map and the card preview
  * @param {() => void} [opts.onNewCareer] erase the career (after a second press)
+ * @param {() => void} [opts.onOptions] the settings (sound, camera, scenery, controls)
  */
-export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer = () => {} }) {
+export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer = () => {}, onOptions = () => {} }) {
   const $ = (sel) => /** @type {any} */ (el.querySelector(sel));
   const map = createMenuMap({ canvas: $('canvas.map') });
   const panel = $('.panel');
@@ -84,6 +85,7 @@ export function createMenu({ el, geocoder, onPick, onStart, routeOf, onNewCareer
   });
   newCareer.addEventListener('blur', resetNewCareer);
   continueButton.addEventListener('click', () => { if (continueAt) onPick(continueAt); });
+  $('#options').addEventListener('click', () => onOptions());
 
   function setTab(name, focus = true) {
     tab = name;

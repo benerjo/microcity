@@ -75,7 +75,7 @@ export function stepDriving({ input, car, dt, races, fleet, life, props, birds, 
     const lost = races?.bust();
     life.bust();
     const fine = onBusted ? onBusted(stars, lost ? races.active : null) : 0;
-    raceControls.flash((lost ? 'BUSTED — race lost' : 'BUSTED') + (fine ? ` · fine $${fine}` : ''), 3);
+    raceControls.banner((lost ? 'BUSTED — race lost' : 'BUSTED') + (fine ? ` · fine $${fine}` : ''), 3, 'warn');
   } else if (ev.escaped) {
     raceControls.flash('You lost the police', 2);
   }

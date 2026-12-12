@@ -13,10 +13,11 @@ import { SESSION_CONFIG } from '../gameplay/race-session.js';
  * @param {{ input: ReturnType<import('../core/input.js').createInput>,
  *   hud: ReturnType<import('./race-hud.js').createRaceHud>,
  *   canEnter?: (def: any) => string, onFinish?: ((active: any) => void) | null,
- *   onMenu?: (() => void) | null }} deps canEnter: '' or why the race cannot start now;
- *   onFinish: the player finished (or did not); onMenu: "Next race" on the results card
+ *   onMenu?: (() => void) | null, toast?: (text: string, seconds?: number, cls?: string) => void }} deps
+ *   canEnter: '' or why the race cannot start now; onFinish: the player finished (or did
+ *   not); onMenu: "Next race" on the results card; toast: small notices (ui/toasts.js)
  */
-export function createRaceControls({ input, hud, canEnter = () => '', onFinish = null, onMenu = null }) {
+export function createRaceControls({ input, hud, canEnter = () => '', onFinish = null, onMenu = null, toast = null }) {
   /** Race to enter as soon as there is a session and a car (?race=). */
   let pending = null;
   const overlay = { route: null, gate: null, markers: null, cars: null, police: null };
@@ -96,7 +97,7 @@ export function createRaceControls({ input, hud, canEnter = () => '', onFinish =
         if (act === 'menu' && onMenu) return onMenu();
         if (act === 'again') return a.def.tour && a.result?.busted ? enter(s, a.def) : s.restart();
         if (input.actionPressed('leave')) {
-          if (a.def.tour && !finished && a.race.phase === 'running') hud.flash('Tour saved', 2);
+          if (a.def.tour && !finished && a.race.phase === 'running') (toast || hud.flash)('Tour saved', 2);
           return s.leave();
         }
         if (a.def.tour && !finished) {
@@ -135,9 +136,15 @@ export function createRaceControls({ input, hud, canEnter = () => '', onFinish =
       return overlay;
     },
 
-    /** Banner message (e.g. "Traffic off"). */
-    flash(text, seconds = 1.5) {
-      hud.flash(text, seconds);
+    /** A small notice under the minimap (e.g. "Traffic off"); the banner without toasts. */
+    flash(text, seconds = 1.5, cls = '') {
+      if (toast) toast(text, seconds, cls);
+      else hud.flash(text, seconds);
+    },
+
+    /** The big centre banner: kept for what must not be missed (busted). */
+    banner(text, seconds = 2, cls = '') {
+      hud.flash(text, seconds, cls);
     },
 
     updateHud(s, car, now) {
@@ -158,7 +165,7 @@ export function createRaceControls({ input, hud, canEnter = () => '', onFinish =
     leave(s) {
       const a = s?.mode === 'racing' ? s.active : null;
       if (!a) return;
-      if (a.def.tour && a.race?.phase === 'running') hud.flash('Tour saved', 2);
+      if (a.def.tour && a.race?.phase === 'running') (toast || hud.flash)('Tour saved', 2);
       s.leave();
     },
   };

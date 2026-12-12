@@ -1,13 +1,16 @@
 /**
- * Pause menu (DOM): resume, a roadside repair (free driving, damaged car), volume,
- * camera zoom (stopped and at full speed), scenery (each part of the world's life on or
- * off), controls (rebind the driving keys), back to the
- * start menu, new career (asks twice), credits. Opened with Esc or P while driving; the
+ * Pause menu (DOM), short on purpose:
+ * - Resume; Restart / Leave (racing); Repair (free driving, damaged car: the one place
+ *   it shows money); Map; Settings; Quit to the start menu.
+ * - Settings: volume and mute, camera zoom (stopped, at full speed), Scenery (each part
+ *   of the world's life on or off), Controls (rebind the driving keys), credits.
+ * "New career" lives in the start menu only. Opened with Esc or P while driving; the
  * game is paused while it is open.
- * Keyboard: Tab / Shift+Tab between buttons, Enter to press, Esc or P to resume (Esc in
- * the controls and scenery views: back).
+ * Keyboard: up / down between lines, left / right change a setting, Enter to press, Esc
+ * back one level (or resume), P resume.
  */
 import { SETTINGS_CONFIG, SCENERY_OPTIONS } from './settings.js';
+import { formatMoney } from '../gameplay/economy.js';
 import { REBINDABLE, rebind, keyLabel } from '../core/input.js';
 
 const CREDITS = `Map data © OpenStreetMap contributors (ODbL), Cyprus extract by Geofabrik,
@@ -17,7 +20,7 @@ address search by Nominatim. Cars, map and sound are drawn and synthesized in co
 /**
  * @param {{ el: HTMLElement, settings: ReturnType<import('./settings.js').createSettings>,
  *   audio: { setVolume: (v: number) => void, setMuted: (m: boolean) => void, setPaused: (p: boolean) => void },
- *   onQuit: () => void, onNewCareer: () => void,
+ *   onQuit: () => void, onMap?: () => void,
  *   bindings: Record<string, string[]>, defaults: Record<string, string[]>,
  *   roadside?: { cost: () => number, money: () => number, run: () => string },
  *   race?: { kind: () => '' | 'race' | 'tour', restart: () => void, leave: () => void },
@@ -27,9 +30,12 @@ address search by Nominatim. Cars, map and sound are drawn and synthesized in co
  *   roadside: a mechanic called on the spot (free driving only), cost 0 when not offered;
  *   race: restart / leave the race being driven
  */
-export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bindings, defaults, roadside, race, onZoom, onScenery }) {
+export function createPauseMenu({ el, settings, audio, onQuit, bindings, defaults, roadside, race, onZoom, onScenery, onMap }) {
   let open = false;
-  let confirmReset = false;
+  /** Opened from the start menu (settings only): Back and Esc close it. */
+  let fromMenu = false;
+  /** Called once the settings opened from the start menu close (focus back there). */
+  let onDone = null;
   let focusKey = 'resume';
   /** 'main', 'controls' or 'scenery'. */
   let view = 'main';
@@ -66,24 +72,64 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
     }
     if (e.code === 'Escape' && view !== 'main') {
       e.preventDefault();
+      // Back one level: scenery and controls are under the settings.
       focusKey = view;
-      view = 'main';
+      if (view === 'settings' && fromMenu) return close();
+      view = view === 'settings' ? 'main' : 'settings';
       return render();
     }
+    if (arrowKey(e)) return;
     if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
       close();
     }
   });
 
-  function button(key, label, onClick, cls = '') {
+  /** @param {string} [hint] its key, shown on the right ("Esc", "M") */
+  function button(key, label, onClick, cls = '', hint = '') {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.key = key;
     b.textContent = label;
+    if (hint) {
+      const k = document.createElement('kbd');
+      k.textContent = hint;
+      b.append(k);
+    }
     if (cls) b.className = cls;
     b.addEventListener('click', () => { focusKey = key; onClick(); });
     return b;
+  }
+
+  /**
+   * Arrows: up / down move between the lines of the menu (a settings row is one line),
+   * left / right press the ◀ ▶ of a settings row or move along a row of buttons.
+   * @returns {boolean} handled
+   */
+  function arrowKey(e) {
+    const dir = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -2, ArrowRight: 2 }[e.code];
+    if (!dir) return false;
+    e.preventDefault();
+    const active = /** @type {HTMLElement | null} */ (document.activeElement);
+    const lines = [...el.children].filter((c) => (c.tagName === 'BUTTON' && !c.disabled) || (c.classList.contains('row') && c.querySelector('button')));
+    const line = lines.find((l) => l === active || l.contains(active));
+    if (Math.abs(dir) === 1) {
+      const i = line ? lines.indexOf(line) : -1;
+      const next = lines[(i + dir + lines.length) % lines.length];
+      /** @type {HTMLElement | null} */ (next?.tagName === 'BUTTON' ? next : next?.querySelector('button'))?.focus();
+      return true;
+    }
+    if (!line || line.tagName === 'BUTTON') return true;
+    if (line.classList.contains('value')) {
+      const id = line.querySelector('button').dataset.key.replace(/-down$/, '');
+      const b = /** @type {HTMLButtonElement | null} */ (line.querySelector(`[data-key="${id}-${dir < 0 ? 'down' : 'up'}"]`));
+      if (b) b.click();
+      return true;
+    }
+    const buttons = [...line.querySelectorAll('button')];
+    const i = buttons.indexOf(/** @type {any} */ (active));
+    buttons[Math.max(0, Math.min(buttons.length - 1, i + Math.sign(dir)))]?.focus();
+    return true;
   }
 
   function renderScenery() {
@@ -109,7 +155,7 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
     el.replaceChildren(
       title,
       ...rows,
-      button('back', 'Back', () => { view = 'main'; focusKey = 'scenery'; render(); }),
+      button('back', 'Back', () => { view = 'settings'; focusKey = 'scenery'; render(); }, '', 'Esc'),
       help,
     );
     /** @type {HTMLElement | null} */ (el.querySelector(`[data-key="${focusKey}"]`) || el.querySelector('button'))?.focus();
@@ -139,58 +185,72 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
         settings.saveBindings(bindings, defaults);
         render();
       }),
-      button('back', 'Back', () => { view = 'main'; focusKey = 'controls'; render(); }),
+      button('back', 'Back', () => { view = 'settings'; focusKey = 'controls'; render(); }, '', 'Esc'),
       help,
     );
     /** @type {HTMLElement | null} */ (el.querySelector(`[data-key="${waiting ? `key-${waiting}` : focusKey}"]`) || el.querySelector('button'))?.focus();
   }
 
-  function render() {
-    if (view === 'controls') return renderControls();
-    if (view === 'scenery') return renderScenery();
-    const title = document.createElement('h2');
-    title.textContent = 'Paused';
-    const volume = document.createElement('div');
-    volume.className = 'row';
+  /** A row of the settings: its label and the buttons that change it (◀ ▶ with ← →). */
+  function valueRow(id, text, down, up, extra = []) {
+    const row = document.createElement('div');
+    row.className = 'row value';
     const label = document.createElement('span');
-    label.textContent = `Volume ${settings.muted ? 'muted' : `${Math.round(settings.volume * 100)}%`}`;
+    label.textContent = text;
+    row.append(label, button(`${id}-down`, '◀', down, 'step'), button(`${id}-up`, '▶', up, 'step'), ...extra);
+    return row;
+  }
+
+  function renderSettings() {
+    const title = document.createElement('h2');
+    title.textContent = 'Settings';
     const step = SETTINGS_CONFIG.volumeStep;
-    volume.append(
-      label,
-      button('down', '−', () => setVolume(settings.volume - step)),
-      button('up', '+', () => setVolume(settings.volume + step)),
-      button('mute', settings.muted ? 'Sound on' : 'Mute', () => { settings.setMuted(!settings.muted); audio.setMuted(settings.muted); render(); }),
-    );
+    const volume = valueRow('volume', `Volume ${settings.muted ? 'muted' : `${Math.round(settings.volume * 100)}%`}`,
+      () => setVolume(settings.volume - step), () => setVolume(settings.volume + step),
+      [button('mute', settings.muted ? 'Sound on' : 'Mute', () => { settings.setMuted(!settings.muted); audio.setMuted(settings.muted); render(); })]);
     const zoomStep = SETTINGS_CONFIG.zoomStep;
     const zoomRow = (which, name) => {
-      const row = document.createElement('div');
-      row.className = 'row';
-      const text = document.createElement('span');
-      text.textContent = `${name} ${Math.round(settings[which] * 100)}%`;
       const set = (v) => { settings.setZoom(which, v); onZoom?.(); render(); };
-      row.append(
-        text,
-        button(`${which}-out`, '−', () => set(settings[which] - zoomStep)),
-        button(`${which}-in`, '+', () => set(settings[which] + zoomStep)),
-      );
-      return row;
+      return valueRow(which, `${name} ${Math.round(settings[which] * 100)}%`,
+        () => set(settings[which] - zoomStep), () => set(settings[which] + zoomStep));
     };
+    const help = document.createElement('p');
+    help.className = 'credits';
+    help.textContent = '← → change the line in focus. Zoom ▶ brings the camera closer. Saved on this computer.';
     const offCount = SCENERY_OPTIONS.filter((o) => !settings.scenery[o.key]).length;
-    const scenery = button('scenery', offCount ? `Scenery (${offCount} off)` : 'Scenery', () => {
-      view = 'scenery'; note = ''; focusKey = `scenery-${SCENERY_OPTIONS[0].key}`; render();
-    });
-    const zoomHelp = document.createElement('p');
-    zoomHelp.className = 'credits';
-    zoomHelp.textContent = 'Zoom: + brings the camera closer. Saved on this computer.';
     const credits = document.createElement('p');
     credits.className = 'credits';
     credits.textContent = CREDITS;
+    el.replaceChildren(
+      title,
+      volume,
+      zoomRow('zoomRest', 'Zoom stopped'),
+      zoomRow('zoomFast', 'Zoom at speed'),
+      button('scenery', offCount ? `Scenery · ${offCount} off` : 'Scenery', () => {
+        view = 'scenery'; note = ''; focusKey = `scenery-${SCENERY_OPTIONS[0].key}`; render();
+      }, 'more'),
+      button('controls', 'Controls', () => { view = 'controls'; note = ''; focusKey = `key-${Object.keys(REBINDABLE)[0]}`; render(); }, 'more'),
+      button('back', 'Back', () => { if (fromMenu) { close(); return; } view = 'main'; focusKey = 'settings'; render(); }, '', 'Esc'),
+      help,
+      credits,
+    );
+    /** @type {HTMLElement | null} */ (el.querySelector(`[data-key="${focusKey}"]`) || el.querySelector('button'))?.focus();
+  }
+
+  function render() {
+    if (view === 'controls') return renderControls();
+    if (view === 'scenery') return renderScenery();
+    if (view === 'settings') return renderSettings();
+    const title = document.createElement('h2');
+    title.textContent = 'Paused';
     const repairCost = roadside ? roadside.cost() : 0;
     const repairs = [];
     if (repairCost > 0) {
+      // The one place the pause menu shows money: when it can be spent.
       const money = roadside.money();
-      const label = money >= repairCost ? `Call a mechanic: repair for $${repairCost.toLocaleString('en-US')}`
-        : money > 0 ? `Call a mechanic: repair what $${Math.floor(money).toLocaleString('en-US')} pays for` : 'Call a mechanic (no money)';
+      const have = ` · you have ${formatMoney(money)}`;
+      const label = money >= repairCost ? `Repair the car: ${formatMoney(repairCost)}${have}`
+        : money > 0 ? `Repair what ${formatMoney(Math.floor(money))} pays for (full: ${formatMoney(repairCost)})` : `Repair: ${formatMoney(repairCost)}${have}`;
       const b = button('repair', label, () => {
         note = roadside.run() || 'Repaired';
         render();
@@ -200,32 +260,21 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
     }
     const status = document.createElement('p');
     status.className = 'credits';
-    status.textContent = view === 'main' && note ? note : '';
+    status.textContent = note;
     const kind = race ? race.kind() : '';
     const raceButtons = kind ? [
-      button('restart', kind === 'tour' ? 'Back to the last checkpoint' : 'Restart race', () => { close(); race.restart(); }),
-      button('leave', kind === 'tour' ? 'Leave race (progress saved)' : 'Leave race', () => { close(); race.leave(); }),
+      button('restart', kind === 'tour' ? 'Last checkpoint' : 'Restart race', () => { close(); race.restart(); }, '', 'R'),
+      button('leave', kind === 'tour' ? 'Leave (progress saved)' : 'Leave race', () => { close(); race.leave(); }, '', '⌫'),
     ] : [];
     el.replaceChildren(
       title,
-      button('resume', 'Resume', close, 'primary'),
+      button('resume', 'Resume', close, 'primary', 'Esc'),
       ...raceButtons,
       ...repairs,
-      ...(status.textContent ? [status] : []),
-      volume,
-      zoomRow('zoomRest', 'Zoom when stopped'),
-      zoomRow('zoomFast', 'Zoom at full speed'),
-      zoomHelp,
-      scenery,
-      button('controls', 'Controls', () => { view = 'controls'; note = ''; focusKey = `key-${Object.keys(REBINDABLE)[0]}`; render(); }),
-      button('quit', 'Back to the start menu', () => { close(); onQuit(); }),
-      button('reset', confirmReset ? 'Erase my career? Press again to confirm' : 'New career', () => {
-        if (!confirmReset) { confirmReset = true; render(); return; }
-        confirmReset = false;
-        onNewCareer();
-        close();
-      }, confirmReset ? 'danger' : ''),
-      credits,
+      ...(note ? [status] : []),
+      ...(onMap ? [button('map', 'Map', () => { close(); onMap(); }, '', 'M')] : []),
+      button('settings', 'Settings', () => { view = 'settings'; note = ''; focusKey = 'volume-up'; render(); }, 'more'),
+      button('quit', 'Quit to the start menu', () => { close(); onQuit(); }),
     );
     /** @type {HTMLElement | null} */ (el.querySelector(`[data-key="${focusKey}"]`) || el.querySelector('button'))?.focus();
   }
@@ -239,12 +288,17 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
     if (!open) return;
     open = false;
     note = '';
-    confirmReset = false;
     view = 'main';
     waiting = '';
     el.hidden = true;
     el.replaceChildren();
     audio.setPaused(false);
+    if (fromMenu) {
+      fromMenu = false;
+      const done = onDone;
+      onDone = null;
+      done?.();
+    }
   }
 
   return {
@@ -252,9 +306,24 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
     show() {
       if (open) return;
       open = true;
+      fromMenu = false;
       focusKey = 'resume';
       el.hidden = false;
       audio.setPaused(true);
+      render();
+    },
+    /**
+     * The settings alone, from the start menu (no game running).
+     * @param {() => void} [done] called when they close
+     */
+    showSettings(done) {
+      if (open) return;
+      open = true;
+      fromMenu = true;
+      onDone = done || null;
+      view = 'settings';
+      focusKey = 'volume-up';
+      el.hidden = false;
       render();
     },
     close,

@@ -87,6 +87,9 @@ garages → unlock harder races elsewhere on the island.
   interest): in the game an arrow around the car points at it as the crow flies, with
   the distance, and the minimap shows it. No GPS route: finding the roads is the game.
   Reached within 25 m, it clears itself.
+- Places never seen are under a fog. `T` travels to the marker (or the crosshair) if
+  that place has been explored: the car lands on the nearest road there. Free, but not
+  during a race nor with the police after you.
 
 ### Races
 - Routes are generated on the OSM road graph (A* between waypoints), so every race follows
@@ -169,10 +172,14 @@ garages → unlock harder races elsewhere on the island.
   hairpin) with the arrow to the next gate; wanted stars and minimap top right (stars
   large and flashing red / blue while seen, a heat bar to the next star, an escape
   countdown while searching); road line (speed-limit sign, street name, "Wrong way",
-  loose surface) and speed with a damage bar bottom left; prompts bottom centre. Money
-  only while driving freely. Pause menu (`Esc` / `P`): resume, restart / leave the race,
-  roadside repair, volume, controls (rebinding), back to the start menu, new career,
-  credits with OSM attribution. Pause, garage and results dim the scene.
+  loose surface; no street name while racing) and speed, with a damage bar once the
+  car is damaged, bottom left; prompts bottom centre; small notices under the minimap.
+  Money only where it can be spent: prompts to buy or pay an entry fee ("you have
+  $X"), garage, repair, race results, start menu; earning or spending shows "+$X" /
+  "−$X" for a moment. Pause menu (`Esc` / `P`): Resume, Restart / Leave (racing),
+  Repair, Map, Settings (sound, camera, scenery, controls, credits), Quit; arrows to
+  move, ← → to change a setting. The start menu has Options (the same settings) and
+  New career. Pause, garage and results dim the scene.
 
 ## Controls (keyboard)
 

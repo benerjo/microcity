@@ -6,6 +6,8 @@
 
 export const MAP_STYLE = {
   sea: '#2c4d6b',
+  /** Over the places never seen (map screen: travel goes only where you have been). */
+  fog: 'rgba(38, 44, 52, 0.5)',
   land: '#e6dfcf',
   landEdge: '#cfc5ae',
   /** Main roads by rank (0 = motorway): color and width (px). Dark enough to read on
@@ -103,6 +105,21 @@ export function drawMap(ctx, view, data) {
   }
 
   if (data.route) drawRoute(ctx, view, data.route);
+
+  // Fog over what was never seen: the whole view minus the explored rectangles.
+  if (data.seen) {
+    ctx.fillStyle = MAP_STYLE.fog;
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    const S = data.seen;
+    for (let i = 0; i < S.length; i += 4) {
+      const x = S[i], y = S[i + 1], rw = S[i + 2], rh = S[i + 3];
+      if (x > vr.maxX || x + rw < vr.minX || y > vr.maxY || y + rh < vr.minY) continue;
+      view.toScreen(x, y, pt);
+      ctx.rect(pt.x, pt.y, rw * view.scale, rh * view.scale);
+    }
+    ctx.fill('evenodd');
+  }
 
   // Towns.
   ctx.textAlign = 'center';

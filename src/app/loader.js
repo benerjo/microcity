@@ -15,7 +15,7 @@ import { createFleet } from '../ai/fleet.js';
 import { createStreetLife } from '../gameplay/street-life.js';
 import { createProps } from '../world/props.js';
 import { createBirds } from '../world/birds.js';
-import { createRaceSession } from '../gameplay/race-session.js';
+import { createRaceSession, corridorChunks } from '../gameplay/race-session.js';
 import { chunkBBox } from '../geo/chunks.js';
 import { addGeneratedRaces } from '../gameplay/race-catalog.js';
 
@@ -31,6 +31,12 @@ import { addGeneratedRaces } from '../gameplay/race-catalog.js';
  *   hideMenu: () => void, showMenu: (source: any, note?: string) => void, viewH: () => number,
  *   loadFailed: (err: Error) => void }} deps.ui
  */
+/** Travel from the map screen: area kept around the target (m), farthest landing road (m). */
+export const TRAVEL = {
+  marginM: 250,
+  maxRoadM: 250,
+};
+
 export function createLoader({ state, config, map, careerControls, camera, groundTiles, effects, minimap, ui }) {
   let sourcePromise = null;
   /** The map source once loaded (the map screen reads its region and overview). */
@@ -215,6 +221,44 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     else if (!state.player) ui.setStatus('No drivable road found here. Try another place.');
   }
 
+  /**
+   * Move the car to a place on the map (map screen, an explored place): its area is
+   * loaded and kept while the car lands on the nearest free road, facing along it.
+   * The session (traffic, police, races) stays; the cars around are cleared.
+   * @param {number} lat @param {number} lon
+   * @returns {Promise<string>} '' when done, else why not
+   */
+  async function travel(lat, lon) {
+    const s = state.streamer;
+    const car = state.player;
+    if (!s || !car) return 'No game running';
+    const session = state.session;
+    ui.setStatus('Travelling…');
+    try {
+      await s.pin(corridorChunks([[lat, lon]], TRAVEL.marginM));
+      if (session !== state.session) return 'Cancelled';
+      state.world.flushObstacles();
+      const p = state.projection.toWorld(lat, lon);
+      const t = car.tuning;
+      const obstacles = state.world.obstacles;
+      const spot = findRoadSpawn(state.world.list('roads'), p.x, p.y,
+        (x, y, a) => Math.hypot(x - p.x, y - p.y) <= TRAVEL.maxRoadM
+          && !boxHitsGrid(obstacles, x, y, a, t.length / 2 + 0.3, t.width / 2 + 0.3));
+      if (!spot) return 'No road to land on there';
+      resetVehicle(car, spot.x, spot.y, spot.angle);
+      car.level = 0;
+      state.fleet.clearAround(spot.x, spot.y);
+      camera.snapTo(spot.x, spot.y, ui.viewH());
+      state.streamTimer = 0; // load around the new place at the next step
+      return '';
+    } finally {
+      if (session === state.session) {
+        s.unpin();
+        ui.setStatus('');
+      }
+    }
+  }
+
   /** Back to the start menu (pause menu): the game is dropped, the career kept. */
   async function stop() {
     state.session++;
@@ -251,11 +295,13 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     s.update(here.lat, here.lon, ahead.lat, ahead.lon);
     const pending = s.pending;
     const failed = s.failed;
-    ui.streaming.hidden = !state.player || (pending === 0 && failed === 0);
+    // Streaming is normally invisible: say so only when it keeps the player waiting.
+    state.pendingS = pending ? (state.pendingS || 0) + config.streamIntervalS : 0;
+    ui.streaming.hidden = !state.player || (failed === 0 && state.pendingS < STREAM_CONFIG.showAfterS);
     if (!ui.streaming.hidden) {
       ui.streaming.textContent = pending ? `Loading map (${pending})…` : `Map area unavailable (${failed}), retrying…`;
     }
   }
 
-  return { getSource, startAt, stop, updateStreaming, replaceCar, get source() { return source; } };
+  return { getSource, startAt, stop, travel, updateStreaming, replaceCar, get source() { return source; } };
 }

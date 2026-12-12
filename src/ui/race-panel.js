@@ -43,7 +43,8 @@ export function createRacePanel(el) {
     const name = div('name');
     name.textContent = raceTitle(a.def);
     name.title = a.name; // the streets it runs on
-    div('mode').textContent = a.mode === 'closed' ? 'Closed roads' : 'Street race';
+    // Closed roads only, as a small tag: a street race is the usual case.
+    if (a.mode === 'closed') div('mode').textContent = 'Closed roads';
     const bar = document.createElement('div');
     bar.className = 'progress';
     const done = div('done', bar);

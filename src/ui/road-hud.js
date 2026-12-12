@@ -12,6 +12,7 @@ export const ROAD_HUD = {
 };
 
 const NO_LIMIT = Object.freeze({ limit: 0 });
+const NO_NAME = Object.freeze({ name: '' });
 const escape = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /** @param {HTMLElement} el */
@@ -26,9 +27,12 @@ export function createRoadHud(el) {
      * @param {number} kmh the car's speed
      * @param {string} [surface] loose surface to name ('' on a paved one)
      * @param {boolean} [noLimit] no speed-limit sign (closed-road race: it means nothing there)
+     * @param {boolean} [noName] no street name (racing: the race says where you are)
      */
-    update(info, kmh, surface = '', noLimit = false) {
-      if (info && noLimit && info.limit) info = Object.assign(bare, info, NO_LIMIT);
+    update(info, kmh, surface = '', noLimit = false, noName = false) {
+      if (info && ((noLimit && info.limit) || (noName && info.name))) {
+        info = Object.assign(bare, info, noLimit ? NO_LIMIT : null, noName ? NO_NAME : null);
+      }
       const over = !!info && info.limit > 0 && kmh > info.limit + ROAD_HUD.overKmh;
       const key = info ? `${info.name}|${info.limit}|${info.limitKnown}|${info.wrongWay}|${over}|${surface}` : '';
       if (key === shown) return;

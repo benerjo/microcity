@@ -16,7 +16,7 @@
     <div class="hud-tc"><div id="turn-cue" hidden></div></div>
     <div class="hud-tr">
       <div id="wanted" hidden></div>
-      <div class="hud-map"><canvas id="minimap" hidden></canvas><div id="money" hidden></div><div id="streaming" hidden></div></div>
+      <div class="hud-map"><canvas id="minimap" hidden></canvas><div id="streaming" hidden></div><div id="toasts" aria-live="polite"></div></div>
     </div>
     <div class="hud-bl"><div id="road" hidden></div><div id="car-hud" hidden></div></div>
     <div class="hud-bc"><div id="race-prompt" hidden></div></div>
@@ -46,10 +46,10 @@
         <p class="empty" hidden>No races on this map.</p>
       </div>
       <div class="tab-roam" id="panel-roam" role="tabpanel" aria-labelledby="tab-roam" hidden>
-        <h3>Towns</h3>
-        <div id="places" class="places"></div>
         <h3 class="homes-title">Your garages</h3>
         <div id="homes" class="places"></div>
+        <h3>Towns</h3>
+        <div id="places" class="places"></div>
         <h3>Address</h3>
         <form class="search">
           <input id="address" type="search" placeholder="Search an address in Cyprus…" autocomplete="off" required>
@@ -58,7 +58,7 @@
         <ul id="results"></ul>
       </div>
       <div class="keys"></div>
-      <div class="career-row"><span id="career"></span><button id="new-career" type="button"></button></div>
+      <div class="career-row"><span id="career"></span><button id="options" type="button">Options</button><button id="new-career" type="button"></button></div>
     </div>
     <div class="race-card" hidden></div>
     <div class="legend" hidden>

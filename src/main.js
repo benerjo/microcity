@@ -38,6 +38,8 @@ import { modelOf, CARS_CONFIG } from './gameplay/cars.js';
 import { formatMoney, entryFee } from './gameplay/economy.js';
 import { createCareerControls } from './ui/career-controls.js';
 import { createSettings, SCENERY_OPTIONS } from './ui/settings.js';
+import { createToasts } from './ui/toasts.js';
+import { travelRefusal } from './gameplay/explored.js';
 import { createPauseMenu } from './ui/pause-menu.js';
 import { createLoader } from './app/loader.js';
 import { createFrame } from './app/frame.js';
@@ -130,14 +132,15 @@ const careerControls = createCareerControls({
   properties: propertiesFor(mapKey),
   races,
   input,
-  flash: (text, s) => raceControls.flash(text, s),
-  moneyEl: document.getElementById('money'),
+  flash: (text, s, cls) => raceControls.flash(text, s, cls),
   garageEl: document.getElementById('garage'),
   onCarChanged: (what) => loader.replaceCar(what),
   region: mapKey,
 });
+const toasts = createToasts(document.getElementById('toasts'));
 const raceControls = createRaceControls({
   input,
+  toast: (text, s, cls) => toasts.show(text, s, cls),
   canEnter: (def) => (def.mode === 'closed' && state.life?.wanted.stars > 0 ? 'Lose the police first' : careerControls.canRace(def)),
   hud: createRaceHud({
     panel: document.getElementById('race-panel'),
@@ -227,6 +230,7 @@ const menu = createMenu({
     startAtPlace({ lat: def.waypoints[0][0], lon: def.waypoints[0][1], label: raceTitle(def) });
   },
   routeOf,
+  onOptions: () => pause.showSettings(() => document.getElementById('options')?.focus()),
   onNewCareer() {
     career.reset();
     loader.getSource().then((source) => { if (state.phase === 'menu') showMenu(source); });
@@ -248,11 +252,8 @@ const pause = createPauseMenu({
   onScenery(key) {
     if (SCENERY_OPTIONS.find((o) => o.key === key)?.ground) groundTiles.clear();
   },
-  onNewCareer() {
-    career.reset();
-    loader.replaceCar('switch');
-    raceControls.flash('New career: a hatchback and ' + formatMoney(career.money), 3);
-  },
+  onMap: () => { if (state.player) mapScreen.show(); },
+
   race: {
     /** 'race', 'tour' or '' (not racing): which race actions the menu offers. */
     kind: () => (state.races?.mode === 'racing' && state.races.active?.race?.phase !== 'finished'
@@ -288,6 +289,16 @@ const mapScreen = createMapScreen({
     })),
     ...careerControls.mapPois(),
   ],
+  // Travel to explored places (gameplay/explored.js), not while racing or wanted.
+  explored: () => careerControls.explored,
+  travel: {
+    check: () => travelRefusal({ racing: state.races?.mode === 'racing', stars: state.life?.wanted.stars || 0 }),
+    async go(lat, lon) {
+      const why = await loader.travel(lat, lon);
+      if (!why) toasts.show('Arrived', 2);
+      return why;
+    },
+  },
 });
 // A click on the minimap opens the map screen (M from the keyboard).
 minimapCanvas.addEventListener('click', () => { if (state.player && !pause.open && !careerControls.paused) mapScreen.show(); });

@@ -8,6 +8,9 @@
 import { formatTime } from '../gameplay/race.js';
 import { raceTitle } from '../gameplay/race-catalog.js';
 import { formatMoney as money } from '../gameplay/economy.js';
+
+/** " · you now have $X" after a prize or a fine (the career's balance), or ''. */
+const balanceOf = (r) => (typeof r.balance === 'number' ? ` <small class="balance">· you now have ${money(r.balance)}</small>` : '');
 import { createRacePanel, ordinal } from './race-panel.js';
 import { createTurnCue } from './turn-cue.js';
 
@@ -112,7 +115,7 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
       // Results.
       if (race && race.phase === 'finished' && (a.result?.busted || a.result?.dnf)) {
         const again = a.def.tour ? 'Continue from the last save' : 'Race again';
-        const fine = a.result.fine ? `<div class="money minus">Fine ${money(a.result.fine)}</div>` : '';
+        const fine = a.result.fine ? `<div class="money minus">Fine ${money(a.result.fine)}${balanceOf(a.result)}</div>` : '';
         const what = a.result.dnf ? 'DID NOT FINISH</div><div>Every rival finished long ago' : 'BUSTED</div><div>Race lost';
         set(els.results, `<div class="name">${escape(raceTitle(a.def))}</div><div class="busted">${what}</div>${fine}`
           + standingsTable(a) + actions(again));
@@ -126,7 +129,7 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
         const place = a.standings.length > 1
           ? `<div class="pos p${Math.min(4, r.position)}">${ordinal(r.position)}<small> of ${a.standings.length}</small></div>` : '';
         const prize = r.prize
-          ? `<div class="money">Prize ${money(r.prize)}${r.bonus ? ` <small>(incl. first-win bonus ${money(r.bonus)})</small>` : ''}</div>` : '';
+          ? `<div class="money">Prize ${money(r.prize)}${r.bonus ? ` <small>(incl. first-win bonus ${money(r.bonus)})</small>` : ''}${balanceOf(r)}</div>` : '';
         const medal = medalLine(r);
         const progress = r.progress ? `<div class="progress${r.unlocked ? ' unlocked' : ''}">${escape(r.progress)}</div>` : '';
         set(els.results, `<div class="name">${escape(raceTitle(a.def))}</div>${place}<div class="time">${formatTime(r.time)}</div>${prize}${medal}${progress}${record}${laps}`

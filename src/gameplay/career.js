@@ -33,6 +33,8 @@ export function newCareer() {
     /** race id -> best medal (1 gold, 2 silver, 3 bronze); race id -> medal target times */
     medals: {},
     targets: {},
+    /** map ("cyprus", "fixture:<name>") -> explored chunks (gameplay/explored.js runs). */
+    explored: {},
   };
 }
 
@@ -53,6 +55,7 @@ export function createCareer(storage = globalThis.localStorage || null, properti
         }
         d.medals ??= {};
         d.targets ??= {};
+        d.explored ??= {};
         return d;
       }
     } catch { /* new career */ }
@@ -105,6 +108,10 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       data.lastPlace = { region, lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6 };
       save();
     },
+    /** Explored chunks of a map (gameplay/explored.js text), '' when none. */
+    exploredOf(region) { return data.explored[region] || ''; },
+    /** Remember them; saved with the next save (driving saves every few seconds, `flush`). */
+    setExplored(region, text) { data.explored[region] = text; },
     /** The car being driven. */
     get current() { return data.cars.find((c) => c.garage === null); },
     /** Physics of the car being driven (model, upgrades, damage). */

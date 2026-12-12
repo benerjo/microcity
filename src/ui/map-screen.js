@@ -4,12 +4,16 @@
  * sets a waypoint; the game then shows the straight-line direction to it. Opened with M
  * or a click on the minimap; the game is paused while it is open.
  *
+ * Places never seen are under a fog; the player can travel (T) to any explored place:
+ * the car lands on the nearest road there (not while racing or wanted).
+ *
  * Keyboard: arrows / WASD move the map (Shift: faster), + / - zoom, Enter sets the
- * waypoint at the crosshair (snapped to a point of interest near it), Delete clears it,
- * C centers on the car, M or Esc closes. Mouse: click sets the waypoint, wheel zooms,
- * drag moves the map.
+ * waypoint at the crosshair (snapped to a point of interest near it), T travels there
+ * (Enter confirms, Esc cancels), Delete clears the waypoint, C centers on the car, M or
+ * Esc closes. Mouse: click sets the waypoint, wheel zooms, drag moves the map.
  */
 import { createMapView, decodeOverview, landRects, pickPoi, WORLD_MAP_CONFIG } from '../gameplay/world-map.js';
+import { chunkBBox, parseChunkKey, chunkKey } from '../geo/chunks.js';
 import { drawMap, MAP_STYLE } from '../render/map-render.js';
 
 export const MAP_SCREEN = {
@@ -20,17 +24,21 @@ export const MAP_SCREEN = {
   dragPx: 5,
 };
 
-const HELP = '<b>Arrows</b> move · <b>+ / −</b> zoom · <b>Enter</b> or click: set marker · '
-  + '<b>Delete</b> clear · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
+const HELP = '<b>Arrows</b> move · <b>+ / −</b> zoom · <b>Enter</b> or click: marker · '
+  + '<b>T</b> travel there · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
 
 /**
  * @param {{ el: HTMLElement, waypoint: ReturnType<import('../gameplay/world-map.js').createWaypoint>,
  *   context: () => { source: any, projection: any, player: any, roads: any[] },
- *   pois: (projection: any) => any[], onClose?: () => void }} deps
+ *   pois: (projection: any) => any[], onClose?: () => void,
+ *   explored?: () => ({ keys: Set<string>, has: (lat: number, lon: number) => boolean } | null),
+ *   travel?: { check: () => string, go: (lat: number, lon: number) => Promise<string> } }} deps
  *   context: the running game; pois: points of interest in world meters
- *   ({ kind: 'race' | 'tour' | 'garage', x, y, label, detail, locked?, mine? })
+ *   ({ kind: 'race' | 'tour' | 'garage', x, y, label, detail, locked?, mine? });
+ *   explored: the places seen (gameplay/explored.js); travel: check gives '' or why
+ *   travelling is not possible now, go moves the car ('' or why it failed)
  */
-export function createMapScreen({ el, waypoint, context, pois, onClose = () => {} }) {
+export function createMapScreen({ el, waypoint, context, pois, onClose = () => {}, explored = () => null, travel = null }) {
   const canvas = document.createElement('canvas');
   const info = document.createElement('div');
   info.className = 'info';
@@ -43,11 +51,21 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
   const legend = document.createElement('div');
   legend.className = 'legend';
   const S = MAP_STYLE;
-  legend.innerHTML = [
-    [S.player, 'You'], [S.race, 'Race'], [S.raceLocked, 'Race (locked)'], [S.tour, 'Tour'],
-    [S.garage, 'Garage for sale'], [S.myGarage, 'Your garage'], [S.waypoint, 'Marker'],
-  ].map(([c, label]) => `<div><i style="background:${c}"></i>${label}</div>`).join('')
-    + `<div class="route"><i class="line" style="background:${S.route}"></i>Race route</div>`;
+  /** Legend entries: [test on the shown data, colour, label]; only those present show. */
+  const LEGEND = [
+    [() => true, S.player, 'You'],
+    [(d) => d.pois.some((p) => p.kind === 'race' && !p.locked), S.race, 'Race'],
+    [(d) => d.pois.some((p) => p.kind === 'race' && p.locked), S.raceLocked, 'Race (locked)'],
+    [(d) => d.pois.some((p) => p.kind === 'tour'), S.tour, 'Tour'],
+    [(d) => d.pois.some((p) => p.kind === 'garage' && !p.mine), S.garage, 'Garage for sale'],
+    [(d) => d.pois.some((p) => p.kind === 'garage' && p.mine), S.myGarage, 'Your garage'],
+    [(d) => !!d.waypoint, S.waypoint, 'Marker'],
+  ];
+  function updateLegend() {
+    legend.innerHTML = LEGEND.filter(([test]) => test(data)).map(([, c, label]) => `<div><i style="background:${c}"></i>${label}</div>`).join('')
+      + (data.route ? `<div><i class="line" style="background:${S.route}"></i>Race route</div>` : '')
+      + (data.seen ? '<div><i style="background:#6d7178"></i>Not explored yet</div>' : '');
+  }
   el.append(canvas, title, legend, info, help);
   el.tabIndex = 0;
   const ctx = canvas.getContext('2d');
@@ -57,9 +75,38 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
   let overviewDoc = null;
   let overviewLoading = null;
   let decodedFor = null;
-  const data = { land: null, sea: [], roads: [], towns: [], pois: [], player: null, waypoint: null, hover: null, cursor: true, route: null };
+  const data = { land: null, sea: [], roads: [], towns: [], pois: [], player: null, waypoint: null, hover: null, cursor: true, route: null, seen: null };
   let game = null;
   let drag = null;
+  /** A travel waiting for Enter ({ lat, lon, label }), its refusal or progress text. */
+  let confirm = null;
+  let travelNote = '';
+  let travelling = false;
+
+  /** Explored chunks as world rectangles, merged along each row: [x, y, w, h, ...]. */
+  function seenRects(projection) {
+    const ex = explored();
+    if (!ex) return null;
+    const rows = new Map();
+    for (const k of ex.keys) {
+      const { iy, ix } = parseChunkKey(k);
+      if (!rows.has(iy)) rows.set(iy, []);
+      rows.get(iy).push(ix);
+    }
+    const out = [];
+    for (const [iy, xs] of rows) {
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i < xs.length; i++) {
+        let j = i;
+        while (j + 1 < xs.length && xs[j + 1] === xs[j] + 1) j++;
+        const a = chunkBBox(chunkKey(iy, xs[i])), b = chunkBBox(chunkKey(iy, xs[j]));
+        const nw = projection.toWorld(a.north, a.west), se = projection.toWorld(b.south, b.east);
+        out.push(nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+        i = j;
+      }
+    }
+    return out;
+  }
 
   /** Main roads and coast: the region's overview, or (fixtures) the loaded streets. */
   function decode(projection) {
@@ -86,7 +133,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     data.pois = pois(projection);
     data.player = player ? { x: player.x, y: player.y, angle: player.angle } : null;
     data.route = game.route || null;
-    /** @type {HTMLElement} */ (legend.querySelector('.route')).hidden = !data.route;
+    data.seen = seenRects(projection);
     if (!overviewDoc && !overviewLoading && source?.loadOverview) {
       overviewLoading = source.loadOverview().then((doc) => {
         overviewDoc = doc;
@@ -116,11 +163,17 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     const t = waypoint.target;
     data.waypoint = t ? game.projection.toWorld(t.lat, t.lon) : null;
     drawMap(ctx, view, data);
+    updateLegend();
     const lines = [];
+    if (confirm) {
+      lines.push(`Travel to <b>${esc(confirm.label)}</b>? <b>Enter</b> travel · <b>Esc</b> cancel`);
+    } else if (travelNote) {
+      lines.push(esc(travelNote));
+    }
     if (data.hover) lines.push(`<b>${esc(data.hover.label)}</b> · ${esc(data.hover.detail)}`);
-    if (t && data.player) {
+    if (t && data.player && !confirm) {
       const d = Math.hypot(data.waypoint.x - data.player.x, data.waypoint.y - data.player.y);
-      lines.push(`Marker: ${esc(t.label || 'here')} · ${km(d)} as the crow flies`);
+      if (d >= 25) lines.push(`Marker: ${esc(t.label || 'set')} · ${km(d)} as the crow flies · <b>T</b> travel there`);
     }
     if (!overviewDoc && overviewLoading) lines.push('Loading the island map…');
     info.innerHTML = lines.join('<br>');
@@ -143,8 +196,48 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     return false;
   }
 
+  /** Where T travels: the marker if one is set, else the crosshair (snapped to a POI). */
+  function travelTarget() {
+    const t = waypoint.target;
+    if (t) return { lat: t.lat, lon: t.lon, label: t.label || 'the marker' };
+    const poi = pickPoi(data.pois, view, view.w / 2, view.h / 2, WORLD_MAP_CONFIG);
+    const w = poi || view.toWorld(view.w / 2, view.h / 2);
+    const g = game.projection.toGeo(w.x, w.y);
+    return { lat: g.lat, lon: g.lon, label: poi ? poi.label : 'the crosshair' };
+  }
+
+  function askTravel() {
+    if (!travel || travelling) return;
+    confirm = null;
+    travelNote = travel.check();
+    if (travelNote) return;
+    const target = travelTarget();
+    const ex = explored();
+    if (ex && !ex.has(target.lat, target.lon)) { travelNote = 'Not explored yet: drive there first.'; return; }
+    confirm = target;
+  }
+
+  async function doTravel() {
+    const target = confirm;
+    confirm = null;
+    travelling = true;
+    travelNote = `Travelling to ${target.label}…`;
+    draw();
+    const why = await travel.go(target.lat, target.lon);
+    travelling = false;
+    travelNote = why;
+    if (!why) close();
+    else draw();
+  }
+
   el.addEventListener('keydown', (e) => {
     e.stopPropagation(); // not a game key while the map is open
+    if (confirm && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape')) {
+      e.preventDefault();
+      if (e.code === 'Escape') { confirm = null; draw(); } else doTravel();
+      return;
+    }
+    travelNote = '';
     const step = MAP_SCREEN.panPx * (e.shiftKey ? 3 : 1);
     const keys = {
       ArrowLeft: () => view.pan(-step, 0), KeyA: () => view.pan(-step, 0),
@@ -157,6 +250,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       Enter: () => setWaypointAt(view.w / 2, view.h / 2), NumpadEnter: () => setWaypointAt(view.w / 2, view.h / 2),
       Delete: () => waypoint.clear(), Backspace: () => waypoint.clear(),
       KeyC: () => { if (data.player) { view.x = data.player.x; view.y = data.player.y; } },
+      KeyT: askTravel,
       KeyM: close, Escape: close,
     };
     const fn = keys[e.code];
@@ -203,8 +297,10 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
   window.addEventListener('resize', () => { if (open) { resize(); draw(); } });
 
   function close() {
-    if (!open) return;
+    if (!open || travelling) return;
     open = false;
+    confirm = null;
+    travelNote = '';
     el.hidden = true;
     onClose();
   }

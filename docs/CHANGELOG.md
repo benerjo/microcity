@@ -3,6 +3,26 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## UI pass (2026-12-12)
+
+The player found the interface too busy in places and unhelpful in others; reviewed
+screen by screen (UI designer agent), then:
+- Money off the HUD: shown where it can be spent ("you have $X" on property and
+  race-fee prompts, red when short; garage; repair; "you now have $X" on the results
+  card; start menu), "+$X" / "−$X" toasts when it changes.
+- Toasts under the minimap (`ui/toasts.js`) for small notices ("Traffic off",
+  "Arrived", "Tour saved"); the centre banner kept for the race and busted.
+- Racing: no street name, no waypoint arrow, no "Street race" label (closed roads keep
+  a small tag). Damage bar only from 5 %. "Loading map" only after 2 s.
+- Map: fog over the places never seen (explored map chunks saved in the career),
+  T travels to an explored place (Enter confirms; not racing, not wanted) without
+  reloading the game; legend lists only what is on the map; no "0 m" marker line.
+- Pause menu regrouped: Resume, race actions, Repair, Map, Settings (sound, camera,
+  Scenery, Controls, credits), Quit; New career only in the start menu. Arrow keys
+  move between lines, ← → change a setting, Esc goes back one level, key hints.
+- Start menu: Options (the same settings), your garages listed before the towns, no
+  emoji.
+
 ## M17 — A livelier world, part 2: buildings and power lines (2026-12-12)
 
 - Buildings described by their OSM tags (264,520 in Cyprus, `building=*` type on 21 %):

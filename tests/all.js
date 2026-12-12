@@ -30,6 +30,7 @@ import './kerb-clip.test.js';
 import './scenery.test.js';
 import './birds.test.js';
 import './roof-look.test.js';
+import './explored.test.js';
 import './route-turns.test.js';
 import './race-session.test.js';
 import './tour.test.js';

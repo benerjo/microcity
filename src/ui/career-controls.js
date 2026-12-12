@@ -5,6 +5,7 @@
  * tell the player what a race pays or why it is locked.
  */
 import { modelOf } from '../gameplay/cars.js';
+import { createExplored, EXPLORED_CONFIG } from '../gameplay/explored.js';
 import { formatMoney, raceTier } from '../gameplay/economy.js';
 import { createGarage } from './garage.js';
 import { medalTargets } from '../gameplay/medals.js';
@@ -18,17 +19,19 @@ export const CAREER_UI = {
   saveEveryS: 5,
   /** The last place driven ("Continue" in the start menu) is saved after moving this far (m). */
   placeEveryM: 150,
+  /** A money change shows under the minimap ("+$1,200") for this long (seconds). */
+  moneyToastS: 2.5,
 };
 
 /**
  * @param {{ career: ReturnType<import('../gameplay/career.js').createCareer>,
  *   properties: import('../gameplay/properties.js').Property[], races: any[],
- *   input: ReturnType<import('../core/input.js').createInput>, flash: (text: string, s?: number) => void,
- *   moneyEl: HTMLElement, garageEl: HTMLElement, onCarChanged: (what: 'switch' | 'tuning') => void,
+ *   input: ReturnType<import('../core/input.js').createInput>,
+ *   flash: (text: string, s?: number, cls?: string) => void, garageEl: HTMLElement, onCarChanged: (what: 'switch' | 'tuning') => void,
  *   region: string }} deps
  *   region: the map ("cyprus", "fixture:<name>"): the last place driven is kept per map
  */
-export function createCareerControls({ career, properties, races, input, flash, moneyEl, garageEl, onCarChanged, region }) {
+export function createCareerControls({ career, properties, races, input, flash, garageEl, onCarChanged, region }) {
   /** Property markers in world meters (set for each game session). */
   let markers = [];
   let projection = null;
@@ -38,7 +41,11 @@ export function createCareerControls({ career, properties, races, input, flash, 
   let lastResult = null;
   let dirty = false;
   let saveIn = 0;
-  let shownMoney = '';
+  /** Balance at the last check (null: not driving): its changes are toasted. */
+  let lastMoney = null;
+  /** Chunks of this map the camera has shown (gameplay/explored.js), and the mark timer. */
+  let explored = createExplored(career.exploredOf(region));
+  let markIn = 0;
   const garage = createGarage({ el: garageEl, career, onCarChanged, onClose: () => {} });
   window.addEventListener('pagehide', () => career.flush());
 
@@ -58,8 +65,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
       lastRace = a.race;
       // A new race object at time 0: started or restarted (a resumed tour keeps its time).
       if (a.race.time === 0) {
-        const fee = career.payEntry(a.def);
-        if (fee) flash(`Entry fee ${formatMoney(fee)}`, 2);
+        career.payEntry(a.def); // the money toast shows the fee paid
       }
       career.setTargets(a.def.id, medalTargets(a.def, a.route, a.race.laps));
     }
@@ -76,6 +82,8 @@ export function createCareerControls({ career, properties, races, input, flash, 
         a.result.progress = tier > tierBefore ? `Tier ${tier} unlocked!` : unlocksText(a.def, races, { bestPositions: career.bestPositions });
         a.result.unlocked = tier > tierBefore;
       }
+      // The new balance, on the results card (what the money can buy now).
+      a.result.balance = career.money;
     }
   }
 
@@ -86,6 +94,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
     setProjection(p) {
       projection = p;
       placeAt = null;
+      explored = createExplored(career.exploredOf(region));
       markers = properties.map((q) => ({ p: q, ...p.toWorld(q.lat, q.lon) }));
     },
 
@@ -110,6 +119,24 @@ export function createCareerControls({ career, properties, races, input, flash, 
 
     /** Damage of the car being driven, 0..1 (drawn on the car). */
     get damage() { return career.current.damage; },
+
+    /** The places explored on this map (the map screen's fog and travel). */
+    get explored() { return explored; },
+
+    /**
+     * Mark what the camera shows as explored (render step, a few times a second); saved
+     * with the career's next save.
+     * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect visible world rect
+     * @param {number} dt seconds
+     */
+    markSeen(rect, dt) {
+      if (!projection || (markIn -= dt) > 0) return;
+      markIn = EXPLORED_CONFIG.markEveryS;
+      const m = EXPLORED_CONFIG.marginM;
+      const nw = projection.toGeo(rect.minX - m, rect.minY - m);
+      const se = projection.toGeo(rect.maxX + m, rect.maxY + m);
+      if (explored.markRect(se.lat, nw.lon, nw.lat, se.lon)) career.setExplored(region, explored.take());
+    },
 
     /** Garages as points of interest of the map screen. */
     mapPois() {
@@ -166,7 +193,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
     /** Busted with `stars`: pay the fine (shown on the race results when racing). */
     busted(stars, active) {
       const fine = career.busted(stars, active ? active.def : null);
-      if (active?.result) active.result.fine = fine;
+      if (active?.result) { active.result.fine = fine; active.result.balance = career.money; }
       return fine;
     },
 
@@ -182,7 +209,8 @@ export function createCareerControls({ career, properties, races, input, flash, 
       const fee = career.feeFor(def);
       const bonus = career.winBonus(def, 1);
       return `${fee ? ` · fee ${formatMoney(fee)}` : ''} · win ${formatMoney(career.prizeFor(def, 1) + bonus)}`
-        + (bonus ? ' (first win)' : '');
+        + (bonus ? ' (first win)' : '')
+        + (fee ? ` <span class="${career.money < fee ? 'cash short' : 'cash'}">you have ${formatMoney(career.money)}</span>` : '');
     },
 
     /** One line for the start menu's race list. */
@@ -191,7 +219,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
       return `win ${formatMoney(career.prizeFor(def, 1))}`;
     },
 
-    /** Prompt at a property marker. */
+    /** Prompt at a property marker (money shown here: the player may spend it). */
     hint(car) {
       const m = markerAt(car);
       if (!m) return '';
@@ -199,12 +227,15 @@ export function createCareerControls({ career, properties, races, input, flash, 
       if (career.owns(p.id)) {
         return `<b>${p.name}</b> · your garage (${career.carsIn(p.id).length}/${p.capacity} cars) — <b>Enter</b> to open`;
       }
-      return `<b>${p.name}</b> · ${p.town} · garage for ${p.capacity} cars · ${formatMoney(p.price)} — <b>Enter</b> to buy`;
+      const short = career.money < p.price;
+      return `<b>${p.name}</b> · ${p.town} · garage for ${p.capacity} cars · ${formatMoney(p.price)}`
+        + ` <span class="${short ? 'cash short' : 'cash'}">you have ${formatMoney(career.money)}</span>`
+        + (short ? '' : ' — <b>Enter</b> to buy');
     },
 
     /** Owned properties, as start menu places ("start from there"). */
     homes() {
-      return properties.filter((p) => career.owns(p.id)).map((p) => ({ label: `🏠 ${p.name}`, lat: p.lat, lon: p.lon }));
+      return properties.filter((p) => career.owns(p.id)).map((p) => ({ label: p.name, lat: p.lat, lon: p.lon }));
     },
 
     /** Property markers (camera transform applied). */
@@ -232,15 +263,19 @@ export function createCareerControls({ career, properties, races, input, flash, 
       }
     },
 
-    /** Money line of the HUD (DOM touched only when it changes). */
+    /**
+     * Money is not on the HUD while driving: a change shows for a moment under the
+     * minimap ("+$1,200", "−$300"); the balance is shown where it can be spent (prompts,
+     * garage, pause repair, race results, start menu).
+     * @param {boolean} visible a car is driven (else no toast for what changed meanwhile)
+     */
     updateHud(visible) {
-      const cur = career.current;
-      const text = visible ? `${formatMoney(career.money)} · ${modelOf(cur.model).name}` : '';
-      if (text === shownMoney) return;
-      shownMoney = text;
-      moneyEl.hidden = !text;
-      moneyEl.textContent = text;
-      moneyEl.classList.toggle('debt', career.money < 0);
+      const money = career.money;
+      if (!visible || lastMoney === null) { lastMoney = visible ? money : null; return; }
+      if (money === lastMoney) return;
+      const delta = money - lastMoney;
+      lastMoney = money;
+      flash(`${delta > 0 ? '+' : '−'}${formatMoney(Math.abs(delta))}`, CAREER_UI.moneyToastS, delta > 0 ? 'good' : 'bad');
     },
   };
 }

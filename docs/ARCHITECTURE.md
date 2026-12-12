@@ -90,14 +90,32 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   paused while it is open). Fixtures have no overview: the loaded streets are drawn.
   The minimap shows the waypoint as a diamond (pinned to the rim when out of view); the
   map opens with 3 km across the screen's short side; the route of the race being driven
-  is drawn in yellow; a title and a legend sit in the corners.
+  is drawn in yellow; a title and a legend (only the kinds present) sit in the corners.
+  Explored places (`gameplay/explored.js`, pure): the map chunks the camera has shown,
+  marked by `career-controls.markSeen` from the render's visible rect every 0.5 s and
+  saved in the career (`explored[map]`, runs per chunk row "iy:ix0-ix1,ix2;..."). The
+  map draws a fog over the rest (the view minus the explored rectangles, merged per
+  row, even-odd). T travels to the marker (or the crosshair) when it is explored,
+  after an Enter confirm; not while racing or wanted (`travelRefusal`).
+  `loader.travel(lat, lon)` keeps the session: it pins the target's chunks, lands the
+  car on the nearest free road within 250 m (`findRoadSpawn`), clears the cars around,
+  snaps the camera and unpins.
 - `ui/settings.js` (pure, storage injected): volume, mute, scenery options (`scenery`: one boolean per `SCENERY_OPTIONS` key), camera zoom factors
   (`zoomRest`, `zoomFast`: 0.5 to 2.5 in steps of 0.1, 1 = default) and rebound keys (`keys`:
   only the actions that differ from `BINDINGS`) in localStorage
   (`microcity.settings.v1`). main.js builds the bindings object the input reads from
   it; the pause menu's Controls view changes that object in place (`rebind` and
   `keyLabel` in `core/input.js`, `REBINDABLE` lists the actions offered). `ui/pause-menu.js`: the pause screen (DOM, its keys do not
-  reach the game's input).
+  reach the game's input): Resume, the race actions, Repair (money shown there), Map,
+  Settings (volume, zoom, Scenery, Controls, credits), Quit. Up / down between lines,
+  left / right on a settings row press its ◀ ▶, Esc back one level; key hints in
+  `<kbd>`. The start menu's Options opens the same Settings (`showSettings`).
+- HUD by context: money is not on the HUD; a change shows as a toast under the minimap
+  (`ui/toasts.js`, shared with "Traffic off", "Arrived", "Tour saved"; at most 3),
+  the balance only where it can be spent (property and race-fee prompts, garage,
+  repair, results card, start menu). The centre banner is kept for the countdown, GO,
+  laps, missed checkpoints and busted. While racing: no street name, no waypoint arrow.
+  The damage bar shows from 5 %; "Loading map" only after 2 s of pending chunks.
 
 ## Coordinate system (`src/geo/projection.js`)
 
@@ -407,7 +425,8 @@ including default road widths per `highway` value.
   texts (fee, first prize, locked tier), the fee when a race object starts at time 0
   (start or restart; a resumed tour pays nothing), the prize when a result appears
   (`result.prize`), the fine on busted (`result.fine`, through `stepDriving`'s
-  `onBusted`), damage from the step's impact, the money line of the HUD. The player's
+  `onBusted`), damage from the step's impact, the money toasts and the new balance on
+  the results (`result.balance`), the explored places. The player's
   car is created from the career car (`createVehicle(type, …, tuning)`, its own tuning
   object, updated in place on damage and upgrades, a new vehicle on a switch); rivals
   drive the player's vehicle type. Owned properties are start places in the menu and

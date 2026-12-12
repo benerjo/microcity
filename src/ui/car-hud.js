@@ -7,6 +7,8 @@ export const CAR_HUD = {
   /** Damage bar colours change from these shares. */
   hurt: 0.35,
   wreck: 0.7,
+  /** Below this share the bar is hidden: an intact car needs no gauge. */
+  showFrom: 0.05,
 };
 
 /** @param {HTMLElement} el */
@@ -36,6 +38,7 @@ export function createCarHud(el) {
         damage.classList.toggle('hurt', share >= CAR_HUD.hurt && share < CAR_HUD.wreck);
         damage.classList.toggle('wreck', share >= CAR_HUD.wreck);
         damage.title = `${pct}% damage`;
+        damage.hidden = share < CAR_HUD.showFrom;
       }
     },
   };

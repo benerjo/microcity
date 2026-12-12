@@ -16,6 +16,8 @@ export const STREAM_CONFIG = {
   aheadS: 6,
   maxAheadM: 300,
   aheadRadiusM: 250,
+  /** The HUD says "Loading map" only once chunks have been pending this long (s). */
+  showAfterS: 2,
   /** A chunk that failed is retried after retryS, then twice as long after each new
    * failure, up to retryMaxS (a server hiccup heals fast, an outage is not hammered). */
   retryS: 5,

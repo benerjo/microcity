@@ -183,7 +183,7 @@ export function createFrame(deps) {
         arrowY = (parseFloat(style.paddingTop) || 12) + 3.6 * (parseFloat(style.fontSize) || 16) + 24;
       }
       raceControls.drawScreen(ctx, races, pose, viewW, arrowY);
-      if (toWaypoint && !toWaypoint.arrived) {
+      if (toWaypoint && !toWaypoint.arrived && races?.mode !== 'racing') { // racing: the gate arrow leads
         drawWaypointArrow(ctx, viewW / 2 + (pose.x - camera.x) * camera.zoom, viewH / 2 + (pose.y - camera.y) * camera.zoom,
           Math.atan2(toWaypoint.y - pose.y, toWaypoint.x - pose.x), Math.hypot(toWaypoint.x - pose.x, toWaypoint.y - pose.y));
       }
@@ -195,8 +195,9 @@ export function createFrame(deps) {
       minimap.draw(state.world, pose.x, pose.y, pose.angle, now, overlay);
     }
     raceControls.updateHud(races, car, now);
-    // Money: free driving only (not in the way of the race HUD).
-    careerControls.updateHud(!!car && races?.mode !== 'racing');
+    // Money: a toast when it changes; the balance itself only where it can be spent.
+    careerControls.updateHud(!!car);
+    if (car && !state.freeCamera) careerControls.markSeen(rect, frameDt); // explored places (map screen)
     // Pause, garage, results: dim the scene, hide the prompts.
     const overlay = pause.open || careerControls.paused || raceControls.resultsOpen;
     if (overlay !== overlayShown) {
@@ -209,8 +210,9 @@ export function createFrame(deps) {
 
     const kmh = car ? Math.round(Math.abs(car.speed) * 3.6) : -1;
     carHud.update(kmh, car ? careerControls.damage : 0);
-    const closedRace = races?.mode === 'racing' && races.active?.mode === 'closed';
-    roadHud.update(car ? roadInfo.info : null, kmh, car ? looseSurface(surface.factors.name) : '', closedRace);
+    const racing = races?.mode === 'racing';
+    const closedRace = racing && races.active?.mode === 'closed';
+    roadHud.update(car ? roadInfo.info : null, kmh, car ? looseSurface(surface.factors.name) : '', closedRace, racing);
 
     if (debug) {
       smooth('ground', g1 - g0);
