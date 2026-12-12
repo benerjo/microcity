@@ -78,3 +78,49 @@ test('traffic: spawns out of sight, drives on the left in Cyprus, keeps its dist
   traffic.update(1 / 60, { roads, grid, player, others: [] });
   assertEqual(traffic.cars.length, 0, 'disabled: cleared');
 });
+
+test('traffic: buses and trucks on main roads only, dressed, capped, keep their distance', () => {
+  const roads = gridRoads();
+  for (const r of roads) if (r.id === 'r2' || r.id === 'c2') r.cls = 'primary';
+  const grid = createSegmentGrid();
+  const config = { ...TRAFFIC_CONFIG, heavyShare: 1 };
+  const traffic = createTraffic({ region: 'cyprus', rng: createRng(11), config });
+  const player = { x: 400, y: 400, vx: 0, vy: 0, speed: 0, angle: 0, halfLength: 2.15, halfWidth: 0.9 };
+  let heavySeen = 0, offMain = 0, samples = 0, crashes = 0;
+  const kinds = new Set();
+  for (let i = 0; i < 60 * 40; i++) {
+    traffic.update(1 / 60, { roads, grid, player, others: [player, ...traffic.cars] });
+    resolveAllPairs(traffic.cars, (a, b, s) => { if (s > 3) crashes++; });
+    let heavy = 0;
+    for (const c of traffic.cars) {
+      if (c.type !== 'bus' && c.type !== 'truck') continue;
+      heavy++;
+      kinds.add(c.livery || c.kind);
+      assert(c.type === 'bus' ? !!c.livery : !!(c.kind && c.cab), 'dressed');
+      samples++;
+      if (Math.abs(c.x - 400) > 6 && Math.abs(c.y - 400) > 6) offMain++;
+    }
+    heavySeen = Math.max(heavySeen, heavy);
+    assert(heavy <= config.maxHeavy, `${heavy} heavy vehicles`);
+  }
+  assert(heavySeen >= 2, `${heavySeen} heavy at once`);
+  assert(kinds.size >= 2, `looks: ${[...kinds]}`);
+  assert(offMain / samples < 0.1, `${offMain}/${samples} samples off the main roads`);
+  assert(crashes <= 1, `${crashes} crashes`);
+  // Option off: no new heavy vehicles.
+  traffic.clear();
+  traffic.heavy = false;
+  for (let i = 0; i < 60 * 5; i++) traffic.update(1 / 60, { roads, grid, player, others: [player, ...traffic.cars] });
+  assert(traffic.cars.length > 0 && traffic.cars.every((c) => c.type !== 'bus' && c.type !== 'truck'), 'heavy off');
+});
+
+test('traffic: heavy vehicles keep to the main road at a junction', () => {
+  const roads = gridRoads();
+  roads[2].cls = 'primary'; // r2 eastbound through (400, 400)
+  const g = buildRoadGraph(roads);
+  const at = g.index.get(22), from = g.index.get(21);
+  const rng = createRng(5);
+  let side = 0;
+  for (let i = 0; i < 300; i++) if (g.ids[chooseEdge(g, at, from, 1, 0, rng.next, TRAFFIC_CONFIG, true).to] !== 23) side++;
+  assert(side < 15, `${side}/300 turns into side streets`);
+});

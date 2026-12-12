@@ -25,6 +25,18 @@ export const CAR_MODELS = [
   { id: 'saloon', name: 'Saloon', type: 'sedan', look: 'saloon', price: 15000 },
   { id: 'used-coupe', name: 'Used sports coupé', type: 'sports', look: 'coupe', price: 22000, wear: 0.9 },
   { id: 'coupe', name: 'Sports coupé', type: 'sports', look: 'coupe', price: 38000 },
+  // More choice at every step: a city car below the hatchback, sturdy pickups and SUVs,
+  // driver's cars (rally, roadster) next to the coupé, then muscle, GT and supercar.
+  { id: 'citycar', name: 'City car', type: 'micro', look: 'citycar', price: 1800 },
+  { id: 'pickup', name: 'Pickup', type: 'pickup', look: 'pickup', price: 6500, damageFactor: 0.6 },
+  { id: 'estate', name: 'Estate', type: 'estate', look: 'estate', price: 9000 },
+  { id: 'hothatch', name: 'Hot hatch', type: 'hothatch', look: 'hothatch', price: 19000 },
+  { id: 'suv', name: 'SUV', type: 'suv', look: 'suv', price: 24000, damageFactor: 0.7 },
+  { id: 'rally', name: 'Rally car', type: 'rally', look: 'rally', price: 30000 },
+  { id: 'roadster', name: 'Roadster', type: 'roadster', look: 'roadster', price: 33000 },
+  { id: 'muscle', name: 'Muscle car', type: 'muscle', look: 'muscle', price: 48000 },
+  { id: 'gt', name: 'Grand tourer', type: 'gt', look: 'gt', price: 72000 },
+  { id: 'super', name: 'Supercar', type: 'super', look: 'super', price: 125000 },
 ];
 
 /** Upgrade kinds: tuning multipliers per level (1 + value × level). */

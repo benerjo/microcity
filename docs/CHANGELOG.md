@@ -3,6 +3,25 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M19f — More cars, buses and trucks (2026-12-12)
+
+- Ten new dealer models, each with its physics type and drawing, sorted by price in
+  the garage: city car ($1,800, below the hatchback), pickup ($6,500, takes 60 % of the
+  damage), estate, hot hatch, SUV (70 % damage), rally car (looser handbrake, roof
+  number and lamp pod), open roadster, muscle car (fast, loose), grand tourer and
+  supercar ($125,000, 68 m/s, the fastest). Rivals keep their cars (race balance
+  unchanged).
+- Traffic and car parks also get city cars, pickups, SUVs and estates.
+- Buses and trucks in the traffic, on main roads only (tertiary and up), at most 3 at
+  once: town buses in green, coast buses in orange, white intercity coaches with a blue
+  band, the painted village bus with luggage on the roof; box trucks, tankers, tippers
+  full of gravel, flatbeds with pallets. Heavy (mass = footprint), slow, wide turns.
+  Scenery option "Buses and trucks in the traffic", on by default.
+- Car following keeps a 2.2 m clear gap whatever the vehicle lengths (the old 6.5 m
+  center gap would have let a bus drive into the car in front).
+- Fixture check: heavy vehicles move as fast as the rest of the traffic, never stuck,
+  no console error; simulation 0.34 ms per step, render 2.3 ms.
+
 ## M19e — Junctions and roundabouts (2026-12-12)
 
 - 500 junctions checked on a contact sheet drawn by the ground renderer

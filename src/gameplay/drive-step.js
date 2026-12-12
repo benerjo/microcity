@@ -57,6 +57,7 @@ export function stepDriving({ input, car, dt, races, fleet, life, props, birds, 
   }
   const ev = life.step(dt, { player: car, cars: hitters, others, roads, grid, race });
   fleet.traffic.suspended = race?.mode === 'closed';
+  fleet.traffic.heavy = scenery?.heavyTraffic !== false;
   fleet.step(dt, { player: car, rivals: races ? races.rivalCars : NONE, police: life.police.cars, peds, roads, grid });
   life.crash(fleet.playerHit, car);
   let propImpact = 0;

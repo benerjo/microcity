@@ -43,7 +43,7 @@ test('scenery: parked cars fill the bays of a surface car park, off its lane', (
     assert(insideRings(lot.rings, c.x, c.y), 'inside the car park');
     assert(Math.abs(c.y - 20) > 2 + SCENERY_CONFIG.bayD / 2, `off the lane: ${c.y.toFixed(1)}`);
     assertEqual(c.cls, 'parked');
-    assert(c.halfLength >= 2.1 && c.halfWidth >= 0.9, 'sized by type');
+    assert(c.halfLength >= 1.8 && c.halfWidth >= 0.8, 'sized by type');
   }
   assertEqual(parkedCars([{ ...lot, parking: 'underground' }], [lane]).length, 0, 'underground: none');
   assertEqual(JSON.stringify(parkedCars([lot], [lane])), JSON.stringify(cars), 'seeded');

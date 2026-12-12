@@ -111,7 +111,7 @@ export function createGarage({ el, career, onCarChanged, onClose }) {
         button(`Sell ${formatMoney(sellPrice(c))}`, () => act(() => career.sellCar(c.id), `${modelOf(c.model).name} sold`)))) : [row(['No car parked here'])]));
 
     const dealer = section('Dealer',
-      ...CAR_MODELS.map((m) => row([m.name, specs(tuningOf({ model: m.id, upgrades: noUpgrades(), damage: 0 }))],
+      ...[...CAR_MODELS].sort((a, b) => a.price - b.price).map((m) => row([m.name, specs(tuningOf({ model: m.id, upgrades: noUpgrades(), damage: 0 }))],
         button(`Buy ${formatMoney(m.price)}`, () => act(() => career.buyCar(m.id, property.id), `${m.name} bought, parked here`),
           space <= 0 || m.price > money))));
 

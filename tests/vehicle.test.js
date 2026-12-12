@@ -99,8 +99,9 @@ test('vehicle: every type is drivable and the sports car is faster than the van'
     const car = createVehicle(type, 0, 0, 0);
     car.controls.throttle = 1;
     for (let i = 0; i < 60 * 20; i++) stepVehicle(car, 1 / 60);
-    assert(car.speed > 20, `${type} reaches speed`);
+    const heavy = type === 'bus' || type === 'truck';
+    assert(car.speed > (heavy ? 15 : 20), `${type} reaches speed`);
     top[type] = car.speed;
   }
-  assert(top.sports > top.sedan && top.sedan > top.van, JSON.stringify(top));
+  assert(top.sports > top.sedan && top.sedan > top.van && top.van > top.bus, JSON.stringify(top));
 });

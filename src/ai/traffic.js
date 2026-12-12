@@ -7,7 +7,8 @@
  * A car follows a short path of lane points (both ends of each road edge, shifted to
  * its lane), extended edge by edge with a random choice at junctions (mostly straight
  * on, never a U-turn unless at a dead end). The path refers to OSM node ids, so the
- * road graph can be rebuilt when chunks load and unload. No DOM.
+ * road graph can be rebuilt when chunks load and unload. Buses and trucks (heavy) spawn
+ * on main roads only, keep to them at junctions and wear a livery or a body. No DOM.
  */
 import { createVehicle, stepVehicle } from '../entities/vehicle-physics.js';
 import { resolveVehicleCollisions, boxHitsGrid } from '../world/collision.js';
@@ -40,8 +41,8 @@ export const TRAFFIC_CONFIG = {
   minTurnSpeed: 3.5,
   /** Comfortable braking for planning (m/s²). */
   planBrake: 4,
-  /** Car following: stop this far behind (meters, bumper to center), time gap (s). */
-  stopGapM: 6.5,
+  /** Car following: clear gap kept when stopped (meters, bumper to bumper), time gap (s). */
+  stopClearM: 2.2,
   timeGapS: 1.1,
   followRangeM: 30,
   laneHalfM: 1.8,
@@ -59,8 +60,20 @@ export const TRAFFIC_CONFIG = {
   /** Path points kept ahead of the car. */
   pathAhead: 6,
   /** Vehicle types and weights. */
-  types: [['compact', 0.42], ['sedan', 0.3], ['taxi', 0.14], ['van', 0.14]],
+  types: [['compact', 0.32], ['sedan', 0.22], ['taxi', 0.1], ['van', 0.1], ['micro', 0.08], ['pickup', 0.08], ['suv', 0.06], ['estate', 0.04]],
   colors: ['', 'white', 'black', 'grey', 'blue', 'green'],
+  /** Heavy vehicles: share of the spawns on heavy roads, at most maxHeavy at once. */
+  heavyShare: 0.16,
+  maxHeavy: 3,
+  heavyTypes: [['bus', 0.45], ['truck', 0.55]],
+  heavyRoads: ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link'],
+  /** At junctions a heavy vehicle takes a smaller road with this weight factor. */
+  heavySideRoad: 0.04,
+  /** Looks (render/heavy-sprites.js): bus liveries, truck bodies, cab and box colours. */
+  busLiveries: ['town', 'town', 'coast', 'coast', 'intercity', 'village'],
+  truckKinds: ['box', 'box', 'tanker', 'tipper', 'flatbed'],
+  truckCabs: ['#e9e9e4', '#c8402f', '#2f6fd2', '#e0a92a', '#2f7d4f', '#8b9098'],
+  truckBoxes: ['#f1f0ea', '#dcd6c8', '#e9e9e4', '#c9d7e2'],
   /** Regions driving on the left. */
   leftHand: ['cyprus'],
 };
@@ -93,9 +106,10 @@ export function turnSpeed(angle, cruise, config = TRAFFIC_CONFIG) {
  * @param {number} at node index @param {number} fromIdx
  * @param {number} inX @param {number} inY incoming direction (unit)
  * @param {() => number} random in [0, 1)
+ * @param {object} [config] @param {boolean} [heavy] a bus or truck: main roads preferred
  * @returns {any | null} graph edge
  */
-export function chooseEdge(graph, at, fromIdx, inX, inY, random, config = TRAFFIC_CONFIG) {
+export function chooseEdge(graph, at, fromIdx, inX, inY, random, config = TRAFFIC_CONFIG, heavy = false) {
   const edges = graph.adj[at];
   let total = 0;
   const weights = [];
@@ -106,6 +120,7 @@ export function chooseEdge(graph, at, fromIdx, inX, inY, random, config = TRAFFI
       const l = Math.hypot(dx, dy) || 1;
       const straight = (dx * inX + dy * inY) / l; // 1 = straight on
       w = (config.cruise[e.road.cls] ? 1 : 0.02) * (0.25 + Math.max(0, straight) * 1.5);
+      if (heavy && !config.heavyRoads.includes(e.road.cls)) w *= config.heavySideRoad;
     }
     weights.push(w);
     total += w;
@@ -150,11 +165,13 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
     for (const [i, s] of nb) if (s.size >= 3) junctions.add(graph.ids[i]);
     degreeOf = graph;
   }
-  const pick = () => {
+  const pick = (types) => {
     let r = rng.next();
-    for (const [type, w] of config.types) { if ((r -= w) <= 0) return type; }
-    return config.types[0][0];
+    for (const [type, w] of types) { if ((r -= w) <= 0) return type; }
+    return types[0][0];
   };
+  const oneOf = (list) => list[Math.floor(rng.next() * list.length)];
+  let heavyCount = 0;
 
   /** Append the lane points of edge (a -> b along road) to the agent's path. */
   function pushEdge(agent, a, b, road) {
@@ -183,7 +200,7 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
       const at = graph.index.get(tail.osm);
       const from = graph.index.get(tail.from);
       if (at === undefined) return false;
-      const e = chooseEdge(graph, at, from === undefined ? -1 : from, tail.dx, tail.dy, rng.next, config);
+      const e = chooseEdge(graph, at, from === undefined ? -1 : from, tail.dx, tail.dy, rng.next, config, agent.heavy);
       if (!e) return false;
       pushEdge(agent, at, e.to, e.road);
     }
@@ -208,12 +225,13 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
     const d = Math.hypot(x - px, y - py);
     if (d < config.spawnMinM || d > config.spawnMaxM) return;
     for (const o of others) if (Math.hypot(o.x - x, o.y - y) < 18) return;
-    const agent = { car: null, path: [], i: 1, stuck: 0 };
+    const heavy = traffic.heavy && heavyCount < config.maxHeavy && config.heavyRoads.includes(road.cls) && rng.next() < config.heavyShare;
+    const agent = { car: null, path: [], i: 1, stuck: 0, heavy };
     pushEdge(agent, na, nb, road);
     const lane = agent.path[agent.path.length - 1];
     const sx = x - lane.dy * laneOffset(road, config) * side, sy = y + lane.dx * laneOffset(road, config) * side;
     const angle = Math.atan2(lane.dy, lane.dx);
-    const type = pick();
+    const type = pick(heavy ? config.heavyTypes : config.types);
     const car = createVehicle(type, sx, sy, angle);
     if (boxHitsGrid(grid, sx, sy, angle, car.halfLength + 0.3, car.halfWidth + 0.3)) return;
     agent.path[0] = { x: sx, y: sy, v: lane.v, osm: -1 };
@@ -223,7 +241,9 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
     car.vy = Math.sin(angle) * speed;
     car.speed = speed;
     const color = config.colors[Math.floor(rng.next() * config.colors.length)];
-    if (color && type !== 'taxi' && type !== 'police') car.color = color;
+    if (heavy) dress(car);
+    else if (color && type !== 'taxi' && type !== 'police') car.color = color;
+    if (heavy) heavyCount++;
     car.traffic = true;
     agent.car = car;
     agents.push(agent);
@@ -312,23 +332,36 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
       if (Math.abs(-dx * sin + dy * cos) > config.laneHalfM + o.halfWidth) continue;
       const gap = f - car.halfLength - o.halfLength;
       const along = Math.max(0, o.vx * cos + o.vy * sin);
-      v = Math.min(v, Math.max(0, along + (gap - (config.stopGapM - car.halfLength - o.halfLength)) / config.timeGapS));
+      v = Math.min(v, Math.max(0, along + (gap - config.stopClearM) / config.timeGapS));
     }
     return v;
   }
 
+  /** A bus livery, or a truck body and colours (render/heavy-sprites.js). */
+  function dress(car) {
+    if (car.type === 'bus') car.livery = oneOf(config.busLiveries);
+    else {
+      car.kind = oneOf(config.truckKinds);
+      car.cab = oneOf(config.truckCabs);
+      car.box = oneOf(config.truckBoxes);
+    }
+  }
+
   function remove(k) {
     const a = agents[k];
+    if (a.heavy) heavyCount--;
     agents.splice(k, 1);
     cars.splice(cars.indexOf(a.car), 1);
   }
 
-  return {
+  const traffic = {
     /** Vehicles (for drawing and collisions). */
     cars,
     agents,
     side,
     enabled: true,
+    /** Buses and trucks spawn (scenery option); off: the ones on the road drive away. */
+    heavy: true,
     /** Off for now regardless of `enabled` (closed-road race). */
     suspended: false,
 
@@ -379,6 +412,8 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
     clear() {
       agents.length = 0;
       cars.length = 0;
+      heavyCount = 0;
     },
   };
+  return traffic;
 }

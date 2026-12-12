@@ -479,9 +479,15 @@ including default road widths per `highway` value.
   following lane points (road edges shifted by ¼ width to the driving side: left in
   Cyprus, `leftHand` regions; middle of one-way roads), random choice at junctions (no
   U-turn except at dead ends, mostly straight on, one-way respected by the graph), speed
-  from road class and turn angles, car following (stop gap 6.5 m, 1.1 s time gap),
+  from road class and turn angles, car following (2.2 m clear gap bumper to bumper,
+  whatever the lengths, 1.1 s time gap),
   junction priority (the car closest to the center goes, others stop 9 m before),
-  stuck: despawn when out of sight, back up when in sight.
+  stuck: despawn when out of sight, back up when in sight. Types: compact, sedan, taxi,
+  van and the small dealer types (micro, pickup, SUV, estate). Heavy vehicles (bus,
+  truck): `heavyShare` of the spawns on main roads (`heavyRoads`, tertiary and up), at
+  most `maxHeavy`, side roads weighted ×`heavySideRoad` at junctions; dressed at spawn
+  (`livery`, or `kind` + `cab` + `box` colours); `traffic.heavy` follows the
+  "Buses and trucks" scenery option (set by `gameplay/drive-step.js`).
 - `pedestrians.js`: walk graph = `buildRoadGraph(roads, …, { accept: walkable,
   undirected: true })`; lane points on the sidewalk (street center + half width + 1 m to
   the pedestrian's side), set back from junction nodes by the widest street there, so
@@ -751,8 +757,14 @@ including default road widths per `highway` value.
   shadow, tyres, outlined body, side shade, cabin, headlights, tail lights glowing when
   braking. Body color from `vehicle.color` (`CAR_PAINT` names; taxis and police keep
   their livery). The player's career car has a `look` (`hatch`, `panel`, `saloon`,
-  `coupe`: roof stripe, roof rack, chrome, wing...) that replaces the type's silhouette;
-  `state.damage` adds scuffs, a cracked windscreen, a crumpled nose.
+  `coupe`, and since M19f `citycar`, `pickup`, `estate`, `hothatch`, `suv`, `rally`,
+  `roadster`, `muscle`, `gt`, `super`) that replaces the type's silhouette; the extra
+  details of those looks (pickup bed, bonnet scoop, roof rails, rally number and lamps,
+  open roadster cabin, engine louvres, spare wheel) are in `car-details.js`.
+  `state.damage` adds scuffs, a cracked windscreen, a crumpled nose. Buses and trucks
+  are drawn by `heavy-sprites.js`: bus liveries (`BUS_LIVERIES`: green town bus, orange
+  coast bus, white and blue intercity coach, painted village bus with a loaded roof
+  rack), trucks as cab + body (box, tanker, tipper with gravel, flatbed with pallets).
 - **Buildings** (`buildings.js`) drawn above vehicles: a virtual camera `cameraHeight`
   = 180 m above the screen center; a roof at height h is the footprint scaled about that
   point by H / (H − h), h drawn as 45 · tanh(h / 45) m (a 170 m tower would otherwise

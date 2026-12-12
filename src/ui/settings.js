@@ -35,6 +35,7 @@ export const SCENERY_OPTIONS = [
   { key: 'energy', label: 'Substations and solar farms', ground: true },
   { key: 'boats', props: ['boat'], label: 'Boats' },
   { key: 'signs', label: 'Name signs on shops, hotels and churches' },
+  { key: 'heavyTraffic', label: 'Buses and trucks in the traffic' },
 ];
 
 /** @returns {Record<string, boolean>} every scenery option on */

@@ -13,6 +13,11 @@ const memStorage = () => {
 
 test('cars: every model has a vehicle type; upgrades and damage change the tuning', () => {
   for (const m of CAR_MODELS) assert(VEHICLE_TUNING[m.type], m.id);
+  assertEqual(new Set(CAR_MODELS.map((m) => m.id)).size, CAR_MODELS.length, 'unique ids');
+  const top = (id) => tuningOf({ model: id, upgrades: noUpgrades(), damage: 0 }).maxSpeed;
+  const fastest = CAR_MODELS.reduce((a, m) => (top(m.id) > top(a.id) ? m : a));
+  assertEqual(fastest.id, 'super', 'the most expensive car is the fastest');
+  assert(top('citycar') < top('hatch') && top('gt') > top('coupe'), 'city car below the hatchback, GT above the coupé');
   const car = { model: 'hatch', upgrades: noUpgrades(), damage: 0 };
   const base = tuningOf(car);
   assertEqual(base.maxSpeed, VEHICLE_TUNING.compact.maxSpeed);

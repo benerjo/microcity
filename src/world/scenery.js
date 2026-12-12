@@ -39,9 +39,9 @@ export const SCENERY_CONFIG = {
   /** Gap kept between a bay and the edge of a road crossing the car park (its lanes). */
   laneClearM: 1,
   paints: ['red', 'blue', 'green', 'black', 'white', 'grey', 'grey', 'white', 'black', 'yellow', 'purple'],
-  types: ['compact', 'compact', 'sedan', 'sedan', 'compact', 'van'],
+  types: ['compact', 'compact', 'sedan', 'sedan', 'compact', 'van', 'micro', 'suv', 'estate', 'micro'],
   /** Body size per type (m): length, width (as sprites.js and vehicle-physics.js). */
-  sizes: { compact: [4.2, 1.8], sedan: [4.6, 1.85], van: [5.2, 2.1], police: [4.6, 1.85] },
+  sizes: { compact: [4.2, 1.8], sedan: [4.6, 1.85], van: [5.2, 2.1], police: [4.6, 1.85], micro: [3.6, 1.65], suv: [4.8, 2], estate: [4.8, 1.9] },
   /** Police cars in front of a station: how many, the road within reach (m), the gap
    * between two cars along the kerb (m). */
   policeCars: 2,

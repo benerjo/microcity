@@ -44,6 +44,20 @@ export const VEHICLE_TUNING = {
   van: { ...COMPACT, length: 5.2, width: 2.1, wheelBase: 3.2, maxSpeed: 36, accel: 6, brake: 12, grip: 8, maxSteer: 0.55, restitution: 0.15, impactSpin: 0.05 },
   taxi: SEDAN,
   police: { ...SEDAN, maxSpeed: 52, accel: 10.5, grip: 10.5 },
+  // Dealer cars (gameplay/cars.js CAR_MODELS) and the small cars of the traffic.
+  micro: { ...COMPACT, length: 3.6, width: 1.65, wheelBase: 2.3, maxSpeed: 38, accel: 8, grip: 10.5, maxSteer: 0.65 },
+  pickup: { ...COMPACT, length: 5.3, width: 1.95, wheelBase: 3.1, maxSpeed: 40, accel: 7.5, brake: 13, grip: 8.5, restitution: 0.18, impactSpin: 0.06 },
+  estate: { ...SEDAN, length: 4.8, maxSpeed: 46, accel: 9.4 },
+  hothatch: { ...COMPACT, length: 4.2, maxSpeed: 50, accel: 11, brake: 18, grip: 11.5, steerFalloff: 18 },
+  suv: { ...SEDAN, length: 4.8, width: 2, wheelBase: 2.85, maxSpeed: 47, accel: 9.5, brake: 15, grip: 9.5, restitution: 0.2 },
+  rally: { ...COMPACT, length: 4.3, width: 1.85, maxSpeed: 53, accel: 11.5, brake: 18, grip: 11, handbrakeGrip: 1.5, handbrakeYaw: 1.9, steerFalloff: 19 },
+  roadster: { ...COMPACT, length: 4, width: 1.75, wheelBase: 2.4, maxSpeed: 54, accel: 11, brake: 19, grip: 12.5, steerFalloff: 20 },
+  muscle: { ...SEDAN, length: 4.9, width: 1.95, wheelBase: 2.9, maxSpeed: 61, accel: 12.5, brake: 16, grip: 9.5, handbrakeGrip: 0.9, steerFalloff: 19 },
+  gt: { ...SEDAN, length: 4.7, width: 1.95, maxSpeed: 63, accel: 13, brake: 20, grip: 12.5, steerFalloff: 21 },
+  super: { ...COMPACT, length: 4.5, width: 2, wheelBase: 2.7, maxSpeed: 68, accel: 15, brake: 22, grip: 14, steerFalloff: 23 },
+  // Heavy traffic: slow, heavy (mass is the footprint, world/vehicle-contacts.js), wide turns.
+  bus: { ...COMPACT, length: 12, width: 2.55, wheelBase: 6.2, maxSpeed: 26, accel: 4.5, rolling: 0.35, airDrag: 0.0016, brake: 8, grip: 7, maxSteer: 0.6, steerFalloff: 10, restitution: 0.1, impactSpin: 0.02 },
+  truck: { ...COMPACT, length: 8.5, width: 2.5, wheelBase: 4.8, maxSpeed: 27, accel: 5, rolling: 0.35, airDrag: 0.0016, brake: 8.5, grip: 7, maxSteer: 0.6, steerFalloff: 10, restitution: 0.1, impactSpin: 0.02 },
 };
 
 /**

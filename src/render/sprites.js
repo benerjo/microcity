@@ -5,8 +5,11 @@
  * police light bar); the body color comes from `vehicle.color`. The player's career cars
  * have their own looks (`vehicle.look`), so a saloon or a van bought at the dealer does
  * not look like the AI traffic. Damage shows as scuffs, a cracked windscreen and a
- * crumpled nose.
+ * crumpled nose. Buses and trucks are drawn by render/heavy-sprites.js, the extra
+ * details of the dealer looks by render/car-details.js.
  */
+import { drawHeavy } from './heavy-sprites.js';
+import { drawBodyDetails, drawOpenCabin, drawRoofDetails } from './car-details.js';
 
 /** Body colors by name (rivals and traffic pick a name; the player is red). */
 export const CAR_PAINT = {
@@ -40,7 +43,20 @@ const SHAPES = {
   saloon: { cabin: [-0.22, 0.12], screen: 0.12, rear: 0.1, front: 0.6, back: 0.55, spoiler: true, chrome: true },
   coupe: { cabin: [-0.18, 0.06], screen: 0.13, rear: 0.07, front: 0.9, back: 0.55, stripes: true, wing: true },
   panel: { cabin: [-0.5, 0.36], screen: 0.08, rear: 0, front: 0.5, back: 0.15, rack: true, sideStripe: true },
+  citycar: { cabin: [-0.4, 0.16], screen: 0.14, rear: 0.05, front: 0.75, back: 0.6, roofColor: '#f2efe6' },
+  pickup: { cabin: [-0.08, 0.28], screen: 0.08, rear: 0.03, front: 0.55, back: 0.2, bed: [-0.48, -0.1] },
+  estate: { cabin: [-0.42, 0.12], screen: 0.12, rear: 0.03, front: 0.6, back: 0.3, rails: true, chrome: true },
+  hothatch: { cabin: [-0.36, 0.12], screen: 0.13, rear: 0.06, front: 0.7, back: 0.35, scoop: true, spoiler: true, vents: true },
+  suv: { cabin: [-0.42, 0.16], screen: 0.1, rear: 0.03, front: 0.55, back: 0.35, rails: true, spare: true },
+  rally: { cabin: [-0.34, 0.12], screen: 0.12, rear: 0.06, front: 0.7, back: 0.4, number: true, wing: true },
+  roadster: { cabin: [-0.2, 0.08], screen: 0.05, rear: 0, front: 0.85, back: 0.6, open: true, vents: true },
+  muscle: { cabin: [-0.2, 0.04], screen: 0.12, rear: 0.08, front: 0.45, back: 0.4, stripes: true, scoop: true, spoiler: true },
+  gt: { cabin: [-0.22, 0.08], screen: 0.13, rear: 0.1, front: 0.9, back: 0.7, chrome: true, vents: true },
+  super: { cabin: [-0.06, 0.22], screen: 0.13, rear: 0.05, front: 1, back: 0.6, louvres: true, wing: true, vents: true },
 };
+
+// The small cars of the traffic and the car parks look like the dealer's models.
+for (const [type, look] of [['micro', 'citycar'], ['pickup', 'pickup'], ['estate', 'estate'], ['suv', 'suv']]) SHAPES[type] = SHAPES[look];
 
 /** Damage marks: from this damage (0..1) on, scuffs; a cracked windscreen; a crumpled nose. */
 const DAMAGE = { scuffs: 0.12, crack: 0.4, crumple: 0.7 };
@@ -75,6 +91,10 @@ function mix(hex, to, k) {
  * @param {{ braking?: boolean, damage?: number }} [state] damage in [0, 1]
  */
 export function drawVehicle(ctx, pose, vehicle, state = {}) {
+  if (vehicle.type === 'bus' || vehicle.type === 'truck') {
+    drawHeavy(ctx, pose, vehicle, state);
+    return;
+  }
   const L = vehicle.tuning.length;
   const W = vehicle.tuning.width;
   const hl = L / 2;
@@ -146,23 +166,16 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
     ctx.fillRect(-hl + 0.4, hw - 0.13, L - 0.8, 0.07);
   }
 
+  drawBodyDetails(ctx, shape, t, L, W);
   // Cabin: windscreen, rear window, roof (and side windows as a glass frame).
   const c0 = L * shape.cabin[0];
   const c1 = L * shape.cabin[1];
   const inset = W * 0.1;
-  ctx.fillStyle = GLASS;
-  ctx.beginPath();
-  ctx.roundRect(c0, -hw + inset, c1 - c0, W - 2 * inset, 0.3);
-  ctx.fill();
   const screen = L * shape.screen;
   const rear = L * shape.rear;
-  ctx.fillStyle = t.roof;
-  ctx.beginPath();
-  ctx.roundRect(c0 + rear, -hw + inset + 0.12, c1 - c0 - rear - screen, W - 2 * inset - 0.24, 0.2);
-  ctx.fill();
-  // Reflection on the windscreen.
-  ctx.fillStyle = GLASS_SHINE;
-  ctx.fillRect(c1 - screen * 0.75, -hw + inset + 0.15, screen * 0.3, W * 0.35);
+  if (shape.open) drawOpenCabin(ctx, c0, c1, W);
+  else drawCabin(ctx, t, c0, c1, hw, W, inset, screen, rear);
+  drawRoofDetails(ctx, shape, L, W, c0, c1, inset);
   if (shape.roofStripe) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
     ctx.fillRect(c0 + rear, -0.12, c1 - c0 - rear - screen, 0.24);
@@ -224,6 +237,21 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
   ctx.shadowBlur = 0;
   if (state.damage > DAMAGE.scuffs) drawDamage(ctx, state.damage, L, W, c1, screen, inset);
   ctx.restore();
+}
+
+/** Closed cabin: glass frame, roof, windscreen reflection. */
+function drawCabin(ctx, t, c0, c1, hw, W, inset, screen, rear) {
+  ctx.fillStyle = GLASS;
+  ctx.beginPath();
+  ctx.roundRect(c0, -hw + inset, c1 - c0, W - 2 * inset, 0.3);
+  ctx.fill();
+  ctx.fillStyle = t.roof;
+  ctx.beginPath();
+  ctx.roundRect(c0 + rear, -hw + inset + 0.12, c1 - c0 - rear - screen, W - 2 * inset - 0.24, 0.2);
+  ctx.fill();
+  // Reflection on the windscreen.
+  ctx.fillStyle = GLASS_SHINE;
+  ctx.fillRect(c1 - screen * 0.75, -hw + inset + 0.15, screen * 0.3, W * 0.35);
 }
 
 /** Damage marks in the car frame: more scuffs as damage grows, then glass cracks, then a crumpled nose. */
