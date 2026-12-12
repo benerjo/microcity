@@ -10,6 +10,7 @@ deploy: Geofabrik cyprus-latest.osm.pbf ──tools/fetch_region.py──▶ dat
                                           (region_tours.py, tours.json)    tours/<id>.json
                                           (region_races.py, town_races.json) races.json
                                           (region_overview.py)             overview.json
+                                          (region_stations.py)             stations.json
 
 town button / address ──Nominatim (bounded to the island)──▶ lat/lon (origin)
                           │
@@ -296,6 +297,11 @@ including default road widths per `highway` value.
   of the map): motorway / trunk / primary / secondary ways (links with their class),
   Douglas-Peucker at 25 m, `roads: [[class, lat0, lon0, dlat, dlon, ...]]` in 1e-5 deg;
   `sea`: the coastal chunks' sea rings (`s`), simplified at 15 m, same encoding.
+- Police stations (`tools/region_stations.py`, run by `fetch_region.py` after the
+  overview): `stations.json` `{format: 1, stations: [[lat, lon, name], ...]}` (~5 KB,
+  90 stations for Cyprus): `amenity=police` nodes and way centroids, merged within
+  150 m (a named one wins), UN posts dropped. `source.loadStations()` (missing: `[]`);
+  fixtures: `FIXTURE_STATIONS` in `gameplay/arrest.js`.
 - Tours (`tools/region_tours.py`, run by `fetch_region.py` after the chunks): routes too
   long to compute in the browser, from the waypoints in `tools/tours.json`. It reads every
   chunk (main road classes only, mirroring `classify.js` / `roadgraph.js`, plus
@@ -488,7 +494,19 @@ including default road widths per `highway` value.
   the start (half a star, no star yet, in tier 1: `startHeat`), a restart out of sight
   of the police clears the heat, heat while racing in sight, speeding and racing alone stop at 3 stars, no
   bust in the 5 s after the finish (`canBust` of the police step); closed roads: police off, wanted frozen,
-  spectators). Crashes count when the player drives into the other car.
+  spectators). Crashes count when the player drives into the other car. `release(s)`
+  (after an arrest): police cleared, no heat (wanted frozen) and no bust for s seconds.
+- Busted (M18): drive-step's `onBusted` (frame.js) pays the fine and starts
+  `ui/arrest-controls.js`, which runs `gameplay/arrest.js` (pure phases: busted 1.2 s
+  with the keys locked — `stepPlayer(..., locked)` brakes —, fade out 0.5 s, tow with
+  the world not stepped, at least 1 s and at most 8 s, fade in 0.5 s) and the `#arrest`
+  overlay. The tow is `loader.travel` with `groundOnly` (`findRoadSpawn` skips bridges
+  and raised roads), 150 m around the station, facing back towards the bust point on a
+  two-way road, `cancelled` once the tow is stale; it tries the 3 nearest stations within
+  30 km, then the nearest owned garage, else the car stays. The race result gets
+  `releasedAt`; the next `lastPlace` save (150 m moved) makes Continue start there.
+  Stations show on the map screen (kind `police`) and the minimap in free driving
+  (`drawPoliceBadge`).
 - Frame step (`gameplay/drive-step.js`): player physics (`entities/player.js`: keys →
   controls, held during a countdown) → race (rivals) → pedestrians, police, wanted →
   traffic (suspended in closed-road races) → all car pairs → crash heat, busted /

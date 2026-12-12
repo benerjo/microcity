@@ -37,12 +37,13 @@ const NO_CARS = [];
  * @param {ReturnType<import('../gameplay/world-map.js').createWaypoint>} deps.waypoint
  * @param {ReturnType<import('../ui/car-hud.js').createCarHud>} deps.carHud
  * @param {HTMLElement} deps.hudLayer @param {HTMLElement} deps.dim
+ * @param {ReturnType<import('../ui/arrest-controls.js').createArrestControls>} deps.arrestControls
  * @param {() => any} deps.loop the loop (debug FPS)
  */
 export function createFrame(deps) {
   const { state, config, debug, input, canvas, ctx, view, camera, effects, audio, settings, groundTiles,
     minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader, roadInfo, roadHud, mapScreen, waypoint,
-    carHud, hudLayer, dim } = deps;
+    carHud, hudLayer, dim, arrestControls } = deps;
   /** Debug timings (ms, smoothed): where the frame goes. */
   const timing = { update: 0, ground: 0, buildings: 0, hud: 0, frame: 0 };
   const smooth = (key, ms) => { timing[key] += (ms - timing[key]) * 0.1; };
@@ -66,28 +67,38 @@ export function createFrame(deps) {
   /** HUD name of a surface that grips less than asphalt, else ''. */
   const looseSurface = (name) => (SURFACES[name].grip < 0.9 ? name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '');
 
+  /** Busted: the fine is paid, then the car is taken to a police station (ui/arrest-controls.js). */
+  function onBusted(stars, active) {
+    const fine = careerControls.busted(stars, active);
+    arrestControls.start({ fine, raceLost: !!active, x: state.player.x, y: state.player.y });
+    return fine;
+  }
+
   function update(dt) {
     const u0 = performance.now();
     // Esc / P: pause (the menu's own key handler closes it while it has the focus).
-    if (input.actionPressed('pause') && state.phase !== 'menu' && !careerControls.paused && !mapScreen.open) {
+    if (input.actionPressed('pause') && state.phase !== 'menu' && !careerControls.paused && !mapScreen.open && !arrestControls.active) {
       if (pause.open) pause.close(); else pause.show();
     }
-    if (input.actionPressed('map') && state.player && !pause.open && !careerControls.paused) mapScreen.show();
+    if (input.actionPressed('map') && state.player && !pause.open && !careerControls.paused && !arrestControls.active) mapScreen.show();
+    if (!state.player && arrestControls.active) arrestControls.clear(); // back to the menu
     if (state.phase !== 'menu' && !pause.open && !careerControls.paused && !mapScreen.open) {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
-      if (state.player) {
+      if (state.player) arrestControls.update(dt); // busted: fade, tow, release (M18)
+      if (state.player && !arrestControls.frozen) {
         // Grip of what the wheels are on, before the car moves.
         surface.update(surfaceLists(), state.player, dt);
         state.player.surface = surface.factors;
         const impact = stepDriving({ input, car: state.player, dt, races: state.races, fleet: state.fleet, life: state.life,
-          props: state.props, birds: settings.scenery.birds ? state.birds : null, scenery: settings.scenery, raceControls, world: state.world, effects, audio, onBusted: (stars, active) => careerControls.busted(stars, active) });
+          props: state.props, birds: settings.scenery.birds ? state.birds : null, scenery: settings.scenery, raceControls, world: state.world, effects, audio,
+          locked: arrestControls.locked, onBusted });
         if (impact > 0) state.lastImpact = impact;
         careerControls.update(state.races, state.player, dt, impact);
         roadInfo.update(state.world.list('roads'), state.player, dt);
         toWaypoint = waypoint.from(state.projection, state.player);
         if (toWaypoint?.arrived) raceControls.flash(`Arrived${toWaypoint.label ? `: ${toWaypoint.label}` : ''}`, 2);
       }
-      else { effects.update(null, dt); audio.update(null); }
+      else if (!state.player) { effects.update(null, dt); audio.update(null); }
       if (input.actionPressed('traffic') && state.fleet) {
         raceControls.flash(state.fleet.toggleTraffic() ? 'Traffic on' : 'Traffic off');
       }
@@ -191,6 +202,7 @@ export function createFrame(deps) {
       const overlay = raceControls.minimapOverlay(races);
       overlay.police = state.life.police.cars;
       overlay.homes = races?.mode === 'free' ? careerControls.minimapHomes() : null;
+      overlay.stations = races?.mode === 'free' ? arrestControls.stations() : null;
       overlay.waypoint = toWaypoint && !toWaypoint.arrived ? toWaypoint : null;
       minimap.draw(state.world, pose.x, pose.y, pose.angle, now, overlay);
     }

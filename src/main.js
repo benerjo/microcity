@@ -39,6 +39,7 @@ import { formatMoney, entryFee } from './gameplay/economy.js';
 import { createCareerControls } from './ui/career-controls.js';
 import { createSettings, SCENERY_OPTIONS } from './ui/settings.js';
 import { createToasts } from './ui/toasts.js';
+import { createArrestControls } from './ui/arrest-controls.js';
 import { travelRefusal } from './gameplay/explored.js';
 import { createPauseMenu } from './ui/pause-menu.js';
 import { createLoader } from './app/loader.js';
@@ -274,6 +275,9 @@ const pause = createPauseMenu({
 });
 
 const waypoint = createWaypoint();
+// Busted: taken to the nearest police station (M18).
+const arrestControls = createArrestControls({ el: document.getElementById('arrest'), state, loader, careerControls,
+  toast: (t, s, c) => toasts.show(t, s, c) });
 const mapScreen = createMapScreen({
   el: document.getElementById('map-screen'),
   waypoint,
@@ -288,6 +292,7 @@ const mapScreen = createMapScreen({
       locked: careerControls.canRace(def).startsWith('Locked'),
     })),
     ...careerControls.mapPois(),
+    ...arrestControls.stations().map((st) => ({ kind: 'police', x: st.x, y: st.y, label: st.name, detail: 'Police station' })),
   ],
   // Travel to explored places (gameplay/explored.js), not while racing or wanted.
   explored: () => careerControls.explored,
@@ -311,6 +316,7 @@ const frame = createFrame({
   roadInfo: createRoadInfo(), roadHud: createRoadHud(document.getElementById('road')),
   carHud: createCarHud(document.getElementById('car-hud')),
   hudLayer: document.getElementById('hud-layer'), dim: document.getElementById('dim'),
+  arrestControls,
   loop: () => loop,
 });
 const loop = createLoop({

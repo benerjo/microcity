@@ -116,7 +116,8 @@ export function createRaceHud(els, { raceInfo = () => '', hint = () => '', locke
       if (race && race.phase === 'finished' && (a.result?.busted || a.result?.dnf)) {
         const again = a.def.tour ? 'Continue from the last save' : 'Race again';
         const fine = a.result.fine ? `<div class="money minus">Fine ${money(a.result.fine)}${balanceOf(a.result)}</div>` : '';
-        const what = a.result.dnf ? 'DID NOT FINISH</div><div>Every rival finished long ago' : 'BUSTED</div><div>Race lost';
+        const at = a.result.releasedAt ? ` · released at ${escape(a.result.releasedAt)}` : '';
+        const what = a.result.dnf ? 'DID NOT FINISH</div><div>Every rival finished long ago' : `BUSTED</div><div>Race lost${at}`;
         set(els.results, `<div class="name">${escape(raceTitle(a.def))}</div><div class="busted">${what}</div>${fine}`
           + standingsTable(a) + actions(again));
       } else if (race && race.phase === 'finished' && a.result) {

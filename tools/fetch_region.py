@@ -7,8 +7,8 @@ _data/geofabrik/ and downloaded again only when older than --max-age-h (default 
 Geofabrik rebuilds extracts daily), checked against Geofabrik's .md5 file. Then
 tools/region_extract.py converts it, and tools/region_tours.py pre-computes the long
 routes of tools/tours.json (tours/<id>.json), tools/region_races.py the town races of
-tools/town_races.json (races.json) and tools/region_overview.py the map screen's
-overview.json. Used locally and by the deploy workflow.
+tools/town_races.json (races.json), tools/region_overview.py the map screen's
+overview.json and tools/region_stations.py the police stations (stations.json). Used locally and by the deploy workflow.
 """
 import hashlib
 import json
@@ -24,6 +24,7 @@ import region_extract  # noqa: E402
 import region_tours  # noqa: E402
 import region_races  # noqa: E402
 import region_overview  # noqa: E402
+import region_stations  # noqa: E402
 
 REGIONS = {
     "cyprus": {
@@ -119,7 +120,11 @@ def main(argv):
     if code:
         return code
     # Main roads of the whole region, for the map screen.
-    return region_overview.main(["region_overview.py", out_dir])
+    code = region_overview.main(["region_overview.py", out_dir])
+    if code:
+        return code
+    # Police stations: where a busted driver is taken (M18).
+    return region_stations.main(["region_stations.py", out_dir])
 
 
 if __name__ == "__main__":

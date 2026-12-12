@@ -3,6 +3,26 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M18 — Busted: taken to the police station (2026-12-12)
+
+- `tools/region_stations.py` → `stations.json`: 117 `amenity=police` features → 90
+  stations (merged within 150 m, UN posts dropped), 5.1 KB, 3.3 s; run by
+  `fetch_region.py`.
+- Arrest sequence (`gameplay/arrest.js`, pure; `ui/arrest-controls.js`): BUSTED banner
+  with the keys locked (the car brakes), fade to black, "Arrested — taken to
+  <station>" while the car is towed, fade in, then 10 s with no heat and no bust.
+  Fine, lost race and cleared stars as before; same car, no damage change.
+- Tow: the 3 nearest stations within 30 km, then the nearest owned garage, else the
+  car stays (also after 8 s). It reuses the map travel (`loader.travel`), now with
+  `groundOnly` spawns (no bridge), a facing hint and cancellation.
+- Race results card: "Race lost · released at <station>"; toast "Released from
+  <station> · fine $X paid"; Continue starts there. Police stations on the map screen
+  (legend "Police station") and the minimap.
+- Checked in the fixture (a forced bust, free driving and in a race): car moved ~370 m
+  to the fixture's station, results card and toast right, no console errors. 274 tests.
+- Deferred to M19: the paid tow to a garage (G), police cars parked at stations, police
+  roofs.
+
 ## UI pass (2026-12-12)
 
 The player found the interface too busy in places and unhelpful in others; reviewed

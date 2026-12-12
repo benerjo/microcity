@@ -47,6 +47,8 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
   let lastPhase = '';
   let crashCooldown = 0;
   let grace = 0;
+  /** After a release from the police station: no heat either (s). */
+  let released = 0;
 
   return {
     wanted,
@@ -70,7 +72,8 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
       events.pedHits = 0;
       crashCooldown -= dt;
       const closed = race?.mode === 'closed';
-      wanted.frozen = closed;
+      released = Math.max(0, released - dt);
+      wanted.frozen = closed || released > 0;
       const spots = race?.spectators || NONE;
       if (spots !== spectatorsOf) { pedestrians.setSpectators(spots); spectatorsOf = spots; }
       const phase = race?.race ? race.race.phase : '';
@@ -121,6 +124,17 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
     bust() {
       wanted.clear();
       police.standDown();
+    },
+
+    /**
+     * Released from the police station: no police around, and for `seconds` no heat
+     * and no bust.
+     */
+    release(seconds) {
+      police.clear();
+      wanted.clear();
+      released = seconds;
+      grace = Math.max(grace, seconds);
     },
 
     /** Pedestrians and spectators, then police cars (camera transform applied); high:

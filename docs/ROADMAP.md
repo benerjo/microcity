@@ -17,40 +17,12 @@ skills (`RIVAL_CONFIG.tierSkill`) and the medal factors before the release.
       visited (decide first: the versioned folders and the 331 MB of map data make a
       full offline copy unreasonable; replay of visited areas only)
 
-## M18 — Busted: taken to the police station
-Game designer's spec (2026-12-12). Today the car stays where it was caught.
-- [ ] Data (`amenity=police` areas are kept by `wanted_way` since M17);
-      `tools/region_overview.py`
-      writes `stations.json` (`{format:1, stations:[[lat, lon, name], ...]}`, ~4 KB):
-      nodes and building centroids, merged within 150 m, "UN ..." posts dropped. About
-      70 stations (12 in the north); farthest land 20.6 km from one (Tylliria), race
-      starts at most 7.8 km. `source.loadStations()` (missing file: `[]`), a
-      `FIXTURE_STATIONS` entry for paris-small
-- [ ] Arrest sequence (`gameplay/arrest.js`, pure, timings in its CONFIG): 0–1.2 s big
-      "BUSTED", throttle locked, fine paid (unchanged: $400 a star, capped at half the
-      prize in a race, never a debt), wanted cleared, race lost; fade to black (0.5 s);
-      card "Arrested — taken to <station> · fine $X" while the car is moved (1–8 s);
-      fade in at the station, controls back. Same car, no damage change, no impound
-- [ ] Where: the nearest station in a straight line (a tow), within 30 km; pin its
-      chunk, wait for it (timeout), then `findRoadSpawn` with a new `groundOnly` option
-      (no bridge), within 150 m of the station, along the road, facing back towards
-      the bust point. Fallbacks: next station (3 tries), the nearest owned garage, the
-      bust point. Car level reset to 0; police cleared (`police.clear()`), then 10 s
-      of grace (no heat, no bust); traffic cleared around, camera snapped
-- [ ] Career: street race lost, results card "Released at <station>", Enter races again
-      (tour: continues from its save); `lastPlace` set to the station with the fine so
-      Continue starts there. Optional: on the release card, G = tow to your garage
-      ($150 + $10/km, at most $500, hidden when unaffordable)
-- [ ] Feedback: HUD "Released from <station> · fine $X paid"; police station markers on
-      the minimap (within 3 km) and the map screen (legend "Police station"). Later:
-      parked police cars at the station, a blue-grey roof on police buildings
-- [ ] Tests: police-stations (nearest, cutoff, merge, UN filter), spawn `groundOnly`,
-      arrest phases and timeout, tow fee, `lastPlace` after a bust. Playtest in the
-      fixture only
-
 ## M19 — A livelier world, part 3
 Each new part gets its own option in pause menu > Scenery (`SCENERY_OPTIONS`), on by
 default, so modest computers can turn it off.
+- [ ] Left from M18: on the release card, G = tow to your garage ($150 + $10/km, at
+      most $500, hidden when unaffordable); parked police cars at the stations; a
+      blue-grey roof on police buildings
 - [ ] Left from M16-M17: market stalls, washing lines, flags, boats in the marinas and
       along the coast, kerb ramps, parked cars along the kerbs where OSM maps
       `parking:lane` or `parking:both` (they narrow the street: check the race routes

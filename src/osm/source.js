@@ -12,10 +12,12 @@ import { chunkBBox, parseChunkKey } from '../geo/chunks.js';
  * Offline source backed by a fixture file: { name, center: {lat, lon}, chunks: { key: raw } }.
  * Chunks not in the fixture are empty.
  */
-export function createFixtureSource(fixture) {
+export function createFixtureSource(fixture, stations = []) {
   return {
     kind: 'fixture',
     center: fixture.center,
+    /** Police stations (gameplay/arrest.js FIXTURE_STATIONS). */
+    async loadStations() { return stations; },
     async loadChunks(keys, onChunk) {
       for (const key of keys) onChunk(key, fixture.chunks[key] || { elements: [] });
     },
@@ -53,6 +55,15 @@ export async function createStaticSource(name, { fetchFn = fetch.bind(globalThis
       const r = await fetchFn(new URL('overview.json', base));
       if (!r.ok) throw new Error(`overview not built (HTTP ${r.status})`);
       return r.json();
+    },
+    /** Police stations (tools/region_stations.py): [[lat, lon, name], ...]; none if not built. */
+    async loadStations() {
+      try {
+        const r = await fetchFn(new URL('stations.json', base));
+        return r.ok ? (await r.json()).stations || [] : [];
+      } catch {
+        return [];
+      }
     },
     /** Town races generated at build time (tools/region_races.py): races.json, or none. */
     async loadRaces() {

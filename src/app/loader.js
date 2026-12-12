@@ -3,6 +3,7 @@
  * parser, race session, traffic and street life, then the player's car once the start
  * chunk is in), streaming chunks around the car, and stopping back to the start menu.
  */
+import { FIXTURE_STATIONS } from '../gameplay/arrest.js';
 import { createProjection } from '../geo/projection.js';
 import { createFixtureSource, createStaticSource, loadFixture } from '../osm/source.js';
 import { createParser } from '../osm/parser-client.js';
@@ -44,7 +45,9 @@ export function createLoader({ state, config, map, careerControls, camera, groun
 
   function getSource() {
     sourcePromise ||= (async () => {
-      const src = map.fixtureName ? createFixtureSource(await loadFixture(map.fixtureName)) : await createStaticSource(map.regionName);
+      const src = map.fixtureName
+        ? createFixtureSource(await loadFixture(map.fixtureName), FIXTURE_STATIONS[`fixture:${map.fixtureName}`] || [])
+        : await createStaticSource(map.regionName);
       if (src.loadRaces) {
         try {
           addGeneratedRaces(map.races, await src.loadRaces(), map.regionName);
@@ -226,26 +229,31 @@ export function createLoader({ state, config, map, careerControls, camera, groun
    * loaded and kept while the car lands on the nearest free road, facing along it.
    * The session (traffic, police, races) stays; the cars around are cleared.
    * @param {number} lat @param {number} lon
+   * @param {{ maxRoadM?: number, groundOnly?: boolean, face?: { x: number, y: number },
+   *   cancelled?: () => boolean, status?: string }} [opts] face: turn the car towards this
+   *   world point when the road is two-way; cancelled: checked once the area is in (no move)
    * @returns {Promise<string>} '' when done, else why not
    */
-  async function travel(lat, lon) {
+  async function travel(lat, lon, { maxRoadM = TRAVEL.maxRoadM, groundOnly = false, face = null, cancelled = null, status = 'Travelling…' } = {}) {
     const s = state.streamer;
     const car = state.player;
     if (!s || !car) return 'No game running';
     const session = state.session;
-    ui.setStatus('Travelling…');
+    if (status) ui.setStatus(status);
     try {
       await s.pin(corridorChunks([[lat, lon]], TRAVEL.marginM));
-      if (session !== state.session) return 'Cancelled';
+      if (session !== state.session || cancelled?.()) return 'Cancelled';
       state.world.flushObstacles();
       const p = state.projection.toWorld(lat, lon);
       const t = car.tuning;
       const obstacles = state.world.obstacles;
       const spot = findRoadSpawn(state.world.list('roads'), p.x, p.y,
-        (x, y, a) => Math.hypot(x - p.x, y - p.y) <= TRAVEL.maxRoadM
-          && !boxHitsGrid(obstacles, x, y, a, t.length / 2 + 0.3, t.width / 2 + 0.3));
+        (x, y, a) => Math.hypot(x - p.x, y - p.y) <= maxRoadM
+          && !boxHitsGrid(obstacles, x, y, a, t.length / 2 + 0.3, t.width / 2 + 0.3), { groundOnly });
       if (!spot) return 'No road to land on there';
-      resetVehicle(car, spot.x, spot.y, spot.angle);
+      let angle = spot.angle;
+      if (face && !spot.oneway && Math.cos(Math.atan2(face.y - spot.y, face.x - spot.x) - angle) < 0) angle += Math.PI;
+      resetVehicle(car, spot.x, spot.y, angle);
       car.level = 0;
       state.fleet.clearAround(spot.x, spot.y);
       camera.snapTo(spot.x, spot.y, ui.viewH());

@@ -4,6 +4,7 @@
  * re-rendered only when the player gets near its edge or the map changed (throttled).
  * Each frame blits the cache and draws the player arrow.
  */
+import { drawPoliceBadge } from './map-render.js';
 
 export const MINIMAP_CONFIG = {
   /** Meters shown across the minimap. */
@@ -111,7 +112,8 @@ export function createMinimap(canvas, { createCanvas = defaultCanvas, config = M
      *   cars?: { x: number, y: number, color?: string }[], police?: { x: number, y: number, siren?: boolean }[],
      *   homes?: { x: number, y: number, mine?: boolean }[], waypoint?: { x: number, y: number } | null }} [overlay]
      *   race route and next gate, or race start markers (off-view ones point from the rim);
-     *   homes: properties (houses in view; owned ones also point from the rim)
+     *   homes: properties (houses in view; owned ones also point from the rim);
+     *   stations: police stations (badges in view only)
      */
     draw(world, x, y, angle, now, overlay) {
       const half = C.viewM / 2;
@@ -193,6 +195,10 @@ function drawOverlay(ctx, overlay, x, y, scale, w, h, C, now) {
     ctx.stroke();
   }
   const rim = w / 2 - w / 25;
+  for (const st of overlay.stations || []) {
+    const mx = sx(st.x) - w / 2, my = sy(st.y) - h / 2;
+    if (Math.hypot(mx, my) <= rim) drawPoliceBadge(ctx, w / 2 + mx, h / 2 + my, w / 14);
+  }
   for (const m of overlay.homes || []) {
     let mx = sx(m.x) - w / 2, my = sy(m.y) - h / 2;
     const d = Math.hypot(mx, my);

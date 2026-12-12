@@ -138,7 +138,10 @@ garages → unlock harder races elsewhere on the island.
   pedestrians do.
 - Escape by breaking line of sight long enough; busted when stopped and surrounded:
   the race is lost and a fine is paid (at most half the race's first prize, never more
-  than the player's money).
+  than the player's money). The screen fades to black ("Arrested — taken to ...") and
+  the car, unchanged, is released on a road by the nearest police station (else the
+  nearest garage the player owns), facing back the way it came; the police leave the
+  player alone for 10 s. Stations are on the map screen and the minimap.
 - A chase can continue after the race; the race finish does not clear the stars, but
   the police cannot bust the player in the 5 s after crossing the line.
 

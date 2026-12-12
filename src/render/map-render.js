@@ -23,6 +23,8 @@ export const MAP_STYLE = {
   tour: '#c88cff',
   garage: '#4696ff',
   myGarage: '#50c878',
+  /** Police stations (M18): where a busted driver is taken. */
+  police: '#3d5fa8',
   player: '#ff4030',
   waypoint: '#ff4fd8',
   /** Start menu race pins: fill by tier (index = tier), ring by state, focus ring. */
@@ -191,7 +193,38 @@ export function drawMap(ctx, view, data) {
   }
 }
 
-/** A point of interest: race flag, tour flag or garage house. */
+/**
+ * A police station badge: a shield, centered on x, y, s high (map screen and minimap).
+ * @param {CanvasRenderingContext2D} ctx
+ */
+export function drawPoliceBadge(ctx, x, y, s) {
+  const h = s / 2, w = s * 0.42;
+  ctx.fillStyle = MAP_STYLE.police;
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = Math.max(1, s / 12);
+  ctx.beginPath();
+  ctx.moveTo(x - w, y - h * 0.8);
+  ctx.quadraticCurveTo(x, y - h * 1.15, x + w, y - h * 0.8);
+  ctx.lineTo(x + w, y);
+  ctx.quadraticCurveTo(x + w * 0.9, y + h * 0.7, x, y + h);
+  ctx.quadraticCurveTo(x - w * 0.9, y + h * 0.7, x - w, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // A star in the middle.
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  const r = s * 0.2;
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(x + Math.cos(a) * rr, y - h * 0.08 + Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** A point of interest: race flag, tour flag, garage house or police station. */
 function drawPoi(ctx, poi, x, y, hover) {
   const s = hover ? 1.35 : 1;
   ctx.save();
@@ -199,7 +232,9 @@ function drawPoi(ctx, poi, x, y, hover) {
   ctx.scale(s, s);
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = '#1b1b1b';
-  if (poi.kind === 'garage') {
+  if (poi.kind === 'police') {
+    drawPoliceBadge(ctx, 0, 0, 18);
+  } else if (poi.kind === 'garage') {
     ctx.fillStyle = poi.mine ? MAP_STYLE.myGarage : MAP_STYLE.garage;
     ctx.beginPath();
     ctx.moveTo(-7, 7); ctx.lineTo(-7, -1); ctx.lineTo(-9, -1); ctx.lineTo(0, -9);

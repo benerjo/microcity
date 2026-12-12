@@ -34,7 +34,7 @@ const HELP = '<b>Arrows</b> move · <b>+ / −</b> zoom · <b>Enter</b> or click
  *   explored?: () => ({ keys: Set<string>, has: (lat: number, lon: number) => boolean } | null),
  *   travel?: { check: () => string, go: (lat: number, lon: number) => Promise<string> } }} deps
  *   context: the running game; pois: points of interest in world meters
- *   ({ kind: 'race' | 'tour' | 'garage', x, y, label, detail, locked?, mine? });
+ *   ({ kind: 'race' | 'tour' | 'garage' | 'police', x, y, label, detail, locked?, mine? });
  *   explored: the places seen (gameplay/explored.js); travel: check gives '' or why
  *   travelling is not possible now, go moves the car ('' or why it failed)
  */
@@ -59,6 +59,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     [(d) => d.pois.some((p) => p.kind === 'tour'), S.tour, 'Tour'],
     [(d) => d.pois.some((p) => p.kind === 'garage' && !p.mine), S.garage, 'Garage for sale'],
     [(d) => d.pois.some((p) => p.kind === 'garage' && p.mine), S.myGarage, 'Your garage'],
+    [(d) => d.pois.some((p) => p.kind === 'police'), S.police, 'Police station'],
     [(d) => !!d.waypoint, S.waypoint, 'Marker'],
   ];
   function updateLegend() {

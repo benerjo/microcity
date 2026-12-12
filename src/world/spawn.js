@@ -11,12 +11,15 @@ export const SPAWN_CONFIG = {
  * @param {any[]} roads world roads
  * @param {number} x @param {number} y target point
  * @param {(x: number, y: number, angle: number) => boolean} isFree
- * @returns {{ x: number, y: number, angle: number } | null}
+ * @param {{ groundOnly?: boolean }} [opts] groundOnly: no bridge nor raised road
+ * @returns {{ x: number, y: number, angle: number, oneway: boolean } | null} oneway: the
+ *   angle is the only way along the road
  */
-export function findRoadSpawn(roads, x, y, isFree) {
+export function findRoadSpawn(roads, x, y, isFree, { groundOnly = false } = {}) {
   const candidates = [];
   for (const road of roads) {
     if (!road.drivable || road.tunnel || road.layer < 0) continue;
+    if (groundOnly && (road.bridge || road.layer > 0)) continue;
     const p = road.points;
     let best = null;
     for (let i = 0; i + 3 < p.length; i += 2) {
@@ -28,14 +31,14 @@ export function findRoadSpawn(roads, x, y, isFree) {
       const px = ax + u * dx, py = ay + u * dy;
       const d = Math.hypot(px - x, py - y);
       if (!best || d < best.d) {
-        best = { d, x: px, y: py, angle: Math.atan2(dy, dx) + (road.oneway === -1 ? Math.PI : 0) };
+        best = { d, x: px, y: py, angle: Math.atan2(dy, dx) + (road.oneway === -1 ? Math.PI : 0), oneway: !!road.oneway };
       }
     }
     if (best) candidates.push(best);
   }
   candidates.sort((a, b) => a.d - b.d);
   for (const c of candidates.slice(0, SPAWN_CONFIG.maxCandidates)) {
-    if (isFree(c.x, c.y, c.angle)) return { x: c.x, y: c.y, angle: c.angle };
+    if (isFree(c.x, c.y, c.angle)) return { x: c.x, y: c.y, angle: c.angle, oneway: c.oneway };
   }
   return null;
 }

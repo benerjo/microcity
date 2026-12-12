@@ -26,14 +26,15 @@ const withProps = [];
 /**
  * @param {{ input: any, car: any, dt: number, races: any, fleet: any, life: any, props?: any, birds?: any,
  *   scenery?: Record<string, boolean>, raceControls: any, world: any, effects: any, audio: any,
- *   onBusted?: (stars: number, active: any) => number }} g onBusted: pays the fine, returns it;
+ *   onBusted?: (stars: number, active: any) => number, locked?: boolean }} g onBusted: pays the fine, returns it;
+ *   locked: the player's keys do nothing (arrested: gameplay/arrest.js);
  *   scenery: the player's options (ui/settings.js): parked cars and pylons off = no props
  * @returns {number} strongest impact the player took (m/s)
  */
-export function stepDriving({ input, car, dt, races, fleet, life, props, birds, scenery, raceControls, world, effects, audio, onBusted }) {
+export function stepDriving({ input, car, dt, races, fleet, life, props, birds, scenery, raceControls, world, effects, audio, onBusted, locked = false }) {
   const grid = world.obstacles;
   const roads = world.list('roads');
-  let impact = stepPlayer(input, car, dt, grid, !!races?.frozen);
+  let impact = stepPlayer(input, car, dt, grid, !!races?.frozen, locked);
   const rivals = races ? races.rivalCars : NONE;
   const race = races?.mode === 'racing' ? races.active : null;
   const peds = life.roadPeds();
@@ -42,7 +43,7 @@ export function stepDriving({ input, car, dt, races, fleet, life, props, birds, 
   fleet.levels.update(roads);
   fleet.levels.assign(fleet.all);
   fleet.levels.assign(life.pedestrians.peds, true);
-  raceControls.update(races, car, dt, others);
+  if (!locked) raceControls.update(races, car, dt, others); // arrested: no Enter / R on the card
 
   // Thrown benches and bollards hit pedestrians as cars do (counted for the driver who
   // threw them).
@@ -75,7 +76,7 @@ export function stepDriving({ input, car, dt, races, fleet, life, props, birds, 
     const lost = races?.bust();
     life.bust();
     const fine = onBusted ? onBusted(stars, lost ? races.active : null) : 0;
-    raceControls.banner((lost ? 'BUSTED — race lost' : 'BUSTED') + (fine ? ` · fine $${fine}` : ''), 3, 'warn');
+    raceControls.banner((lost ? 'BUSTED — race lost' : 'BUSTED') + (fine ? ` · fine $${fine}` : ''), 1.7, 'warn');
   } else if (ev.escaped) {
     raceControls.flash('You lost the police', 2);
   }
