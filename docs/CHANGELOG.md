@@ -19,6 +19,8 @@ lives in `ROADMAP.md`; when a milestone is done and verified, its items move her
   Scenery option "Buses and trucks in the traffic", on by default.
 - Car following keeps a 2.2 m clear gap whatever the vehicle lengths (the old 6.5 m
   center gap would have let a bus drive into the car in front).
+- `docs/CARS.md`: every car the player can drive, with its in-game picture
+  (`docs/cars/*.png`) and its numbers (price, speeds, handling, damage, upgrades).
 - Fixture check: heavy vehicles move as fast as the rest of the traffic, never stuck,
   no console error; simulation 0.34 ms per step, render 2.3 ms.
 
