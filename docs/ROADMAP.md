@@ -10,16 +10,10 @@ skills (`RIVAL_CONFIG.tierSkill`) and the medal factors before the release.
 ## M15b — Release tuning (needs human playtests)  ← next
 - [ ] Rival skill and medal times tuned against human laps (race log); traffic lights or
       stop signs if junction priority feels too polite
-- [ ] Performance on real hardware: steady 60 FPS in central Limassol and Nicosia, a long
+- [ ] Performance on real hardware: steady 60 FPS in central Limassol and Nicosia (every
+      scenery option on, at night too: 1.8-2.9 ms of CPU in the in-app browser), a long
       drive across the island (heap stable, chunk unloads), Firefox and Safari checks
       (the in-app browser runs throttled: its numbers are not representative)
 - [ ] Offline play: a service worker caching the release folder and the chunks already
       visited (decide first: the versioned folders and the 331 MB of map data make a
       full offline copy unreasonable; replay of visited areas only)
-
-## M19d — A livelier world, part 6
-- [ ] Not in the data: washing lines (no OSM tag mapped: would need a placement rule);
-      trains and trams (2 `railway=rail` ways, 6 abandoned: the Cyprus Government
-      Railway closed in 1951; not worth it)
-- [ ] Frame time with the full scenery, at night, on real hardware in central Limassol
-      (60 FPS), with M15b's performance check

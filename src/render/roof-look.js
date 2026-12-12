@@ -34,7 +34,7 @@ export const ROOF_STYLE = {
 
 const PITCHED = new Set(['gabled', 'hipped', 'pyramidal', 'half-hipped', 'gambrel', 'mansard', 'saltbox', 'side_hipped']);
 const HOUSES = new Set(['house', 'detached', 'semidetached_house', 'terrace', 'villa', 'bungalow', 'farm']);
-const RESIDENTIAL = new Set(['', 'house', 'detached', 'semidetached_house', 'terrace', 'villa', 'bungalow', 'apartments', 'residential', 'dormitory', 'hotel']);
+export const RESIDENTIAL = new Set(['', 'house', 'detached', 'semidetached_house', 'terrace', 'villa', 'bungalow', 'apartments', 'residential', 'dormitory', 'hotel']);
 const METAL = new Set(['industrial', 'warehouse', 'factory', 'manufacture', 'hangar', 'storage_tank', 'barn', 'farm_auxiliary', 'carport', 'roof']);
 
 /**

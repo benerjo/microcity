@@ -3,6 +3,18 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M19d — A livelier world, part 6: washing lines (2026-12-12)
+
+- Washing lines on the flat roofs of homes: OSM maps none, so a placement rule puts 2-3
+  lines between two posts on 40 % of the flat residential roofs, away from the solar
+  heaters, with clothes and sheets and their shadow (never over a courtyard). Central
+  Limassol: 523 of 2,014 buildings loaded. Option `washing`.
+- Trains and trams dropped: 2 `railway=rail` ways and 6 abandoned ones in Cyprus (the
+  Cyprus Government Railway closed in 1951).
+- Frame time with every scenery option, at night (22:00), central Limassol, in the
+  in-app browser: 1.8 ms of CPU per frame at the default zoom, 2.9 ms (95th percentile
+  3.6 ms) zoomed out to 0.5. Real hardware (GPU, Firefox, Safari) stays in M15b.
+
 ## M19c — A livelier world, part 5: poles, beaches, ramps, flags (2026-12-12)
 
 - Power poles break away like the lamps: the pole lies along its fall and the cables of

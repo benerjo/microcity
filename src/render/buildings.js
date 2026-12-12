@@ -17,6 +17,7 @@
  */
 
 import { roofLook, drawRoofDetail } from './roof-look.js';
+import { washingLayout, drawWashing } from './washing-lines.js';
 
 export const BUILDING_STYLE = {
   /** Height of the virtual camera above the ground, meters. Lower = stronger effect. */
@@ -76,7 +77,7 @@ function shadeColors(hex, style) {
   return out;
 }
 
-/** @type {WeakMap<object, { roof: string, walls: string[], signs: number[], look: any, hash: number }>} */
+/** @type {WeakMap<object, { roof: string, walls: string[], signs: number[], look: any, hash: number, washing: any }>} */
 const meta = new WeakMap();
 const palette = new Map();
 
@@ -88,7 +89,7 @@ function metaOf(f, style) {
     const look = roofLook(f, hash);
     const wall = f.wallColour || (f.roofColour || look.tiled ? style.roofs[hash % style.roofs.length] : look.colour);
     if (!palette.has(wall)) palette.set(wall, shadeColors(wall, style));
-    m = { roof: look.colour, walls: palette.get(wall), signs: f.rings.map((r) => Math.sign(ringArea(r)) || 1), look, hash };
+    m = { roof: look.colour, walls: palette.get(wall), signs: f.rings.map((r) => Math.sign(ringArea(r)) || 1), look, hash, washing: washingLayout(f, look, hash) };
     meta.set(f, m);
   }
   return m;
@@ -124,9 +125,10 @@ function bboxDistance(b, x, y) {
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect visible world rect
  * @param {number} camX @param {number} camY perspective center (screen center in world)
  * @param {boolean} [roofDetail] ridges, domes and solar heaters (render/roof-look.js)
+ * @param {boolean} [washing] washing lines on flat roofs (render/washing-lines.js)
  * @returns {number} buildings drawn
  */
-export function drawBuildings(ctx, buildings, rect, camX, camY, roofDetail = true, style = BUILDING_STYLE) {
+export function drawBuildings(ctx, buildings, rect, camX, camY, roofDetail = true, washing = true, style = BUILDING_STYLE) {
   const lx = style.light.x, ly = style.light.y;
   const shades = style.shades;
   visible.length = 0;
@@ -210,6 +212,11 @@ export function drawBuildings(ctx, buildings, rect, camX, camY, roofDetail = tru
     ctx.stroke();
     if (roofDetail && m.look.deco) {
       drawRoofDetail(ctx, m.look, m.hash, k, ox, oy, style.light);
+      ctx.lineWidth = 0.3;
+      ctx.strokeStyle = style.roofEdge;
+    }
+    if (washing && m.washing) {
+      drawWashing(ctx, m.washing, k, ox, oy, style.light);
       ctx.lineWidth = 0.3;
       ctx.strokeStyle = style.roofEdge;
     }

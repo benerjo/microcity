@@ -187,7 +187,7 @@ export function createFrame(deps) {
     // Tree crowns over the cars (their shadows are in the ground tiles), under the buildings.
     drawTreeCrowns(ctx, state.world.list('points'), rect, sc.windTrees ? now : 0);
     if (sc.terraces && state.props) drawUmbrellas(ctx, state.props.list, alpha, rect);
-    state.buildingsDrawn = drawBuildings(ctx, state.world.list('buildings'), rect, camera.x, camera.y, sc.roofDetail);
+    state.buildingsDrawn = drawBuildings(ctx, state.world.list('buildings'), rect, camera.x, camera.y, sc.roofDetail, sc.washing);
     if (sc.powerLines) {
       fallenPoles.clear();
       if (state.props) {

@@ -30,6 +30,7 @@ export const SCENERY_OPTIONS = [
   { key: 'birds', label: 'Pigeons' },
   { key: 'surf', label: 'Surf on the coast' },
   { key: 'roofDetail', label: 'Roof detail (ridges, domes, solar heaters)' },
+  { key: 'washing', label: 'Washing lines on roofs' },
   { key: 'powerLines', label: 'Power lines', ground: true, props: ['power_tower', 'power_pole'] },
   { key: 'energy', label: 'Substations and solar farms', ground: true },
   { key: 'boats', props: ['boat'], label: 'Boats' },

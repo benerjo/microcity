@@ -137,3 +137,49 @@ test('power: every cable starts and ends on a cross-arm of a pylon', async () =>
     assert(onArm(x1, y1), `cable end (${x1.toFixed(2)}, ${y1.toFixed(2)}) on an arm`);
   }
 });
+
+test('washing lines: on a share of flat home roofs, inside the roof, away from the heaters', async () => {
+  const { washingLayout, WASHING_STYLE } = await import('../src/render/washing-lines.js');
+  assertEqual(washingLayout(building({ roof: 'gabled' }), { tiled: true, deco: 'ridge' }, 1), null, 'no lines on tiles');
+  assertEqual(washingLayout(building({ kind: 'warehouse' }), { tiled: false, deco: '' }, 1), null, 'no lines on a warehouse');
+  assertEqual(washingLayout(building({ use: 'school' }), { tiled: false, deco: '' }, 1), null, 'no lines on a school');
+  let count = 0, checked = 0;
+  for (let h = 0; h < 1000; h++) {
+    const hash = (h * 2654435761) >>> 0;
+    const look = { tiled: false, deco: h % 2 ? 'heaters' : '' };
+    const w = washingLayout(building({ kind: 'house' }), look, hash);
+    if (!w) continue;
+    count++;
+    const [, , , , hu, hv] = orientedFrame(rect);
+    assert(w.lines.length === 6 || w.lines.length === 9, 'two or three lines');
+    for (let i = 0; i < w.lines.length; i += 3) {
+      assert(w.lines[i] >= -hu && w.lines[i + 1] <= hu && w.lines[i] < w.lines[i + 1], 'line within the roof length');
+      assert(Math.abs(w.lines[i + 2]) <= hv, 'line within the roof width');
+      // Heaters sit on the side given by bit 3 of the hash (roof-look.js): lines on the other.
+      if (look.deco === 'heaters') assert(Math.sign(w.lines[i + 2]) === (((hash >>> 3) & 1) ? -1 : 1), 'away from the heaters');
+    }
+    assertEqual(w.clothes.length / 3, w.colours.length);
+    for (let i = 0; i < w.clothes.length; i += 3) {
+      assert(w.clothes[i] - w.clothes[i + 2] / 2 >= w.lines[0] - 1e-4 && w.clothes[i] + w.clothes[i + 2] / 2 <= w.lines[1] + 1e-4, 'cloth on its line');
+    }
+    checked += w.clothes.length / 3;
+  }
+  assertClose(count / 1000, WASHING_STYLE.share, 0.06);
+  assert(checked > count * 4, 'lines carry clothes');
+  // A courtyard block: a thin ring of roof around a big hole never gets lines in the hole.
+  const sq = (r) => new Float32Array([-r, -r, r, -r, r, r, -r, r, -r, -r]);
+  for (let h = 0; h < 300; h++) {
+    const w = washingLayout({ id: 'c', rings: [sq(12), sq(9)], kind: 'apartments', use: '' }, { tiled: false, deco: '' }, (h * 2654435761) >>> 0);
+    if (!w) continue;
+    for (let i = 0; i < w.lines.length; i += 3) {
+      for (const u of [w.lines[i], w.lines[i + 1]]) {
+        const x = w.cx + w.ux * u - w.uy * w.lines[i + 2], y = w.cy + w.uy * u + w.ux * w.lines[i + 2];
+        assert(Math.max(Math.abs(x), Math.abs(y)) > 9, 'line end outside the courtyard');
+      }
+    }
+  }
+  // Stable: the same building always gets the same washing.
+  const a = washingLayout(building({ kind: 'house' }), { tiled: false, deco: '' }, 12345);
+  const b = washingLayout(building({ kind: 'house' }), { tiled: false, deco: '' }, 12345);
+  assertEqual(JSON.stringify(a && Array.from(a.clothes)), JSON.stringify(b && Array.from(b.clothes)));
+});

@@ -749,6 +749,13 @@ including default road widths per `highway` value.
   churches and mosques, or 1-4 solar water heaters on 65 % of flat residential roofs
   (35-2,500 m² footprints). Walls under tiles stay whitewashed; computed once per
   building (WeakMap).
+  Washing lines (`washing-lines.js`, M19d, option `washing`): OSM maps none, so a rule
+  places them on 40 % of the flat residential roofs without another detail (40-1,500 m²,
+  at least 4 x 4 m, 6 m wide with heaters): 2-3 lines 0.55 m apart between two T posts,
+  on the half of the roof away from the heaters, with clothes and sheets (seeded by the
+  id hash) and their shadow on the roof; a layout leaving the roof (concave footprint,
+  courtyard) drops the building. Layout in the roof frame, cached with the look; drawn
+  after the roof detail with one transform per building.
 - **Power lines** (`power-render.js`, M17): `power=line` and `minor_line` ways (cls
   `power`, kept by the extract with their `power=tower` / `pole` nodes). Supports at the
   line's vertices lean with height like the buildings (`roofScale`). One cross-arm per
