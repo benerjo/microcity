@@ -46,7 +46,14 @@ garages → unlock harder races elsewhere on the island.
 - A lived-in town: manholes, patches and cracks on the streets, textured grass and sand,
   café terraces with umbrellas in front of cafés and restaurants, car parks full of
   parked cars (a car can shove them), pigeons that take off when a car comes by, surf
-  along the coast. A "light" scenery setting drops what is drawn every frame.
+  along the coast.
+- Every part of that life can be turned on or off in the pause menu (Scenery): all on
+  by default; a modest computer still runs the game, with a quieter world.
+- Buildings look like what OSM says they are: red tiled roofs on houses, domes on
+  churches and mosques, solar water heaters on the flat roofs of homes, glass
+  greenhouses, metal warehouses; heights by type when the floors are not mapped.
+- High-voltage lines cross the countryside: pylons and poles with sagging cables over
+  the roofs; their feet are solid.
 - Street props from OSM: public benches (~1,900), waste baskets (~1,100) and bollards
   (~400), in a few vector models, in their OSM colour or material. A bench torn off
   slows the car and flies; a bin barely slows it and lands a few car lengths away; a bollard is anchored: the car

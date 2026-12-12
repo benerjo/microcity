@@ -47,6 +47,10 @@ export const PROP_KINDS = {
   stop_sign: { ...fixed(0.1) },
   signal: { ...fixed(0.16) },
   beacon: { ...fixed(0.11) },
+  // Power line supports (drawn by render/power-render.js): a lattice pylon's footing,
+  // a concrete or wooden pole.
+  power_tower: { ...fixed(1.6), power: true },
+  power_pole: { ...fixed(0.18), power: true },
 };
 
 function fixed(half) {

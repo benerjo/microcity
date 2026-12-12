@@ -78,7 +78,7 @@ export function drawFurniture(ctx, props, rect, time, style = FURNITURE_STYLE) {
 }
 
 /** Fixed furniture and lamp posts (which break away). */
-export const isFurniture = (p) => p.kind.fixed || p.cls === 'lamp';
+export const isFurniture = (p) => (p.kind.fixed && !p.kind.power) || p.cls === 'lamp';
 
 const inRect = (p, r) => p.x > r.minX - 6 && p.x < r.maxX + 6 && p.y > r.minY - 6 && p.y < r.maxY + 6;
 

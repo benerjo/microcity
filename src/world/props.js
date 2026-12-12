@@ -102,6 +102,8 @@ export function makeProp(f, angle, config = PROP_CONFIG) {
 }
 
 /** @param {typeof PROP_CONFIG} [config] */
+const NO_CLASSES = new Set();
+
 export function createProps(config = PROP_CONFIG) {
   /** @type {Map<string, ReturnType<typeof makeProp>>} */
   const byId = new Map();
@@ -110,6 +112,8 @@ export function createProps(config = PROP_CONFIG) {
   const moving = [];
   const hitters = [];
   let syncedFor = null, syncedFurniture = null;
+  /** Prop classes the player turned off (scenery options): never made. */
+  let excluded = NO_CLASSES;
   /** Standing props by cell (rebuilt when one is added, removed or comes to rest). */
   const cells = new Map();
   let cellsDirty = true;
@@ -301,13 +305,13 @@ export function createProps(config = PROP_CONFIG) {
       let added = false;
       if (furniture) {
         for (const f of furniture) {
-          if (byId.has(f.id)) continue;
+          if (byId.has(f.id) || excluded.has(f.cls)) continue;
           byId.set(f.id, makeProp(f, f.angle, config));
           added = true;
         }
       }
       for (const f of points) {
-        if (!PROP_CLASSES.has(f.cls) || byId.has(f.id)) continue;
+        if (!PROP_CLASSES.has(f.cls) || byId.has(f.id) || excluded.has(f.cls)) continue;
         const angle = f.cls === 'bench' ? benchAngle(f, roads, config) : ((hashId(f.id) % 360) * Math.PI) / 180;
         byId.set(f.id, makeProp(f, angle, config));
         added = true;
@@ -377,6 +381,20 @@ export function createProps(config = PROP_CONFIG) {
       for (const p of moving) integrate(p, dt, grid);
       for (let i = moving.length - 1; i >= 0; i--) if (!moving[i].moving) moving.splice(i, 1);
       return playerHit.strength;
+    },
+
+    /**
+     * Turn prop classes off (removed now, never made again) or back on (made at the next
+     * sync). Cheap when the set is the one already applied.
+     * @param {Set<string>} classes
+     */
+    exclude(classes) {
+      if (classes === excluded) return;
+      excluded = classes;
+      for (const [id, p] of byId) if (classes.has(p.cls)) byId.delete(id);
+      for (let i = moving.length - 1; i >= 0; i--) if (classes.has(moving[i].cls)) moving.splice(i, 1);
+      syncedFor = syncedFurniture = null;
+      rebuildList();
     },
 
     clear() {

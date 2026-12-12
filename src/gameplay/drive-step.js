@@ -4,6 +4,18 @@
  * (crash heat, busted, escaped) and the player's effects and sound.
  */
 import { cachedScenery } from '../world/scenery.js';
+import { SCENERY_OPTIONS } from '../ui/settings.js';
+
+/** Prop classes the scenery options turn off, per options object (a new one on change). */
+let excludedFor = null;
+let excludedSet = new Set();
+function excludedProps(scenery) {
+  if (scenery !== excludedFor) {
+    excludedFor = scenery;
+    excludedSet = new Set(SCENERY_OPTIONS.filter((o) => o.props && !scenery[o.key]).flatMap((o) => o.props));
+  }
+  return excludedSet;
+}
 import { stepPlayer } from '../entities/player.js';
 import { IMPACT } from '../world/collision.js';
 
@@ -13,11 +25,12 @@ const withProps = [];
 
 /**
  * @param {{ input: any, car: any, dt: number, races: any, fleet: any, life: any, props?: any, birds?: any,
- *   raceControls: any, world: any, effects: any, audio: any,
- *   onBusted?: (stars: number, active: any) => number }} g onBusted: pays the fine, returns it
+ *   scenery?: Record<string, boolean>, raceControls: any, world: any, effects: any, audio: any,
+ *   onBusted?: (stars: number, active: any) => number }} g onBusted: pays the fine, returns it;
+ *   scenery: the player's options (ui/settings.js): parked cars and pylons off = no props
  * @returns {number} strongest impact the player took (m/s)
  */
-export function stepDriving({ input, car, dt, races, fleet, life, props, birds, raceControls, world, effects, audio, onBusted }) {
+export function stepDriving({ input, car, dt, races, fleet, life, props, birds, scenery, raceControls, world, effects, audio, onBusted }) {
   const grid = world.obstacles;
   const roads = world.list('roads');
   let impact = stepPlayer(input, car, dt, grid, !!races?.frozen);
@@ -49,6 +62,7 @@ export function stepDriving({ input, car, dt, races, fleet, life, props, birds, 
   if (props) {
     const points = world.list('points');
     // Street furniture and parked cars (world/scenery.js) join the OSM props.
+    if (scenery) props.exclude(excludedProps(scenery));
     props.sync(points, roads, cachedScenery(points, roads, world.list('areas')).furniture);
     propImpact = props.step(dt, fleet.all, grid, car);
     if (props.lampsDown) life.lampsDown(props.lampsDown);

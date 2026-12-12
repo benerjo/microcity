@@ -1,7 +1,8 @@
 import { test, assert, assertEqual } from './runner.js';
 import { terraces, parkedCars, insideRings, SCENERY_CONFIG } from '../src/world/scenery.js';
 import { classify, treeKind } from '../src/osm/classify.js';
-import { createSettings } from '../src/ui/settings.js';
+import { createSettings, SCENERY_OPTIONS, SETTINGS_KEY } from '../src/ui/settings.js';
+import { createProps } from '../src/world/props.js';
 
 const bbox = (pts) => {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -60,13 +61,41 @@ test('scenery: tree kinds from leaf_type and taxon, terrace seating kept', () =>
   assertEqual(classify({ amenity: 'parking', parking: 'surface' }, 'way').parking, 'surface');
 });
 
-test('settings: scenery full by default, light saved', () => {
+test('settings: every scenery option on by default, each saved on its own', () => {
   const mem = new Map();
   const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
   const s = createSettings(storage);
-  assertEqual(s.scenery, 'full');
-  s.setScenery('light');
-  assertEqual(createSettings(storage).scenery, 'light');
-  s.setScenery('weird');
-  assertEqual(createSettings(storage).scenery, 'full');
+  for (const o of SCENERY_OPTIONS) assertEqual(s.scenery[o.key], true, o.key);
+  const before = s.scenery;
+  s.setScenery('birds', false);
+  assert(s.scenery !== before, 'a new object on change (renderers cache by it)');
+  const again = createSettings(storage);
+  assertEqual(again.scenery.birds, false);
+  assertEqual(again.scenery.parkedCars, true);
+  s.setScenery('nonsense', false);
+  assertEqual(Object.keys(createSettings(storage).scenery).length, SCENERY_OPTIONS.length);
+  // The old single setting: 'light' turned off what is drawn every frame.
+  mem.set(SETTINGS_KEY, JSON.stringify({ scenery: 'light' }));
+  const old = createSettings(storage).scenery;
+  assertEqual(old.birds, false);
+  assertEqual(old.surf, false);
+  assertEqual(old.parkedCars, true);
+});
+
+test('props: parked cars and pylons turned off are removed and never made', () => {
+  const props = createProps();
+  const furniture = [
+    { id: 'pk:1', cls: 'parked', x: 0, y: 0, angle: 0, halfLength: 2.1, halfWidth: 0.9, color: 'red', type: 'compact' },
+  ];
+  const points = [{ id: 'n1', ...classify({ power: 'tower' }, 'node'), x: 20, y: 0 }];
+  props.sync(points, [], furniture);
+  assertEqual(props.list.length, 2);
+  const off = new Set(['parked', 'power_tower', 'power_pole']);
+  props.exclude(off);
+  assertEqual(props.list.length, 0, 'removed');
+  props.sync(points.slice(), [], furniture.slice());
+  assertEqual(props.list.length, 0, 'not made again');
+  props.exclude(new Set());
+  props.sync(points, [], furniture);
+  assertEqual(props.list.length, 2, 'back on');
 });

@@ -16,6 +16,8 @@
  * Must be called with the camera transform applied (units = meters).
  */
 
+import { roofLook, drawRoofDetail } from './roof-look.js';
+
 export const BUILDING_STYLE = {
   /** Height of the virtual camera above the ground, meters. Lower = stronger effect. */
   cameraHeight: 180,
@@ -74,16 +76,19 @@ function shadeColors(hex, style) {
   return out;
 }
 
-/** @type {WeakMap<object, { roof: string, walls: string[], signs: number[] }>} */
+/** @type {WeakMap<object, { roof: string, walls: string[], signs: number[], look: any, hash: number }>} */
 const meta = new WeakMap();
 const palette = new Map();
 
+/** Walls from the tagged `building:colour`, else from the roof colour (render/roof-look.js). */
 function metaOf(f, style) {
   let m = meta.get(f);
   if (!m) {
-    const roof = style.roofs[idHash(f.id) % style.roofs.length];
-    if (!palette.has(roof)) palette.set(roof, shadeColors(roof, style));
-    m = { roof, walls: palette.get(roof), signs: f.rings.map((r) => Math.sign(ringArea(r)) || 1) };
+    const hash = idHash(f.id);
+    const look = roofLook(f, hash);
+    const wall = f.wallColour || (f.roofColour || look.tiled ? style.roofs[hash % style.roofs.length] : look.colour);
+    if (!palette.has(wall)) palette.set(wall, shadeColors(wall, style));
+    m = { roof: look.colour, walls: palette.get(wall), signs: f.rings.map((r) => Math.sign(ringArea(r)) || 1), look, hash };
     meta.set(f, m);
   }
   return m;
@@ -118,9 +123,10 @@ function bboxDistance(b, x, y) {
  * @param {any[]} buildings world.list('buildings')
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect visible world rect
  * @param {number} camX @param {number} camY perspective center (screen center in world)
+ * @param {boolean} [roofDetail] ridges, domes and solar heaters (render/roof-look.js)
  * @returns {number} buildings drawn
  */
-export function drawBuildings(ctx, buildings, rect, camX, camY, style = BUILDING_STYLE) {
+export function drawBuildings(ctx, buildings, rect, camX, camY, roofDetail = true, style = BUILDING_STYLE) {
   const lx = style.light.x, ly = style.light.y;
   const shades = style.shades;
   visible.length = 0;
@@ -202,6 +208,11 @@ export function drawBuildings(ctx, buildings, rect, camX, camY, style = BUILDING
     ctx.fillStyle = m.roof;
     ctx.fill('evenodd');
     ctx.stroke();
+    if (roofDetail && m.look.deco) {
+      drawRoofDetail(ctx, m.look, m.hash, k, ox, oy, style.light);
+      ctx.lineWidth = 0.3;
+      ctx.strokeStyle = style.roofEdge;
+    }
   }
   return visible.length;
 }

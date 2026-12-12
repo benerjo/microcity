@@ -3,6 +3,34 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M17 — A livelier world, part 2: buildings and power lines (2026-12-12)
+
+- Buildings described by their OSM tags (264,520 in Cyprus, `building=*` type on 21 %):
+  roof colour by type (red tiles on pitched roofs and a third of the houses, glass
+  greenhouses, metal warehouses and carports, blue-grey police stations, `roof:colour`
+  when tagged), ridges and hips on pitched roofs, domes on churches and mosques, solar
+  water heaters on flat residential roofs; `building:colour` for the walls; a height per
+  type when no height or levels are mapped (a house 6 m, apartments 12 m, a shed 3 m).
+- Power lines: 210 high-voltage lines and 254 minor lines now in the map data
+  (`tools/region_extract.py` keeps `power=line|minor_line` ways and `tower|pole` nodes;
+  same chunk format, region rebuilt: 404 → 408 MB). Pylons and poles lean with height,
+  cables sag between them above the roofs, shadows baked in the ground; the supports
+  are solid.
+- `amenity=police` areas kept by the extract too (for M18).
+- Pause menu > Scenery: each part of the world's life on or off, all on by default,
+  saved (street detail, parked cars, café terraces, trees in the wind, pigeons, surf,
+  roof detail, power lines), in place of M16's single "full / light" setting (a saved
+  "light" turns off the same four parts). Parked cars and pylons turned off are not
+  obstacles either.
+- Power lines: one cross-arm per pylon shared by every way through it (OSM splits lines
+  at some pylons, sometimes drawn backwards); tested on the drawn cables: every cable
+  starts and ends on an arm.
+- Trains and trams: not in the data (no tram, 2 `railway=rail` ways): dropped.
+- Measured in the in-app browser (throttled): render 2.2 ms a frame in central Limassol
+  after the map settled, with the full scenery. Left for M19: market stalls, washing
+  lines, flags, boats, kerb parking, day / night, substations, solar farms, building
+  signs.
+
 ## M16 — A livelier world (2026-12-12)
 
 - Ground detail baked into the ground tiles (no cost per frame): manholes, repaired

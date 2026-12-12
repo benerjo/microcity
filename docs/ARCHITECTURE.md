@@ -91,7 +91,7 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   The minimap shows the waypoint as a diamond (pinned to the rim when out of view); the
   map opens with 3 km across the screen's short side; the route of the race being driven
   is drawn in yellow; a title and a legend sit in the corners.
-- `ui/settings.js` (pure, storage injected): volume, mute, scenery (`full` / `light`), camera zoom factors
+- `ui/settings.js` (pure, storage injected): volume, mute, scenery options (`scenery`: one boolean per `SCENERY_OPTIONS` key), camera zoom factors
   (`zoomRest`, `zoomFast`: 0.5 to 2.5 in steps of 0.1, 1 = default) and rebound keys (`keys`:
   only the actions that differ from `BINDINGS`) in localStorage
   (`microcity.settings.v1`). main.js builds the bindings object the input reads from
@@ -607,8 +607,13 @@ including default road widths per `highway` value.
     Drawn 1.9x life size, on the ground under the cars, flying above the roofs.
   - `render/shore.js`: surf along every coastline in view, on its sea side (land on the
     left): a wash that swells (5 s) and two broken foam lines drifting along the shore.
-  - Settings "Scenery full / light" (pause menu): light drops the surf, birds, terraces
-    and the wind in the trees; the baked ground detail stays.
+  - Scenery options (pause menu > Scenery, `SCENERY_OPTIONS` in ui/settings.js, all on
+    by default, each saved): street detail, parked cars, café terraces, trees in the
+    wind, pigeons, surf, roof detail, power lines. A modest computer turns some off.
+    Street detail and power line shadows are baked in the ground tiles (main.js clears
+    the tiles when they change); parked cars and pylons off are props never made
+    (`props.exclude(classes)`, from drive-step.js); the others are skipped in frame.js.
+    The options object is replaced on every change, so caches compare it by identity.
 - **Effects** (`effects.js`): fixed pools, updated in the simulation step: skid segments
   ring buffer (2000, fade over 25 s, 4 alpha buckets), smoke and spark particles, screen
   shake (view offset only, the camera state is untouched).
@@ -627,6 +632,27 @@ including default road widths per `highway` value.
   facing the camera (back walls painted over front ones), batched in 4 shade buckets by
   orientation to the light, buildings farthest from the camera first; then the roofs,
   lowest first. Height order cached per world list; culled with the roof bbox.
+  Look from the OSM tags (`classify.js buildingLook`: `kind` = `building=*`, `roof` =
+  `roof:shape`, `roofColour`, `wallColour`, `use` = church / mosque / police / amenity
+  or shop, `name`; height per type in `BUILDING_TYPE_HEIGHTS` when no height or levels
+  are tagged). `roof-look.js` picks the roof colour (tagged, else red tiles on pitched
+  roofs and 35 % of untagged houses, glass on greenhouses, metal on warehouses and
+  carports, blue-grey on police stations, light concrete elsewhere) and one detail: a
+  ridge (gabled) or hips (hipped) with the slope away from the light shaded, a dome on
+  churches and mosques, or 1-4 solar water heaters on 65 % of flat residential roofs
+  (35-2,500 m² footprints). Walls under tiles stay whitewashed; computed once per
+  building (WeakMap).
+- **Power lines** (`power-render.js`, M17): `power=line` and `minor_line` ways (cls
+  `power`, kept by the extract with their `power=tower` / `pole` nodes). Supports at the
+  line's vertices lean with height like the buildings (`roofScale`). One cross-arm per
+  support, shared by every way through it (`powerArms`, cached per lines list: OSM splits
+  lines at some pylons, sometimes drawn in opposite directions): perpendicular to the
+  line passing through (its two most opposite neighbours), drawn once. Lattice pylons (24 m,
+  four legs from a 3.2 m footing to the cross-arm, 11 m arm, 3 cables), poles (9 m, 2
+  cables); cables are quadratic curves through the sagging mid-span point (5 % of the
+  span, at most 5 m), drawn after the buildings. Shadows (legs and cables, offset away
+  from the light) are baked in the ground tiles. The supports are fixed props
+  (`power_tower` 1.6 m, `power_pole` 0.18 m half-size): walls at any speed.
 - `camera.js`: `follow()` runs in the render step (it is presentation, and it uses the
   interpolated car pose so it does not jitter). It looks ahead `0.7 s` of velocity (max
   35 m) and zooms from 85 m of visible height at rest to 170 m at 35 m/s: the zoom is set

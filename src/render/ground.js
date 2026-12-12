@@ -13,6 +13,7 @@ import { cachedRoadJoins, taperOutline, capped } from '../world/road-joins.js';
 import { drawMarkings } from './markings-render.js';
 import { drawRoadDetail, drawAreaTexture, drawBays } from './ground-detail.js';
 import { cachedScenery, SCENERY_CONFIG } from '../world/scenery.js';
+import { drawPowerShadows } from './power-render.js';
 
 export const STYLE = {
   background: '#77736b',
@@ -294,11 +295,13 @@ const visible = (b, r, pad = 0) =>
  * @param {CanvasRenderingContext2D} ctx
  * @param {ReturnType<import('../world/world.js').createWorld>} world
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect visible world rect
- * @param {{ showPois?: boolean }} [opts]
+ * @param {{ showPois?: boolean, scenery?: Record<string, boolean> }} [opts] scenery: the
+ *   player's options (ui/settings.js), streetDetail and powerLines are baked here
  * @returns {number} number of features drawn
  */
 export function drawGround(ctx, world, rect, opts = {}) {
   let drawn = 0;
+  const detail = opts.scenery?.streetDetail !== false;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
@@ -309,14 +312,14 @@ export function drawGround(ctx, world, rect, opts = {}) {
       ctx.fillStyle = STYLE.areas[cls];
       const p = ringsPath(f);
       ctx.fill(p, 'evenodd');
-      drawAreaTexture(ctx, cls, p); // grass tufts, sand ripples (ground-detail.js)
+      if (detail) drawAreaTexture(ctx, cls, p); // grass tufts, sand ripples (ground-detail.js)
       drawn++;
     }
   }
 
   // Car park bays (world/scenery.js), on the car park areas.
   const bays = cachedScenery(world.list('points'), world.list('roads'), areas).bays;
-  if (bays.length) drawBays(ctx, bays, rect, SCENERY_CONFIG.bayW, SCENERY_CONFIG.bayD);
+  if (detail && bays.length) drawBays(ctx, bays, rect, SCENERY_CONFIG.bayW, SCENERY_CONFIG.bayD);
 
   const lines = world.list('lines');
   ctx.strokeStyle = STYLE.waterway;
@@ -337,7 +340,7 @@ export function drawGround(ctx, world, rect, opts = {}) {
     drawn += drawRoadLayer(ctx, roads, i, j, rect);
     // Manholes, patches and cracks, then crossings, stop lines and kerb lines on the
     // ground-level roads.
-    if (layer === 0) drawRoadDetail(ctx, roads, rect);
+    if (layer === 0 && detail) drawRoadDetail(ctx, roads, rect);
     if (layer === 0) drawMarkings(ctx, cachedStreetLayout(world.list('points'), roads), rect);
     i = j;
   }
@@ -345,12 +348,14 @@ export function drawGround(ctx, world, rect, opts = {}) {
   ctx.setLineDash([]);
 
   for (const f of lines) {
-    if (f.cls === 'waterway' || f.cls === 'coastline' || f.cls === 'barrier' || !visible(f.bbox, rect, f.width)) continue;
+    if (f.cls === 'waterway' || f.cls === 'coastline' || f.cls === 'barrier' || f.cls === 'power' || !visible(f.bbox, rect, f.width)) continue;
     ctx.strokeStyle = f.cls === 'rail' ? STYLE.rail : f.cls === 'tree_row' ? STYLE.treeRow : STYLE.barrier;
     ctx.lineWidth = f.width;
     ctx.stroke(linePath(f));
     drawn++;
   }
+
+  if (opts.scenery?.powerLines !== false) drawPowerShadows(ctx, lines, rect);
 
   // Buildings themselves are drawn above vehicles (buildings.js); the ground only gets
   // their shadow, cast away from the light, longer for taller buildings.

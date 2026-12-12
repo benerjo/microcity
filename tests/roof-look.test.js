@@ -1,0 +1,139 @@
+import { test, assert, assertEqual, assertClose } from './runner.js';
+import { roofLook, orientedFrame, ROOF_STYLE } from '../src/render/roof-look.js';
+import { classify, buildingHeight, parseColour, BUILDING_TYPE_HEIGHTS, TUNING } from '../src/osm/classify.js';
+
+// A 20 x 10 m footprint turned 30 degrees.
+const c = Math.cos(Math.PI / 6), s = Math.sin(Math.PI / 6);
+const corner = (u, v) => [u * c - v * s, u * s + v * c];
+const rect = new Float32Array([...corner(-10, -5), ...corner(10, -5), ...corner(10, 5), ...corner(-10, 5), ...corner(-10, -5)]);
+const building = (extra) => ({ id: 'w1', rings: [rect], kind: '', roof: '', roofColour: '', use: '', ...extra });
+
+test('roof-look: oriented frame along the longest wall', () => {
+  const [cx, cy, ux, uy, hu, hv] = orientedFrame(rect);
+  assertClose(cx, 0, 1e-4); assertClose(cy, 0, 1e-4);
+  assertClose(Math.abs(ux), c, 1e-4); assertClose(Math.abs(uy), s, 1e-4);
+  assertClose(hu, 10, 1e-3); assertClose(hv, 5, 1e-3);
+});
+
+test('roof-look: colours and details by building type', () => {
+  assertEqual(roofLook(building({ roof: 'gabled' }), 7).deco, 'ridge');
+  assert(ROOF_STYLE.tiles.includes(roofLook(building({ roof: 'hipped' }), 7).colour), 'tiles on a pitched roof');
+  assertEqual(roofLook(building({ roof: 'hipped' }), 7).deco, 'hip');
+  assertEqual(roofLook(building({ roofColour: '#123456', roof: 'flat' }), 7).colour, '#123456');
+  assertEqual(roofLook(building({ use: 'church' }), 7).deco, 'dome');
+  assert(ROOF_STYLE.glass.includes(roofLook(building({ kind: 'greenhouse' }), 7).colour), 'greenhouse glass');
+  assert(ROOF_STYLE.metal.includes(roofLook(building({ kind: 'warehouse' }), 7).colour), 'warehouse metal');
+  assertEqual(roofLook(building({ kind: 'warehouse' }), 7).deco, '', 'no heaters on a warehouse');
+  // Over many flat-roofed homes, about the configured share has solar water heaters.
+  let heaters = 0, tiled = 0;
+  for (let h = 0; h < 2000; h++) {
+    const look = roofLook(building({ kind: 'house', id: `w${h}` }), (h * 2654435761) >>> 0);
+    if (look.deco === 'heaters') heaters++;
+    if (look.tiled) tiled++;
+  }
+  assertClose(tiled / 2000, ROOF_STYLE.tiledHouses, 0.06);
+  assertClose(heaters / 2000, (1 - ROOF_STYLE.tiledHouses) * ROOF_STYLE.heaters, 0.06);
+});
+
+test('classify: building look, height per type, colours', () => {
+  const f = classify({ building: 'church', 'roof:colour': 'red', name: 'Agios Andreas', amenity: 'place_of_worship', religion: 'christian' }, 'way');
+  assertEqual(f.kind, 'church');
+  assertEqual(f.use, 'church');
+  assertEqual(f.roofColour, parseColour('red'));
+  assertEqual(f.name, 'Agios Andreas');
+  assertEqual(classify({ building: 'yes', amenity: 'police' }, 'way').use, 'police');
+  assertEqual(classify({ building: 'yes' }, 'way').kind, '');
+  assertEqual(buildingHeight({ building: 'house' }), BUILDING_TYPE_HEIGHTS.house);
+  assertEqual(buildingHeight({ building: 'apartments', 'building:levels': '2' }), 2 * TUNING.levelHeight);
+  assertEqual(buildingHeight({ building: 'yes' }), TUNING.defaultBuildingHeight);
+  assertEqual(parseColour('#ABC'), '#aabbcc');
+  assertEqual(parseColour('Light Grey'), parseColour('lightgrey'));
+  assertEqual(parseColour('mauve-ish'), '');
+});
+
+test('classify: power lines and their supports', () => {
+  const line = classify({ power: 'line', voltage: '132000' }, 'way');
+  assertEqual(line.group, 'line');
+  assertEqual(line.cls, 'power');
+  assertEqual(line.kind, 'line');
+  assertEqual(line.voltage, 132000);
+  assertEqual(classify({ power: 'minor_line' }, 'way').kind, 'minor_line');
+  assertEqual(classify({ power: 'tower' }, 'node').cls, 'power_tower');
+  assertEqual(classify({ power: 'pole' }, 'node').cls, 'power_pole');
+  assertEqual(classify({ power: 'cable' }, 'way'), null, 'underground cables are not drawn');
+});
+
+test('power: two ways meeting at a pylon hang their cables from the same arm', async () => {
+  const { powerArms } = await import('../src/render/power-render.js');
+  const line = (id, pts) => ({ id, cls: 'power', kind: 'line', points: new Float32Array(pts) });
+  // A line split at the pylon (100, 0), turning 90 degrees there; the second way is
+  // drawn backwards (from its far end to the shared pylon).
+  const a = line('w1', [0, 0, 100, 0]);
+  const b = line('w2', [100, 100, 100, 0]);
+  const arms = powerArms([a, b]);
+  const A = arms.get(a), B = arms.get(b);
+  // Same axis at the shared pylon: along the bisector's normal, +-(1, -1)/sqrt 2.
+  const ax = A[3], ay = A[4], bx = B[3], by = B[4];
+  assertClose(Math.abs(ax * bx + ay * by), 1, 1e-5, 'one arm for both ways');
+  assertClose(Math.abs(ax), Math.SQRT1_2, 1e-5);
+  assertClose(ax * ay, -0.5, 1e-5, 'perpendicular to the bisector of the turn');
+  assertEqual(A[5] + B[5], 1, 'the pylon is drawn once');
+  // Within a way the arm keeps its side from one support to the next.
+  assert(A[0] * A[3] + A[1] * A[4] > 0 && B[0] * B[3] + B[1] * B[4] > 0, 'no crossed cables in a span');
+  // Lone ends: perpendicular to their span.
+  assertClose(Math.abs(A[1]), 1, 1e-5);
+  assertEqual(A[2], 1);
+});
+
+test('power: every cable starts and ends on a cross-arm of a pylon', async () => {
+  const { drawPower, POWER_STYLE } = await import('../src/render/power-render.js');
+  const line = (id, kind, pts) => {
+    const points = new Float32Array(pts);
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (let i = 0; i < pts.length; i += 2) {
+      minX = Math.min(minX, pts[i]); maxX = Math.max(maxX, pts[i]);
+      minY = Math.min(minY, pts[i + 1]); maxY = Math.max(maxY, pts[i + 1]);
+    }
+    return { id, cls: 'power', kind, points, bbox: { minX, minY, maxX, maxY } };
+  };
+  // A high-voltage line split in two ways at a turn (the second drawn backwards), and a
+  // pole line; the camera off to one side so the supports lean.
+  const lines = [
+    line('w1', 'line', [-150, 20, -40, 0, 60, 10]),
+    line('w2', 'line', [90, 140, 60, 10]),
+    line('w3', 'minor_line', [-80, -60, -30, -70, 20, -65]),
+  ];
+  // Records each stroke's path, tagged by the stroke colour.
+  const strokes = [];
+  let path = [];
+  const ctx = {
+    getTransform: () => ({ a: 4, b: 0 }),
+    beginPath() { path = []; },
+    moveTo(x, y) { path.push(['M', x, y]); },
+    lineTo(x, y) { path.push(['L', x, y]); },
+    quadraticCurveTo(cx, cy, x, y) { path.push(['Q', x, y]); },
+    closePath() {}, fill() {},
+    stroke() { strokes.push({ colour: this.strokeStyle, width: this.lineWidth, path }); },
+  };
+  const rect = { minX: -200, minY: -150, maxX: 200, maxY: 200 };
+  drawPower(ctx, lines, rect, -100, 120);
+  const armEnds = [];
+  const cables = [];
+  for (const s of strokes) {
+    if (s.colour === POWER_STYLE.cable) {
+      for (let i = 0; i + 1 < s.path.length; i += 2) cables.push([s.path[i], s.path[i + 1]]);
+    } else if (s.colour === POWER_STYLE.steel || (s.colour === POWER_STYLE.steelDark && s.width < 0.3)) {
+      // Cross-arms (pylon legs are steelDark too, but 0.35 m wide): ends and middle.
+      for (let i = 0; i + 1 < s.path.length; i += 2) {
+        const [, ax, ay] = s.path[i], [, bx, by] = s.path[i + 1];
+        armEnds.push([ax, ay], [bx, by], [(ax + bx) / 2, (ay + by) / 2]);
+      }
+    }
+  }
+  assertEqual(cables.length, 3 * 3 + 2 * 2, 'cables: 3 high-voltage spans x 3, 2 pole spans x 2');
+  const onArm = (x, y) => armEnds.some(([ax, ay]) => Math.hypot(ax - x, ay - y) < 1e-3);
+  for (const [[, x0, y0], [, x1, y1]] of cables) {
+    assert(onArm(x0, y0), `cable start (${x0.toFixed(2)}, ${y0.toFixed(2)}) on an arm`);
+    assert(onArm(x1, y1), `cable end (${x1.toFixed(2)}, ${y1.toFixed(2)}) on an arm`);
+  }
+});

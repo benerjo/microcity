@@ -37,7 +37,7 @@ import { propertiesFor, starterProperties, propertyOf } from './gameplay/propert
 import { modelOf, CARS_CONFIG } from './gameplay/cars.js';
 import { formatMoney, entryFee } from './gameplay/economy.js';
 import { createCareerControls } from './ui/career-controls.js';
-import { createSettings } from './ui/settings.js';
+import { createSettings, SCENERY_OPTIONS } from './ui/settings.js';
 import { createPauseMenu } from './ui/pause-menu.js';
 import { createLoader } from './app/loader.js';
 import { createFrame } from './app/frame.js';
@@ -180,7 +180,7 @@ window.addEventListener('keydown', () => audio.start(), { once: true });
 document.addEventListener('visibilitychange', () => audio.setPaused(document.hidden || pause.open));
 const groundTiles = createGroundTiles({
   background: STYLE.background,
-  drawWorld: (c, r) => { state.drawn = drawGround(c, state.world, r, { showPois: debug }); },
+  drawWorld: (c, r) => { state.drawn = drawGround(c, state.world, r, { showPois: debug, scenery: settings.scenery }); },
 });
 
 const loader = createLoader({
@@ -244,6 +244,10 @@ const pause = createPauseMenu({
   bindings,
   defaults: BINDINGS,
   onZoom: applyZoom,
+  // Street detail and power line shadows are baked in the ground tiles: redraw them.
+  onScenery(key) {
+    if (SCENERY_OPTIONS.find((o) => o.key === key)?.ground) groundTiles.clear();
+  },
   onNewCareer() {
     career.reset();
     loader.replaceCar('switch');

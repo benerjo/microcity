@@ -193,3 +193,14 @@ test('props: a bin hit at 90 km/h lands a few car lengths away', () => {
   const d = Math.hypot(bin.x, bin.y);
   assert(d > 10 && d < 30, `bin travelled ${d.toFixed(1)} m`);
 });
+
+test('props: a power pylon is a wall at any speed', () => {
+  for (const speed of [8, 35]) {
+    const props = createProps();
+    props.sync([{ id: 'n9', ...classify({ power: 'tower' }, 'node'), x: 0, y: 0 }], []);
+    const c = car(-5, 0, speed);
+    run(props, [c], 0.5);
+    assert(!props.list[0].loose && props.list[0].x === 0, 'never moves');
+    assert(c.vx < 0, `the car bounces back at ${speed} m/s: ${c.vx.toFixed(1)}`);
+  }
+});

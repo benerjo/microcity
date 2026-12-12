@@ -15,11 +15,33 @@ export const SETTINGS_CONFIG = {
 };
 
 /**
- * @returns {{ volume: number, muted: boolean, zoomRest: number, zoomFast: number, scenery: 'full'|'light', keys: Record<string, string[]> }}
- *   zoomRest / zoomFast: camera zoom factors when stopped and at full speed; keys: rebound actions only
+ * The world's life, each part on or off in the pause menu (Scenery): a modest computer
+ * plays with fewer of them. Every one is on by default. `ground: true` ones are baked in
+ * the ground tiles (redrawn when changed); `props: true` ones are also solid props.
+ */
+export const SCENERY_OPTIONS = [
+  { key: 'streetDetail', label: 'Street detail (manholes, cracks, grass, bays)', ground: true },
+  { key: 'parkedCars', label: 'Parked cars', props: ['parked'] },
+  { key: 'terraces', label: 'Café terraces' },
+  { key: 'windTrees', label: 'Trees in the wind' },
+  { key: 'birds', label: 'Pigeons' },
+  { key: 'surf', label: 'Surf on the coast' },
+  { key: 'roofDetail', label: 'Roof detail (ridges, domes, solar heaters)' },
+  { key: 'powerLines', label: 'Power lines', ground: true, props: ['power_tower', 'power_pole'] },
+];
+
+/** @returns {Record<string, boolean>} every scenery option on */
+export function defaultScenery() {
+  return Object.fromEntries(SCENERY_OPTIONS.map((o) => [o.key, true]));
+}
+
+/**
+ * @returns {{ volume: number, muted: boolean, zoomRest: number, zoomFast: number, scenery: Record<string, boolean>, keys: Record<string, string[]> }}
+ *   zoomRest / zoomFast: camera zoom factors when stopped and at full speed;
+ *   scenery: SCENERY_OPTIONS on or off; keys: rebound actions only
  */
 export function defaultSettings() {
-  return { volume: 0.8, muted: false, zoomRest: 1, zoomFast: 1, scenery: 'full', keys: {} };
+  return { volume: 0.8, muted: false, zoomRest: 1, zoomFast: 1, scenery: defaultScenery(), keys: {} };
 }
 
 /** A zoom factor within the range, on the step. @param {number} v */
@@ -42,7 +64,14 @@ export function createSettings(storage = globalThis.localStorage ?? null) {
       if (typeof saved.muted === 'boolean') data.muted = saved.muted;
       if (Number.isFinite(saved.zoomRest)) data.zoomRest = clampZoom(saved.zoomRest);
       if (Number.isFinite(saved.zoomFast)) data.zoomFast = clampZoom(saved.zoomFast);
-      if (saved.scenery === 'light' || saved.scenery === 'full') data.scenery = saved.scenery;
+      if (saved.scenery && typeof saved.scenery === 'object') {
+        for (const o of SCENERY_OPTIONS) {
+          if (typeof saved.scenery[o.key] === 'boolean') data.scenery[o.key] = saved.scenery[o.key];
+        }
+      } else if (saved.scenery === 'light') {
+        // Before the options: 'light' dropped what is drawn every frame.
+        for (const k of ['terraces', 'windTrees', 'birds', 'surf']) data.scenery[k] = false;
+      }
       if (saved.keys && typeof saved.keys === 'object') {
         for (const [action, codes] of Object.entries(saved.keys)) if (isCodeList(codes)) data.keys[action] = codes;
       }
@@ -58,13 +87,13 @@ export function createSettings(storage = globalThis.localStorage ?? null) {
     get muted() { return data.muted; },
     get zoomRest() { return data.zoomRest; },
     get zoomFast() { return data.zoomFast; },
-    /** 'full': birds, surf, café terraces and trees in the wind; 'light': without them. */
+    /** Scenery options (SCENERY_OPTIONS keys): read every frame, do not modify. */
     get scenery() { return data.scenery; },
-    /** @param {'full'|'light'} v */
-    setScenery(v) {
-      data.scenery = v === 'light' ? 'light' : 'full';
+    /** @param {string} key a SCENERY_OPTIONS key @param {boolean} on */
+    setScenery(key, on) {
+      if (!SCENERY_OPTIONS.some((o) => o.key === key)) return;
+      data.scenery = { ...data.scenery, [key]: !!on };
       save();
-      return data.scenery;
     },
     /**
      * @param {'zoomRest'|'zoomFast'} which @param {number} v factor, clamped to the range and step

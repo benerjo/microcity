@@ -1,12 +1,13 @@
 /**
  * Pause menu (DOM): resume, a roadside repair (free driving, damaged car), volume,
- * camera zoom (stopped and at full speed), controls (rebind the driving keys), back to the
+ * camera zoom (stopped and at full speed), scenery (each part of the world's life on or
+ * off), controls (rebind the driving keys), back to the
  * start menu, new career (asks twice), credits. Opened with Esc or P while driving; the
  * game is paused while it is open.
  * Keyboard: Tab / Shift+Tab between buttons, Enter to press, Esc or P to resume (Esc in
- * the controls view: back).
+ * the controls and scenery views: back).
  */
-import { SETTINGS_CONFIG } from './settings.js';
+import { SETTINGS_CONFIG, SCENERY_OPTIONS } from './settings.js';
 import { REBINDABLE, rebind, keyLabel } from '../core/input.js';
 
 const CREDITS = `Map data © OpenStreetMap contributors (ODbL), Cyprus extract by Geofabrik,
@@ -20,16 +21,17 @@ address search by Nominatim. Cars, map and sound are drawn and synthesized in co
  *   bindings: Record<string, string[]>, defaults: Record<string, string[]>,
  *   roadside?: { cost: () => number, money: () => number, run: () => string },
  *   race?: { kind: () => '' | 'race' | 'tour', restart: () => void, leave: () => void },
- *   onZoom?: () => void }} deps onZoom: the zoom settings changed (applied to the camera)
+ *   onZoom?: () => void, onScenery?: (key: string) => void }} deps
+ *   onZoom: the zoom settings changed (applied to the camera); onScenery: a scenery option changed
  *   bindings: the object the input reads (changed in place); defaults: core/input.js BINDINGS;
  *   roadside: a mechanic called on the spot (free driving only), cost 0 when not offered;
  *   race: restart / leave the race being driven
  */
-export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bindings, defaults, roadside, race, onZoom }) {
+export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bindings, defaults, roadside, race, onZoom, onScenery }) {
   let open = false;
   let confirmReset = false;
   let focusKey = 'resume';
-  /** 'main' or 'controls'. */
+  /** 'main', 'controls' or 'scenery'. */
   let view = 'main';
   /** Action waiting for its new key, or ''. */
   let waiting = '';
@@ -62,10 +64,10 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
       note = '';
       return render();
     }
-    if (e.code === 'Escape' && view === 'controls') {
+    if (e.code === 'Escape' && view !== 'main') {
       e.preventDefault();
+      focusKey = view;
       view = 'main';
-      focusKey = 'controls';
       return render();
     }
     if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -82,6 +84,35 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
     if (cls) b.className = cls;
     b.addEventListener('click', () => { focusKey = key; onClick(); });
     return b;
+  }
+
+  function renderScenery() {
+    const title = document.createElement('h2');
+    title.textContent = 'Scenery';
+    const rows = SCENERY_OPTIONS.map((o) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const label = document.createElement('span');
+      label.textContent = o.label;
+      const on = settings.scenery[o.key];
+      row.append(label, button(`scenery-${o.key}`, on ? 'On' : 'Off', () => {
+        settings.setScenery(o.key, !on);
+        onScenery?.(o.key);
+        render();
+      }, on ? 'primary' : ''));
+      return row;
+    });
+    const help = document.createElement('p');
+    help.className = 'credits';
+    help.textContent = 'All on by default. Turn some off if the game runs slowly on this computer: '
+      + 'the world gets less lively (no parked cars or pylons to hit when they are off). Saved on this computer.';
+    el.replaceChildren(
+      title,
+      ...rows,
+      button('back', 'Back', () => { view = 'main'; focusKey = 'scenery'; render(); }),
+      help,
+    );
+    /** @type {HTMLElement | null} */ (el.querySelector(`[data-key="${focusKey}"]`) || el.querySelector('button'))?.focus();
   }
 
   function renderControls() {
@@ -116,6 +147,7 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
 
   function render() {
     if (view === 'controls') return renderControls();
+    if (view === 'scenery') return renderScenery();
     const title = document.createElement('h2');
     title.textContent = 'Paused';
     const volume = document.createElement('div');
@@ -143,14 +175,10 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
       );
       return row;
     };
-    const scenery = document.createElement('div');
-    scenery.className = 'row';
-    const sceneryText = document.createElement('span');
-    sceneryText.textContent = `Scenery ${settings.scenery === 'full' ? 'full' : 'light (faster)'}`;
-    scenery.append(sceneryText, button('scenery', settings.scenery === 'full' ? 'Light' : 'Full', () => {
-      settings.setScenery(settings.scenery === 'full' ? 'light' : 'full');
-      render();
-    }));
+    const offCount = SCENERY_OPTIONS.filter((o) => !settings.scenery[o.key]).length;
+    const scenery = button('scenery', offCount ? `Scenery (${offCount} off)` : 'Scenery', () => {
+      view = 'scenery'; note = ''; focusKey = `scenery-${SCENERY_OPTIONS[0].key}`; render();
+    });
     const zoomHelp = document.createElement('p');
     zoomHelp.className = 'credits';
     zoomHelp.textContent = 'Zoom: + brings the camera closer. Saved on this computer.';

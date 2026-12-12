@@ -38,6 +38,42 @@ export const TUNING = {
   maxRoadWidth: 40,
 };
 
+/**
+ * Height (m) of a building with no `height` nor `building:levels`, per `building=*`
+ * value; others get TUNING.defaultBuildingHeight.
+ */
+export const BUILDING_TYPE_HEIGHTS = {
+  house: 6, detached: 6, semidetached_house: 6, terrace: 6, villa: 7, bungalow: 4,
+  shed: 3, garage: 3, garages: 3, carport: 3, roof: 4, hut: 3, cabin: 3, kiosk: 3,
+  greenhouse: 3.5, farm_auxiliary: 5, barn: 6, ruins: 3, construction: 6, service: 3,
+  apartments: 12, hotel: 15, office: 12, commercial: 10, retail: 6, supermarket: 7,
+  warehouse: 8, industrial: 8, church: 12, chapel: 7, mosque: 12, cathedral: 18,
+  school: 9, university: 12, hospital: 15, public: 9, civic: 9,
+};
+
+/** Named colours OSM uses in `roof:colour` / `building:colour` (others: '#rrggbb'). */
+const COLOUR_NAMES = {
+  white: '#eeeeea', black: '#2b2b2b', grey: '#8f8f8f', gray: '#8f8f8f', silver: '#b8bcc0',
+  red: '#a8432f', darkred: '#7a2d22', brown: '#7a5638', maroon: '#6e2c22', orange: '#c9733c',
+  yellow: '#d9c26a', beige: '#d6c7a4', cream: '#e6dcc0', green: '#5f7f4f', blue: '#4f6f9a',
+  lightgrey: '#c4c4c0', lightgray: '#c4c4c0', darkgrey: '#5a5a5a', darkgray: '#5a5a5a', terracotta: '#b5583a',
+};
+
+/**
+ * An OSM colour value as '#rrggbb', '' when unknown.
+ * @param {string|undefined} v @returns {string}
+ */
+export function parseColour(v) {
+  if (!v) return '';
+  const s = v.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(s)) return s;
+  if (/^#[0-9a-f]{3}$/.test(s)) return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+  return COLOUR_NAMES[s.replace(/[\s_-]/g, '')] || '';
+}
+
+/** Power features drawn by render/power-render.js (pylons, poles, cables). */
+const POWER_LINES = { line: 'line', minor_line: 'minor_line' };
+
 const AREA_RULES = [
   // [key, values, cls] — first match wins
   ['natural', ['water'], 'water'],
@@ -147,7 +183,25 @@ export function buildingHeight(tags) {
     const roof = parseFloat(tags['roof:levels']) > 0 ? parseFloat(tags['roof:levels']) * 0.5 : 0;
     return (levels + roof) * TUNING.levelHeight;
   }
-  return TUNING.defaultBuildingHeight;
+  return BUILDING_TYPE_HEIGHTS[tags.building] || TUNING.defaultBuildingHeight;
+}
+
+/**
+ * What a building's look depends on (render/buildings.js): its type, roof shape and
+ * colours, and what it is used for.
+ * @param {Record<string,string>} tags
+ */
+export function buildingLook(tags) {
+  const worship = tags.amenity === 'place_of_worship' || ['church', 'chapel', 'cathedral', 'mosque', 'temple'].includes(tags.building);
+  return {
+    kind: tags.building === 'yes' ? '' : tags.building,
+    roof: tags['roof:shape'] || '',
+    roofColour: parseColour(tags['roof:colour']),
+    wallColour: parseColour(tags['building:colour']),
+    use: worship ? (tags.religion === 'muslim' || tags.building === 'mosque' ? 'mosque' : 'church')
+      : tags.amenity === 'police' ? 'police' : tags.amenity || tags.shop || tags.tourism || '',
+    name: tags['name:en'] || tags.name || '',
+  };
 }
 
 function layerOf(tags) {
@@ -185,6 +239,7 @@ export function classify(tags, type) {
       return { group: 'point', cls: 'bollard', colour: tags.colour || '', material: tags.material || '', bollard: tags.bollard || '' };
     }
     // Street furniture and road markings (world/street-layout.js).
+    if (tags.power === 'tower' || tags.power === 'pole') return { group: 'point', cls: `power_${tags.power}` };
     const hwNode = tags.highway;
     if (hwNode === 'street_lamp') return { group: 'point', cls: 'street_lamp' };
     if (hwNode === 'stop' || hwNode === 'give_way') {
@@ -219,7 +274,7 @@ export function classify(tags, type) {
   if (type === 'relation' && tags.type !== 'multipolygon') return null;
 
   if (tags.building && tags.building !== 'no' && !tags['building:part']) {
-    return { group: 'building', cls: 'building', height: buildingHeight(tags), layer: layerOf(tags) };
+    return { group: 'building', cls: 'building', height: buildingHeight(tags), layer: layerOf(tags), ...buildingLook(tags) };
   }
 
   const hw = tags.highway;
@@ -260,6 +315,10 @@ export function classify(tags, type) {
 
   if (WATERWAY_WIDTHS[tags.waterway] && tags.tunnel !== 'culvert') {
     return { group: 'line', cls: 'waterway', width: parseMeters(tags.width) || WATERWAY_WIDTHS[tags.waterway] };
+  }
+  if (POWER_LINES[tags.power]) {
+    const v = Number.parseInt(tags.voltage, 10) || 0;
+    return { group: 'line', cls: 'power', kind: POWER_LINES[tags.power], voltage: v, width: 0 };
   }
   if (RAILWAYS.has(tags.railway) && !tags.tunnel) {
     return { group: 'line', cls: 'rail', width: 1.5 };

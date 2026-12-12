@@ -37,8 +37,13 @@ CHUNK_E7 = 50000  # 0.005 deg in 1e-7 deg units
 WAY_KEYS = ("highway", "building", "natural", "landuse", "leisure", "waterway", "railway", "barrier")
 
 
+# Overhead power lines (render/power-render.js) and police station grounds (M18).
+WANTED_POWER_WAYS = ("line", "minor_line")
+
+
 def wanted_way(tags):
-    return any(k in tags for k in WAY_KEYS) or tags.get("amenity") == "parking"
+    return (any(k in tags for k in WAY_KEYS) or tags.get("amenity") in ("parking", "police")
+            or tags.get("power") in WANTED_POWER_WAYS)
 
 
 def wanted_relation(tags):
@@ -54,7 +59,8 @@ WANTED_HIGHWAY_NODES = ("street_lamp", "stop", "give_way", "traffic_signals", "c
 def wanted_node(tags):
     return (tags.get("natural") == "tree" or "amenity" in tags or "shop" in tags
             or tags.get("barrier") in WANTED_BARRIER_NODES
-            or tags.get("highway") in WANTED_HIGHWAY_NODES)
+            or tags.get("highway") in WANTED_HIGHWAY_NODES
+            or tags.get("power") in ("tower", "pole"))
 
 
 def chunk_of(v):
