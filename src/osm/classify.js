@@ -155,6 +155,18 @@ function layerOf(tags) {
   return Number.isFinite(l) ? Math.max(-5, Math.min(5, l)) : 0;
 }
 
+const PALM = /arecaceae|phoenix|washingtonia|cocos|trachycarpus|chamaerops|palm/i;
+const CONIFER = /pinus|cupressus|cedrus|abies|picea|juniperus|pine|cypress|cedar/i;
+
+/** Crown shape of a tree (render/trees.js): 'palm', 'conifer' or '' (broadleaved). */
+export function treeKind(tags) {
+  if (tags.leaf_type === 'palm') return 'palm';
+  const names = `${tags.taxon || ''} ${tags.genus || ''} ${tags.species || ''} ${tags['taxon:en'] || ''} ${tags['species:en'] || ''}`;
+  if (PALM.test(names)) return 'palm';
+  if (tags.leaf_type === 'needleleaved' || CONIFER.test(names)) return 'conifer';
+  return '';
+}
+
 /**
  * @param {Record<string,string>|undefined} tags
  * @param {'node'|'way'|'relation'} type
@@ -164,7 +176,7 @@ export function classify(tags, type) {
   if (!tags) return null;
 
   if (type === 'node') {
-    if (tags.natural === 'tree') return { group: 'point', cls: 'tree' };
+    if (tags.natural === 'tree') return { group: 'point', cls: 'tree', kind: treeKind(tags) };
     // Street props (world/props.js): keep what changes their look.
     if (tags.amenity === 'waste_basket') {
       return { group: 'point', cls: 'bin', colour: tags.colour || '', material: tags.material || '' };
@@ -198,7 +210,9 @@ export function classify(tags, type) {
       };
     }
     const kind = tags.amenity || tags.shop;
-    if (kind) return { group: 'point', cls: 'poi', kind, name: tags['name:en'] || tags.name || '' };
+    if (kind) {
+      return { group: 'point', cls: 'poi', kind, name: tags['name:en'] || tags.name || '', seating: tags.outdoor_seating || '' };
+    }
     return null;
   }
 
@@ -235,7 +249,11 @@ export function classify(tags, type) {
   }
 
   for (const [key, values, cls] of AREA_RULES) {
-    if (values.includes(tags[key])) return { group: 'area', cls, layer: layerOf(tags), surface: tags.surface || '' };
+    if (!values.includes(tags[key])) continue;
+    const area = { group: 'area', cls, layer: layerOf(tags), surface: tags.surface || '' };
+    // Car parks: only surface ones get parked cars (world/scenery.js).
+    if (cls === 'parking') area.parking = tags.parking || '';
+    return area;
   }
 
   if (type !== 'way') return null;

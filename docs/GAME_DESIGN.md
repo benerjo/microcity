@@ -41,7 +41,12 @@ garages → unlock harder races elsewhere on the island.
   screen center, scaled by `building:levels`/`height`), roofs drawn above vehicles.
 - Sea and water are solid; parks, grass, forests, sand, parking lots, railways,
   bridges/tunnels (layer tag) handled progressively.
-- Trees (`natural=tree`, woods) drawn as vector crowns; barriers and walls as obstacles.
+- Trees (`natural=tree`, woods) drawn as vector crowns (palms and conifers by their OSM
+  tags) that sway in the wind; barriers and walls as obstacles.
+- A lived-in town: manholes, patches and cracks on the streets, textured grass and sand,
+  café terraces with umbrellas in front of cafés and restaurants, car parks full of
+  parked cars (a car can shove them), pigeons that take off when a car comes by, surf
+  along the coast. A "light" scenery setting drops what is drawn every frame.
 - Street props from OSM: public benches (~1,900), waste baskets (~1,100) and bollards
   (~400), in a few vector models, in their OSM colour or material. A bench torn off
   slows the car and flies; a bin barely slows it and lands a few car lengths away; a bollard is anchored: the car

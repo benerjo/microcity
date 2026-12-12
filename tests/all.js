@@ -27,6 +27,8 @@ import './race-log.test.js';
 import './medals.test.js';
 import './race-shortcuts.test.js';
 import './kerb-clip.test.js';
+import './scenery.test.js';
+import './birds.test.js';
 import './route-turns.test.js';
 import './race-session.test.js';
 import './tour.test.js';

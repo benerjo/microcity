@@ -91,7 +91,7 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   The minimap shows the waypoint as a diamond (pinned to the rim when out of view); the
   map opens with 3 km across the screen's short side; the route of the race being driven
   is drawn in yellow; a title and a legend sit in the corners.
-- `ui/settings.js` (pure, storage injected): volume, mute, camera zoom factors
+- `ui/settings.js` (pure, storage injected): volume, mute, scenery (`full` / `light`), camera zoom factors
   (`zoomRest`, `zoomFast`: 0.5 to 2.5 in steps of 0.1, 1 = default) and rebound keys (`keys`:
   only the actions that differ from `BINDINGS`) in localStorage
   (`microcity.settings.v1`). main.js builds the bindings object the input reads from
@@ -577,9 +577,38 @@ including default road widths per `highway` value.
   vehicle-physics.js as `car.surface`. The road line of the HUD names loose surfaces.
   AI cars keep asphalt grip.
 - **Trees** (`trees.js`): shadows in the ground tiles, crowns every frame above the cars
-  (a car passes under a tree): five lobes around a disc, a darker rim, two greens and a
-  highlight, size and lobe angle from the id. The tree list (typed array) is rebuilt only
-  when the world's point list changes; one path per pass, no per-frame allocation.
+  (a car passes under a tree): five lobes around a disc (broadleaved), a smaller darker
+  star (conifers: `leaf_type=needleleaved`, pines, cypresses) or eight fronds round a
+  trunk (palms: `leaf_type=palm`, Arecaceae...; `treeKind` in classify.js), a darker rim,
+  two greens per kind and a highlight, size and angle from the id; the crowns sway in the
+  wind (5 % of the radius, own phase), the shadows stay still. The tree list (typed
+  array) is rebuilt only when the world's point list changes; one path per pass, no
+  per-frame allocation.
+- **Scenery** (M16), for a livelier world:
+  - `render/ground-detail.js`, baked into the ground tiles (no cost per frame): manholes
+    (every ~55 m), repaired patches and cracks (~70 m) on asphalt streets 5 m wide or
+    more, seeded by the road id; grass and sand textures as `CanvasPattern`s drawn once
+    with vector strokes (8 m, world-anchored, so tiles join); the white lines of car
+    park bays.
+  - `world/scenery.js` (pure, `cachedScenery` per world lists): café terraces (cafés,
+    restaurants, bars... with `outdoor_seating`, untagged ones 60 %): 2-4 tables on the
+    pavement between the place and its nearest street within 30 m; surface car parks
+    (`parking` untagged or `surface`) filled with back-to-back rows of 2.6 x 5 m bays
+    along their longest side, 55 % taken, none on the lanes crossing them. Parked cars
+    are props (`parked`, 1,150 kg, pushed by any car, `knocksPeople`) fed to
+    world/props.js with the street furniture; drawn by props-render.js with sprites.js.
+    Central Limassol: ~800 parked cars, ~400 terrace tables. Decoration only for the
+    terraces: render/terraces-render.js draws tables and chairs under the cars,
+    umbrellas above them.
+  - `world/birds.js` (pure) + `render/birds-render.js`: pigeon flocks (4-9) at a quarter
+    of the benches and every pedestrian square, alive within 160 m of the player only. A
+    car within 11 m faster than 1.5 m/s (or within 4 m) scares them: they fly off away
+    from it at 7-10 m/s up to 6-12 m, circle 3-5.5 s and glide back to their spot.
+    Drawn 1.9x life size, on the ground under the cars, flying above the roofs.
+  - `render/shore.js`: surf along every coastline in view, on its sea side (land on the
+    left): a wash that swells (5 s) and two broken foam lines drifting along the shore.
+  - Settings "Scenery full / light" (pause menu): light drops the surf, birds, terraces
+    and the wind in the trees; the baked ground detail stays.
 - **Effects** (`effects.js`): fixed pools, updated in the simulation step: skid segments
   ring buffer (2000, fade over 25 s, 4 alpha buckets), smoke and spark particles, screen
   shake (view offset only, the camera state is untouched).

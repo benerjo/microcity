@@ -3,6 +3,32 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M16 — A livelier world (2026-12-12)
+
+- Ground detail baked into the ground tiles (no cost per frame): manholes, repaired
+  patches and cracks on the streets (seeded by the road), grass and sand textures
+  (vector patterns), white lines of the car park bays.
+- Car parks: surface car parks filled with rows of parked cars (55 % of the bays),
+  props a car can shove (1,150 kg); ~800 in central Limassol.
+- Café terraces: tables, chairs and umbrellas on the pavement in front of cafés,
+  restaurants and bars (`outdoor_seating`, untagged ones 60 %); ~400 tables in central
+  Limassol.
+- Trees: palms (`leaf_type=palm`, Arecaceae: ~145 tagged in Cyprus) and conifers
+  (`needleleaved`, pines, cypresses) get their own crowns; all crowns sway in the wind.
+  Fixed on the way: a quarter of the trees were never filled green (a signed hash gave
+  a negative colour index), and half the bins had no model (same cause).
+- Pigeons peck near benches and squares and take off when a car comes by, then land
+  again (`world/birds.js`).
+- Surf along the coast: a swelling wash and drifting foam lines on the sea side.
+- Pause menu: "Scenery full / light" (light drops the surf, birds, terraces and the
+  wind in the trees).
+- Measured in the in-app browser (throttled, not representative of real hardware):
+  render 3.0–3.5 ms a frame in central Limassol with everything on (2.1–2.4 ms in the
+  Paris fixture; no before/after at the same spot). Left for M17: market stalls, washing lines, flags, boats, kerb parking,
+  day / night.
+- Terrain elevation (studied as M16 first) dropped: no heights in the Geofabrik data
+  (`docs/ELEVATION_STUDY.md`).
+
 ## M15 — Release (2026-12-12)
 
 - Street lamps break away (game-design review): below 5 m/s the car bounces off, above

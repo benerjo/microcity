@@ -1,5 +1,6 @@
 /**
- * Static ground layer: areas, water, roads, barriers, building shadows, tree shadows, drawn
+ * Static ground layer: areas (textured: ground-detail.js), water, roads (with manholes and
+ * patches), barriers, building shadows, tree shadows, drawn
  * with a cached Path2D per feature. Rendered into tiles by ground-tiles.js.
  * Must be called with the camera transform applied (units = meters).
  */
@@ -10,6 +11,8 @@ import { offsetPolyline } from '../core/geometry.js';
 import { cachedStreetLayout } from '../world/street-layout.js';
 import { cachedRoadJoins, taperOutline, capped } from '../world/road-joins.js';
 import { drawMarkings } from './markings-render.js';
+import { drawRoadDetail, drawAreaTexture, drawBays } from './ground-detail.js';
+import { cachedScenery, SCENERY_CONFIG } from '../world/scenery.js';
 
 export const STYLE = {
   background: '#77736b',
@@ -301,13 +304,19 @@ export function drawGround(ctx, world, rect, opts = {}) {
 
   const areas = world.list('areas');
   for (const cls of AREA_ORDER) {
-    ctx.fillStyle = STYLE.areas[cls];
     for (const f of areas) {
       if (f.cls !== cls || !visible(f.bbox, rect)) continue;
-      ctx.fill(ringsPath(f), 'evenodd');
+      ctx.fillStyle = STYLE.areas[cls];
+      const p = ringsPath(f);
+      ctx.fill(p, 'evenodd');
+      drawAreaTexture(ctx, cls, p); // grass tufts, sand ripples (ground-detail.js)
       drawn++;
     }
   }
+
+  // Car park bays (world/scenery.js), on the car park areas.
+  const bays = cachedScenery(world.list('points'), world.list('roads'), areas).bays;
+  if (bays.length) drawBays(ctx, bays, rect, SCENERY_CONFIG.bayW, SCENERY_CONFIG.bayD);
 
   const lines = world.list('lines');
   ctx.strokeStyle = STYLE.waterway;
@@ -326,7 +335,9 @@ export function drawGround(ctx, world, rect, opts = {}) {
     let j = i;
     while (j < roads.length && roads[j].layer === layer) j++;
     drawn += drawRoadLayer(ctx, roads, i, j, rect);
-    // Crossings, stop lines and kerb lines on the ground-level roads.
+    // Manholes, patches and cracks, then crossings, stop lines and kerb lines on the
+    // ground-level roads.
+    if (layer === 0) drawRoadDetail(ctx, roads, rect);
     if (layer === 0) drawMarkings(ctx, cachedStreetLayout(world.list('points'), roads), rect);
     i = j;
   }

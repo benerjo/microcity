@@ -76,6 +76,7 @@ export function makeProp(f, angle, config = PROP_CONFIG) {
   const kind = PROP_KINDS[f.cls];
   const h = hashId(f.id);
   let halfLength = kind.halfLength;
+  if (f.halfLength) halfLength = f.halfLength; // parked cars: by vehicle type
   if (f.cls === 'bench') {
     halfLength = (f.seats > 0 ? Math.min(3.6, Math.max(1, f.seats * config.seatLength))
       : config.benchLengths[h % config.benchLengths.length]) / 2;
@@ -86,7 +87,7 @@ export function makeProp(f, angle, config = PROP_CONFIG) {
     x: f.x, y: f.y, angle, prevX: f.x, prevY: f.y, prevAngle: angle,
     vx: 0, vy: 0, yawRate: 0, speed: 0,
     z: 0, vz: 0, prevZ: 0,
-    halfLength, halfWidth: kind.halfWidth,
+    halfLength, halfWidth: f.halfWidth || kind.halfWidth,
     level: 0,
     /** Marks a prop used as the hitting body (prop against prop). */
     prop: true,

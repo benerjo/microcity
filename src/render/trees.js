@@ -3,10 +3,13 @@
  * tiles); the crowns stand above the cars (drawn every frame after the vehicles, before
  * the buildings), so a car passes under a tree instead of over it.
  *
- * A crown = five lobes around a center disc (an irregular, leafy outline) with a darker
- * rim, one of two greens and a highlight towards the light; size, green and lobe angle
- * come from the tree's id. The tree list is rebuilt only when the world's point list
- * changes; each pass is one path, without allocations per frame.
+ * A broadleaved crown = five lobes around a center disc (an irregular, leafy outline);
+ * a conifer (`leaf_type=needleleaved`, pines, cypresses) a smaller, darker star; a palm
+ * (`leaf_type=palm`, Arecaceae...) eight long fronds around a trunk. Each has a darker
+ * rim, one of two greens and a highlight towards the light; size, green and angle come
+ * from the tree's id. Crowns sway a little in the wind (each at its own phase); the
+ * shadows in the ground tiles stay still. The tree list is rebuilt only when the world's
+ * point list changes; each pass is one path, without allocations per frame.
  */
 import { idHash } from './buildings.js';
 
@@ -18,10 +21,21 @@ export const TREE = {
   light: 'rgba(140, 190, 100, 0.45)',
   shadow: 'rgba(0, 0, 0, 0.22)',
   shadowOffset: { x: 0.9, y: 1.1 },
+  conifer: { scale: 0.75, greens: ['#2f5e34', '#3a6b3a'] },
+  palm: { scale: 1.15, greens: ['#5f9a3e', '#6ea845'], trunk: '#7a6248' },
+  /** Sway: crown offset as a share of its radius, and the wind's frequency (rad/s). */
+  sway: 0.05,
+  swayHz: 1.4,
 };
 
-/** Per tree: x, y, radius, green index, lobe angle. */
-const STRIDE = 5;
+const KINDS = { '': 0, conifer: 1, palm: 2 };
+/** Greens per kind index. */
+const GREENS = [TREE.greens, TREE.conifer.greens, TREE.palm.greens];
+
+/** Per tree: x, y, radius, green index, lobe angle, kind (0 broadleaved, 1 conifer, 2 palm). */
+const STRIDE = 6;
+/** Wind time (s) of the current crown pass; 0 for the still shadows. */
+let windT = 0;
 let cachedFrom = null;
 let data = new Float32Array(0);
 let count = 0;
@@ -46,8 +60,12 @@ function treesOf(points) {
     data[o] = f.x;
     data[o + 1] = f.y;
     data[o + 2] = TREE.radius[0] + ((h % 97) / 96) * (TREE.radius[1] - TREE.radius[0]);
-    data[o + 3] = (h >> 7) % TREE.greens.length;
+    data[o + 3] = (h >>> 7) % TREE.greens.length; // unsigned: a negative index matched no green pass
     data[o + 4] = ((h >> 9) % 360) * (Math.PI / 180);
+    const kind = KINDS[f.kind || ''] || 0;
+    data[o + 5] = kind;
+    if (kind === 1) data[o + 2] *= TREE.conifer.scale;
+    if (kind === 2) data[o + 2] *= TREE.palm.scale;
   }
 }
 
@@ -62,10 +80,18 @@ function cull(rect) {
   return n;
 }
 
-/** Add the lobes of tree i to the current path. */
+/** Add the outline of tree i (its kind's shape) to the current path. */
 function lobes(ctx, i, scale, dx, dy) {
   const o = i * STRIDE;
-  const x = data[o] + dx, y = data[o + 1] + dy, rr = data[o + 2] * scale, turn = data[o + 4];
+  const turn = data[o + 4];
+  let x = data[o] + dx, y = data[o + 1] + dy;
+  const rr = data[o + 2] * scale;
+  if (windT) {
+    const s = Math.sin(windT * TREE.swayHz + turn * 3) * TREE.sway * data[o + 2];
+    x += s; y += s * 0.4;
+  }
+  if (data[o + 5] === 2) return fronds(ctx, x, y, rr, turn);
+  if (data[o + 5] === 1) return star(ctx, x, y, rr, turn);
   ctx.moveTo(x + rr * 0.62, y);
   ctx.arc(x, y, rr * 0.62, 0, Math.PI * 2);
   for (let k = 0; k < 5; k++) {
@@ -77,11 +103,34 @@ function lobes(ctx, i, scale, dx, dy) {
   }
 }
 
-function fillPass(ctx, n, style, scale, dx, dy, green = -1) {
+/** Eight fronds (pointed leaves) around the trunk. */
+function fronds(ctx, x, y, rr, turn) {
+  for (let k = 0; k < 8; k++) {
+    const a = turn + (k * Math.PI * 2) / 8;
+    const c = Math.cos(a), s = Math.sin(a), w = rr * 0.2;
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + c * rr * 0.5 - s * w, y + s * rr * 0.5 + c * w, x + c * rr, y + s * rr);
+    ctx.quadraticCurveTo(x + c * rr * 0.5 + s * w, y + s * rr * 0.5 - c * w, x, y);
+  }
+}
+
+/** A dense star of needles. */
+function star(ctx, x, y, rr, turn) {
+  const n = 10;
+  ctx.moveTo(x + Math.cos(turn) * rr, y + Math.sin(turn) * rr);
+  for (let k = 1; k <= n * 2; k++) {
+    const a = turn + (k * Math.PI) / n, r = k % 2 ? rr * 0.72 : rr;
+    ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+  ctx.closePath();
+}
+
+/** kind: -1 every tree, else only that kind; green: -1 every green, else that index. */
+function fillPass(ctx, n, style, scale, dx, dy, green = -1, kind = -1) {
   ctx.beginPath();
   for (let j = 0; j < n; j++) {
     const i = visible[j];
-    if (green < 0 || data[i * STRIDE + 3] === green) lobes(ctx, i, scale, dx, dy);
+    if ((green < 0 || data[i * STRIDE + 3] === green) && (kind < 0 || data[i * STRIDE + 5] === kind)) lobes(ctx, i, scale, dx, dy);
   }
   ctx.fillStyle = style;
   ctx.fill('nonzero');
@@ -93,6 +142,7 @@ function fillPass(ctx, n, style, scale, dx, dy, green = -1) {
  * @returns {number} trees drawn
  */
 export function drawTreeShadows(ctx, points, rect) {
+  windT = 0;
   treesOf(points);
   const n = cull(rect);
   if (n) fillPass(ctx, n, TREE.shadow, 1, TREE.shadowOffset.x, TREE.shadowOffset.y);
@@ -102,14 +152,29 @@ export function drawTreeShadows(ctx, points, rect) {
 /**
  * Tree crowns, above the cars (every frame).
  * @param {CanvasRenderingContext2D} ctx @param {any[]} points world points @param {any} rect
+ * @param {number} [time] seconds: the wind (0 = still)
  * @returns {number} trees drawn
  */
-export function drawTreeCrowns(ctx, points, rect) {
+export function drawTreeCrowns(ctx, points, rect, time = 0) {
   treesOf(points);
   const n = cull(rect);
   if (!n) return 0;
+  windT = time;
   fillPass(ctx, n, TREE.dark, 1.06, 0, 0);
-  for (let g = 0; g < TREE.greens.length; g++) fillPass(ctx, n, TREE.greens[g], 0.96, 0, 0, g);
+  for (let k = 0; k < 3; k++) {
+    for (let g = 0; g < 2; g++) fillPass(ctx, n, GREENS[k][g], 0.96, 0, 0, g, k);
+  }
   fillPass(ctx, n, TREE.light, 0.5, -0.35, -0.45);
+  // Palm trunks show at the center of the fronds.
+  ctx.fillStyle = TREE.palm.trunk;
+  ctx.beginPath();
+  for (let j = 0; j < n; j++) {
+    const o = visible[j] * STRIDE;
+    if (data[o + 5] !== 2) continue;
+    ctx.moveTo(data[o] + 0.3, data[o + 1]);
+    ctx.arc(data[o], data[o + 1], 0.3, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  windT = 0;
   return n;
 }

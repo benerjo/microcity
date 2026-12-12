@@ -10,6 +10,10 @@ import { drawBuildings } from '../render/buildings.js';
 import { drawTreeCrowns } from '../render/trees.js';
 import { drawProps } from '../render/props-render.js';
 import { drawFurniture } from '../render/furniture-render.js';
+import { drawTerraceFloor, drawUmbrellas } from '../render/terraces-render.js';
+import { drawBirds } from '../render/birds-render.js';
+import { drawShore } from '../render/shore.js';
+import { cachedScenery } from '../world/scenery.js';
 import { createSurfaceTracker, SURFACES } from '../world/surface.js';
 import { drawVehicle } from '../render/sprites.js';
 import { drawChunkGrid, drawDebugText, drawCollisionDebug, debugLines } from '../render/debug.js';
@@ -75,7 +79,7 @@ export function createFrame(deps) {
         surface.update(surfaceLists(), state.player, dt);
         state.player.surface = surface.factors;
         const impact = stepDriving({ input, car: state.player, dt, races: state.races, fleet: state.fleet, life: state.life,
-          props: state.props, raceControls, world: state.world, effects, audio, onBusted: (stars, active) => careerControls.busted(stars, active) });
+          props: state.props, birds: settings.scenery === 'full' ? state.birds : null, raceControls, world: state.world, effects, audio, onBusted: (stars, active) => careerControls.busted(stars, active) });
         if (impact > 0) state.lastImpact = impact;
         careerControls.update(state.races, state.player, dt, impact);
         roadInfo.update(state.world.list('roads'), state.player, dt);
@@ -129,12 +133,19 @@ export function createFrame(deps) {
     const g0 = performance.now();
     groundComplete = groundTiles.draw(ctx, rect, camera.zoom * dpr);
     const g1 = performance.now();
+    // Scenery 'light' (pause menu) drops the cosmetic layers drawn every frame.
+    const full = settings.scenery === 'full';
+    if (full) drawShore(ctx, state.world.list('lines'), rect, performance.now() / 1000);
     effects.drawSkids(ctx, rect);
     const races = state.races;
     const now = performance.now() / 1000;
     raceControls.drawWorld(ctx, races, rect, now);
     if (races?.mode === 'free') careerControls.drawWorld(ctx, rect);
+    const world = state.world;
+    const scenery = cachedScenery(world.list('points'), world.list('roads'), world.list('areas'));
+    if (full) drawTerraceFloor(ctx, scenery.terraces, rect);
     if (state.props) drawProps(ctx, state.props.list, alpha, rect);
+    if (full && state.birds) drawBirds(ctx, state.birds.birds, alpha, rect, false);
     // Below the decks, the decks of bridges again (over what passes under), on the decks.
     for (const high of [false, true]) {
       if (high) drawRaisedRoads(ctx, state.world.list('roads'), rect);
@@ -152,8 +163,10 @@ export function createFrame(deps) {
     effects.drawParticles(ctx);
     const b0 = performance.now();
     // Tree crowns over the cars (their shadows are in the ground tiles), under the buildings.
-    drawTreeCrowns(ctx, state.world.list('points'), rect);
+    drawTreeCrowns(ctx, state.world.list('points'), rect, full ? now : 0);
+    if (full) drawUmbrellas(ctx, scenery.terraces, rect);
     state.buildingsDrawn = drawBuildings(ctx, state.world.list('buildings'), rect, camera.x, camera.y);
+    if (full && state.birds) drawBirds(ctx, state.birds.birds, alpha, rect, true); // over the roofs
     const b1 = performance.now();
     if (debug) {
       drawChunkGrid(ctx, state.chunkStates, state.projection, camera.zoom);

@@ -5,10 +5,13 @@
  * - waste baskets: a round bin with its opening, a square bin, or a small bin on a post;
  *   on its side once knocked over;
  * - bollards: a metal post with a light cap, a wider concrete one, or a striped one;
- *   lying on the ground once broken off.
+ *   lying on the ground once broken off;
+ * - parked cars (world/scenery.js), drawn like the traffic (sprites.js).
  * The OSM `colour` paints them when it is set, else the material. A thrown prop grows
  * with its height and casts a shadow. Called with the camera transform applied (meters).
  */
+
+import { drawVehicle } from './sprites.js';
 
 export const PROP_STYLE = {
   /** Colours for OSM colour names. */
@@ -78,6 +81,7 @@ export function drawProps(ctx, props, alpha, rect, airborne = false, style = PRO
     if (x < rect.minX - 3 || x > rect.maxX + 3 || y < rect.minY - 3 || y > rect.maxY + 3) continue;
     const z = b.prevZ + (b.z - b.prevZ) * alpha;
     const angle = b.prevAngle + (b.angle - b.prevAngle) * alpha;
+    if (b.cls === 'parked') { drawParked(ctx, b, x, y, angle); continue; }
     const look = lookOf(b, style);
     // A knocked-over bin or bollard lies on its side: longer than it is wide.
     const lying = b.loose && b.cls !== 'bench';
@@ -101,6 +105,18 @@ export function drawProps(ctx, props, alpha, rect, airborne = false, style = PRO
     else drawBollard(ctx, look, W, style);
     ctx.restore();
   }
+}
+
+const parkedPose = { x: 0, y: 0, angle: 0 };
+
+/** A parked car (world/scenery.js) as the traffic's cars are drawn. */
+function drawParked(ctx, b, x, y, angle) {
+  if (!b.look) {
+    const f = b.feature;
+    b.look = { type: f.type, color: f.color, tuning: { length: b.halfLength * 2, width: b.halfWidth * 2 } };
+  }
+  parkedPose.x = x; parkedPose.y = y; parkedPose.angle = angle;
+  drawVehicle(ctx, parkedPose, b.look);
 }
 
 /** One bench in its own frame: long axis x, front (where people sit facing) +y. */
@@ -154,7 +170,7 @@ function binLook(b, style) {
   const f = b.feature;
   const colour = propColour(f.colour, style) || style.materials[(f.material || '').toLowerCase()]
     || style.bins[b.variant % style.bins.length];
-  const model = ['round', 'round', 'square', 'post'][(b.variant >> 3) % 4];
+  const model = ['round', 'round', 'square', 'post'][(b.variant >>> 3) % 4]; // unsigned: never a negative index
   return { model, colour, lyingHalf: 0.4 };
 }
 

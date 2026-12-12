@@ -36,6 +36,13 @@ export const PROP_KINDS = {
     liftPerSpeed: 0, maxLift: 0, spinPerSpeed: 0.3, slideDecel: 80, knocksPeople: false,
     breakaway: true, maxCarLoss: 10, yawKick: 0.02, halfLength: 0.15, halfWidth: 0.15,
   },
+  // Parked cars (world/scenery.js): heavy, brakes on, pushed by any car that hits them
+  // (the impulse alone slows the hitting car); size from the scenery (by vehicle type).
+  parked: {
+    mass: 1150, breakSpeed: 0.01, kept: 1, wall: false, restitution: 0.25,
+    liftPerSpeed: 0, maxLift: 0, spinPerSpeed: 0.04, slideDecel: 7, knocksPeople: true,
+    halfLength: 2.1, halfWidth: 0.9,
+  },
   // Set in concrete, never torn off; a car bounces off as off a wall whatever its speed.
   stop_sign: { ...fixed(0.1) },
   signal: { ...fixed(0.16) },

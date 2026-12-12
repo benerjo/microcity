@@ -14,6 +14,7 @@ import { createVehicle, resetVehicle, VEHICLE_TUNING } from '../entities/vehicle
 import { createFleet } from '../ai/fleet.js';
 import { createStreetLife } from '../gameplay/street-life.js';
 import { createProps } from '../world/props.js';
+import { createBirds } from '../world/birds.js';
 import { createRaceSession } from '../gameplay/race-session.js';
 import { chunkBBox } from '../geo/chunks.js';
 import { addGeneratedRaces } from '../gameplay/race-catalog.js';
@@ -108,6 +109,7 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     state.fleet?.clear();
     state.life?.clear();
     state.props?.clear();
+    state.birds?.clear();
     state.parser?.dispose();
     state.parser = null;
     groundTiles.clear();
@@ -130,6 +132,7 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     state.fleet = createFleet({ region: mapKey, traffic: map.trafficOn });
     state.life = createStreetLife({ side: state.fleet.traffic.side });
     state.props = createProps();
+    state.birds = createBirds();
     camera.snapTo(0, 0, ui.viewH());
 
     let source;

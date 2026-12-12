@@ -3,7 +3,7 @@
  * police and wanted level, traffic, collisions between cars, then the consequences
  * (crash heat, busted, escaped) and the player's effects and sound.
  */
-import { cachedStreetLayout } from '../world/street-layout.js';
+import { cachedScenery } from '../world/scenery.js';
 import { stepPlayer } from '../entities/player.js';
 import { IMPACT } from '../world/collision.js';
 
@@ -12,12 +12,12 @@ const NONE = Object.freeze([]);
 const withProps = [];
 
 /**
- * @param {{ input: any, car: any, dt: number, races: any, fleet: any, life: any, props?: any,
+ * @param {{ input: any, car: any, dt: number, races: any, fleet: any, life: any, props?: any, birds?: any,
  *   raceControls: any, world: any, effects: any, audio: any,
  *   onBusted?: (stars: number, active: any) => number }} g onBusted: pays the fine, returns it
  * @returns {number} strongest impact the player took (m/s)
  */
-export function stepDriving({ input, car, dt, races, fleet, life, props, raceControls, world, effects, audio, onBusted }) {
+export function stepDriving({ input, car, dt, races, fleet, life, props, birds, raceControls, world, effects, audio, onBusted }) {
   const grid = world.obstacles;
   const roads = world.list('roads');
   let impact = stepPlayer(input, car, dt, grid, !!races?.frozen);
@@ -48,10 +48,13 @@ export function stepDriving({ input, car, dt, races, fleet, life, props, raceCon
   let propImpact = 0;
   if (props) {
     const points = world.list('points');
-    props.sync(points, roads, cachedStreetLayout(points, roads).furniture);
+    // Street furniture and parked cars (world/scenery.js) join the OSM props.
+    props.sync(points, roads, cachedScenery(points, roads, world.list('areas')).furniture);
     propImpact = props.step(dt, fleet.all, grid, car);
     if (props.lampsDown) life.lampsDown(props.lampsDown);
   }
+  // Pigeons take off when cars come by (world/birds.js).
+  birds?.step(dt, fleet.all, car, world.list('points'), world.list('areas'));
 
   if (ev.busted) {
     const stars = life.wanted.stars;

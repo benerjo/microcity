@@ -143,6 +143,14 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
       );
       return row;
     };
+    const scenery = document.createElement('div');
+    scenery.className = 'row';
+    const sceneryText = document.createElement('span');
+    sceneryText.textContent = `Scenery ${settings.scenery === 'full' ? 'full' : 'light (faster)'}`;
+    scenery.append(sceneryText, button('scenery', settings.scenery === 'full' ? 'Light' : 'Full', () => {
+      settings.setScenery(settings.scenery === 'full' ? 'light' : 'full');
+      render();
+    }));
     const zoomHelp = document.createElement('p');
     zoomHelp.className = 'credits';
     zoomHelp.textContent = 'Zoom: + brings the camera closer. Saved on this computer.';
@@ -180,6 +188,7 @@ export function createPauseMenu({ el, settings, audio, onQuit, onNewCareer, bind
       zoomRow('zoomRest', 'Zoom when stopped'),
       zoomRow('zoomFast', 'Zoom at full speed'),
       zoomHelp,
+      scenery,
       button('controls', 'Controls', () => { view = 'controls'; note = ''; focusKey = `key-${Object.keys(REBINDABLE)[0]}`; render(); }),
       button('quit', 'Back to the start menu', () => { close(); onQuit(); }),
       button('reset', confirmReset ? 'Erase my career? Press again to confirm' : 'New career', () => {
