@@ -3,18 +3,20 @@
  * lamp posts with their arm over the road (outlined, with a warm halo so they read at
  * race speed; a knocked-down lamp lies on the ground), stop signs, traffic lights with an arm over
  * the lane and the light they show now, zebra beacons (black and white posts with a
- * flashing orange globe). Each stands on a base plate and casts a long thin shadow away
- * from the light, so it reads as tall and set in the ground. Drawn above the cars (they
- * are taller), with the camera transform applied (meters).
+ * flashing orange globe), flags on their poles (flags-render.js). Each stands on a base
+ * plate and casts a long thin shadow away from the light, so it reads as tall and set in
+ * the ground. Drawn above the cars (they are taller), with the camera transform applied
+ * (meters).
  */
 import { BUILDING_STYLE } from './buildings.js';
 import { signalColour } from '../world/street-layout.js';
+import { drawFlag } from './flags-render.js';
 
 export const FURNITURE_STYLE = {
   shadow: 'rgba(25, 24, 22, 0.35)',
   /** Shadow length per meter of height (as buildings). */
   shadowPerM: 0.22,
-  heights: { lamp: 8, stop_sign: 2.2, signal: 5, beacon: 2.5 },
+  heights: { lamp: 8, stop_sign: 2.2, signal: 5, beacon: 2.5, flagpole: 8 },
   base: '#5d5f61',
   pole: '#7d8287',
   poleTop: '#b4b9bd',
@@ -72,6 +74,7 @@ export function drawFurniture(ctx, props, rect, time, style = FURNITURE_STYLE) {
     if (p.cls === 'lamp') drawLamp(ctx, p, Math.max(style.lampPoleR, minR), style);
     else if (p.cls === 'stop_sign') drawStopSign(ctx, p, style);
     else if (p.cls === 'signal') drawSignal(ctx, p, time, style);
+    else if (p.cls === 'flagpole') drawFlag(ctx, p, time);
     else drawBeacon(ctx, p, time, style);
     ctx.restore();
   }

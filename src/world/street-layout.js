@@ -258,7 +258,8 @@ export function streetLayout(points, roads, config = STREET_CONFIG) {
       const a = i > 0 ? i - 1 : i, b = i < n - 1 ? i + 1 : i;
       const p = road.points;
       const dx = p[2 * b] - p[2 * a], dy = p[2 * b + 1] - p[2 * a + 1], l = Math.hypot(dx, dy) || 1;
-      const z = { x: f.x, y: f.y, dx: dx / l, dy: dy / l, half: road.width / 2, depth: config.zebraDepthM, kind: f.crossing, stripe: config.stripeM };
+      const z = { x: f.x, y: f.y, dx: dx / l, dy: dy / l, half: road.width / 2, depth: config.zebraDepthM, kind: f.crossing, stripe: config.stripeM,
+        sidewalk: !!road.sidewalk };
       out.zebras.push(z);
       addCut(road, s[i] - z.depth, s[i] + z.depth);
       if (f.crossing === 'zebra') {

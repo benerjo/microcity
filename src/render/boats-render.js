@@ -84,8 +84,9 @@ export function drawBoats(ctx, boats, rect, now, S = BOAT_STYLE) {
   }
 }
 
-/** One boat in its frame: bow towards +x, length along x. */
-function drawBoat(ctx, b, S) {
+/** One boat in its frame: bow towards +x, length along x (also the beached ones,
+ * props-render.js). */
+export function drawBoat(ctx, b, S = BOAT_STYLE) {
   const L = b.length / 2, B = b.beam / 2;
   // Hull: a square stern, a pointed bow.
   const hull = new Path2D();

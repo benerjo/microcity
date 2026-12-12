@@ -64,7 +64,8 @@ def wanted_node(tags):
     return (tags.get("natural") == "tree" or "amenity" in tags or "shop" in tags
             or tags.get("barrier") in WANTED_BARRIER_NODES
             or tags.get("highway") in WANTED_HIGHWAY_NODES
-            or tags.get("power") in ("tower", "pole"))
+            or tags.get("power") in ("tower", "pole")
+            or tags.get("man_made") == "flagpole")
 
 
 def chunk_of(v):

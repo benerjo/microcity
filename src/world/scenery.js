@@ -15,6 +15,7 @@ import { cachedStreetLayout } from './street-layout.js';
 import { hashId } from './props.js';
 import { marketStalls } from './market.js';
 import { kerbParked } from './kerb-parking.js';
+import { beachedBoats } from './boats.js';
 
 export const SCENERY_CONFIG = {
   terraceKinds: ['cafe', 'restaurant', 'bar', 'pub', 'fast_food', 'ice_cream'],
@@ -273,7 +274,7 @@ function nearLane(lanes, x, y, clear) {
   return false;
 }
 
-let memo = { points: null, roads: null, areas: null, buildings: null, value: null };
+let memo = { points: null, roads: null, areas: null, buildings: null, lines: null, value: null };
 
 /**
  * Terraces, parked cars and the props to feed to world/props.js (street furniture and
@@ -282,18 +283,18 @@ let memo = { points: null, roads: null, areas: null, buildings: null, value: nul
  * @returns {{ terraces: ReturnType<typeof terraces>, parked: ReturnType<typeof parkedCars>,
  *   bays: { x: number, y: number, angle: number }[], furniture: any[] }}
  */
-export function cachedScenery(points, roads, areas, buildings) {
-  if (memo.points !== points || memo.roads !== roads || memo.areas !== areas || memo.buildings !== buildings) {
+export function cachedScenery(points, roads, areas, buildings, lines) {
+  if (memo.points !== points || memo.roads !== roads || memo.areas !== areas || memo.buildings !== buildings || memo.lines !== lines) {
     const bays = [];
     const parked = parkedCars(areas, roads, SCENERY_CONFIG, bays);
     for (const c of kerbParked(roads, SCENERY_CONFIG)) parked.push(c);
     for (const c of policeCars(buildings || [], roads, SCENERY_CONFIG, points, areas)) parked.push(c);
     memo = {
-      points, roads, areas, buildings,
+      points, roads, areas, buildings, lines,
       value: (() => {
         const ts = terraces(points, roads);
         return { terraces: ts, parked, bays, furniture: [...cachedStreetLayout(points, roads).furniture, ...parked, ...terraceProps(ts),
-          ...marketStalls(points, roads, areas)] };
+          ...marketStalls(points, roads, areas), ...beachedBoats(areas, lines || [])] };
       })(),
     };
   }

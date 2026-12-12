@@ -3,6 +3,19 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M19c — A livelier world, part 5: poles, beaches, ramps, flags (2026-12-12)
+
+- Power poles break away like the lamps: the pole lies along its fall and the cables of
+  both spans hang down to its top on the ground (pylons stay); a car keeps ~60 % of its
+  speed. Seen in Limassol (493 poles around the north ring road).
+- Fishing boats pulled up on the beaches along the coast, bow inland; cars push them.
+- Kerb ramps with red tactile paving on both pavements at zebra crossings.
+- Flags: 87 `man_made=flagpole` in Cyprus now extracted (region rebuilt); Cyprus,
+  Greek, Turkish, northern, EU flags from their tags, waving in the breeze.
+  Option `flags`; the boats option now reads "Boats".
+- Counted in the extract and left out: 2 rail ways (6 abandoned), no washing lines;
+  884 lowered kerbs (the ramps are drawn at the crossings instead).
+
 ## M19b — A livelier world, part 4: day and night, markets, kerb parking (2026-12-12)
 
 - A game clock (10:00 at start, `?hour=` to choose): a day lasts 24 real minutes while

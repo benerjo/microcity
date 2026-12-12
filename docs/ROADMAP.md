@@ -17,13 +17,9 @@ skills (`RIVAL_CONFIG.tierSkill`) and the medal factors before the release.
       visited (decide first: the versioned folders and the 331 MB of map data make a
       full offline copy unreasonable; replay of visited areas only)
 
-## M19c — A livelier world, part 5
-Each new part gets its own option in pause menu > Scenery (`SCENERY_OPTIONS`), on by
-default, so modest computers can turn it off.
-- [ ] Kerb ramps; boats along the open coast (beaches, fishing shelters) and on more
-      piers; power poles that break away like the lamps (their cables must follow)
-- [ ] Not in the data: washing lines; flags (no `man_made=flagpole` kept: check the
-      count before adding it); trains and trams (2 `railway=rail` ways; the old Cyprus
-      Government Railway closed in 1951)
+## M19d — A livelier world, part 6
+- [ ] Not in the data: washing lines (no OSM tag mapped: would need a placement rule);
+      trains and trams (2 `railway=rail` ways, 6 abandoned: the Cyprus Government
+      Railway closed in 1951; not worth it)
 - [ ] Frame time with the full scenery, at night, on real hardware in central Limassol
       (60 FPS), with M15b's performance check

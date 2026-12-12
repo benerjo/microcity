@@ -2,7 +2,9 @@
  * Overhead power lines (OSM power=line / minor_line, their nodes are the pylons and
  * poles): lattice pylons and poles that lean with height like the buildings, and cables
  * that sag between them, drawn above the roofs. Their shadows are baked in the ground
- * tiles (drawPowerShadows). The supports are also solid props (world/prop-kinds.js).
+ * tiles (drawPowerShadows). The supports are also solid props (world/prop-kinds.js); a
+ * pole knocked down by a car lies along its fall and its cables hang down to its top on
+ * the ground (`fallen`).
  * Must be called with the camera transform applied (units = meters).
  */
 import { roofScale, BUILDING_STYLE } from './buildings.js';
@@ -25,6 +27,10 @@ export const POWER_STYLE = {
   steelDark: '#33363a',
   footingFill: 'rgba(40, 42, 45, 0.5)',
   pole: '#7a6a55',
+  /** A knocked-down pole on the ground: dark wood with a darker edge (reads on asphalt
+   * and on the dusty verges). */
+  fallenPole: '#4a3c2c',
+  fallenEdge: 'rgba(15, 12, 10, 0.6)',
   cable: 'rgba(28, 28, 30, 0.7)',
   /** Thinnest drawn line, in device pixels: cables must still read at race zoom. */
   minPx: 0.9,
@@ -52,12 +58,11 @@ export function powerArms(lines) {
   // through it (whatever direction each way was drawn in).
   /** @type {Map<string, { out: number[], dir: number[] | null, owned: boolean }>} */
   const at = new Map();
-  const key = (x, y) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
   const power = lines.filter((f) => f.cls === 'power');
   for (const f of power) {
     const p = f.points, n = p.length / 2;
     for (let i = 0; i < n; i++) {
-      const k = key(p[2 * i], p[2 * i + 1]);
+      const k = supportKey(p[2 * i], p[2 * i + 1]);
       let s = at.get(k);
       if (!s) at.set(k, s = { out: [], dir: null, owned: false });
       for (const j of [i - 1, i + 1]) {
@@ -89,7 +94,7 @@ export function powerArms(lines) {
     const out = new Float32Array(n * 3);
     let px = 0, py = 0;
     for (let i = 0; i < n; i++) {
-      const sup = at.get(key(p[2 * i], p[2 * i + 1]));
+      const sup = at.get(supportKey(p[2 * i], p[2 * i + 1]));
       let ax = -sup.dir[1], ay = sup.dir[0];
       if (i > 0 && ax * px + ay * py < 0) { ax = -ax; ay = -ay; }
       px = ax; py = ay;
@@ -101,6 +106,9 @@ export function powerArms(lines) {
   }
   return arms;
 }
+/** Key of a support by its place (the line's vertex, the pole's point). */
+export const supportKey = (x, y) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
+
 let armsFor = null;
 /** @type {Map<any, Float32Array>} */
 let arms = new Map();
@@ -108,15 +116,35 @@ let arms = new Map();
 const arm = [0, 0];
 const arm2 = [0, 0];
 function armAt(a, i, out) { out[0] = a[3 * i]; out[1] = a[3 * i + 1]; }
+const tip = [0, 0, 0, 0];
+const tip2 = [0, 0, 0, 0];
+
+/**
+ * Top of a knocked-down pole on the ground and its cross-arm's direction, into out
+ * ([x, y, armX, armY]); false if the support at vertex i stands.
+ */
+function fallenTip(fallen, p, i, H, half, out) {
+  const x = p[2 * i], y = p[2 * i + 1];
+  const a = fallen.get(supportKey(x, y));
+  if (a === undefined) return false;
+  const ux = Math.cos(a), uy = Math.sin(a);
+  out[0] = x + ux * H;
+  out[1] = y + uy * H;
+  out[2] = -uy;
+  out[3] = ux;
+  return true;
+}
+
 const visible = (b, r, m) => b.maxX + m >= r.minX && b.minX - m <= r.maxX && b.maxY + m >= r.minY && b.minY - m <= r.maxY;
 
 /**
  * Pylons, poles and cables of every power line in view.
  * @param {CanvasRenderingContext2D} ctx @param {any[]} lines world.list('lines')
  * @param {any} rect visible world rect @param {number} camX @param {number} camY
+ * @param {Map<string, number> | null} [fallen] knocked-down poles: supportKey -> fall angle
  * @returns {number} lines drawn
  */
-export function drawPower(ctx, lines, rect, camX, camY, style = POWER_STYLE) {
+export function drawPower(ctx, lines, rect, camX, camY, fallen = null, style = POWER_STYLE) {
   const t = ctx.getTransform();
   const px = 1 / (Math.hypot(t.a, t.b) || 1);
   let drawn = 0;
@@ -145,6 +173,7 @@ export function drawPower(ctx, lines, rect, camX, camY, style = POWER_STYLE) {
       for (let i = 0; i < n; i++) {
         const x = p[2 * i], y = p[2 * i + 1];
         if (!A[3 * i + 2] || x < rect.minX - 30 || x > rect.maxX + 30 || y < rect.minY - 30 || y > rect.maxY + 30) continue;
+      if (fallen && fallen.has(supportKey(x, y))) continue;
         armAt(A, i, arm);
         const fo = style.footing, ax = arm[0] * fo, ay = arm[1] * fo;
         ctx.moveTo(x + ax - ay, y + ay + ax);
@@ -159,6 +188,7 @@ export function drawPower(ctx, lines, rect, camX, camY, style = POWER_STYLE) {
     for (let i = 0; i < n; i++) {
       const x = p[2 * i], y = p[2 * i + 1];
       if (!A[3 * i + 2] || x < rect.minX - 30 || x > rect.maxX + 30 || y < rect.minY - 30 || y > rect.maxY + 30) continue;
+      if (fallen && fallen.has(supportKey(x, y))) continue;
       armAt(A, i, arm);
       const tx = x * k + ox, ty = y * k + oy;
       if (big) {
@@ -182,6 +212,7 @@ export function drawPower(ctx, lines, rect, camX, camY, style = POWER_STYLE) {
     for (let i = 0; i < n; i++) {
       const x = p[2 * i], y = p[2 * i + 1];
       if (!A[3 * i + 2] || x < rect.minX - 30 || x > rect.maxX + 30 || y < rect.minY - 30 || y > rect.maxY + 30) continue;
+      if (fallen && fallen.has(supportKey(x, y))) continue;
       armAt(A, i, arm);
       const tx = x * k + ox, ty = y * k + oy;
       ctx.moveTo(tx - arm[0] * half * k, ty - arm[1] * half * k);
@@ -189,7 +220,26 @@ export function drawPower(ctx, lines, rect, camX, camY, style = POWER_STYLE) {
     }
     ctx.stroke();
 
-    // Cables: a quadratic curve through the sagging mid-span point.
+    // Knocked-down poles: lying along their fall, cross-arm at the top.
+    if (fallen) {
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        if (!A[3 * i + 2] || !fallenTip(fallen, p, i, H, half, tip)) continue;
+        ctx.moveTo(p[2 * i], p[2 * i + 1]);
+        ctx.lineTo(tip[0], tip[1]);
+        ctx.moveTo(tip[0] - tip[2] * half, tip[1] - tip[3] * half);
+        ctx.lineTo(tip[0] + tip[2] * half, tip[1] + tip[3] * half);
+      }
+      ctx.strokeStyle = style.fallenEdge;
+      ctx.lineWidth = Math.max(0.55, 3 * style.minPx * px);
+      ctx.stroke();
+      ctx.strokeStyle = style.fallenPole;
+      ctx.lineWidth = Math.max(0.35, 2 * style.minPx * px);
+      ctx.stroke();
+    }
+
+    // Cables: a quadratic curve through the sagging mid-span point; to a fallen pole,
+    // down to its top on the ground.
     ctx.strokeStyle = style.cable;
     ctx.lineWidth = Math.max(0.06, style.minPx * px);
     ctx.beginPath();
@@ -202,11 +252,14 @@ export function drawPower(ctx, lines, rect, camX, camY, style = POWER_STYLE) {
       armAt(A, i, arm);
       armAt(A, i + 1, arm2);
       const sag = Math.min(span * style.sag, style.maxSagM);
-      const km = roofScale(H - sag);
+      const down0 = fallen !== null && fallenTip(fallen, p, i, H, half, tip);
+      const down1 = fallen !== null && fallenTip(fallen, p, i + 1, H, half, tip2);
+      const km = roofScale(Math.max(0, (down0 ? 0 : H / 2) + (down1 ? 0 : H / 2) - sag));
       for (const w of wires) {
         const ax = x0 + arm[0] * half * w, ay = y0 + arm[1] * half * w;
         const cx = x1 + arm2[0] * half * w, cy = y1 + arm2[1] * half * w;
-        const sx = ax * k + ox, sy = ay * k + oy, ex = cx * k + ox, ey = cy * k + oy;
+        const sx = down0 ? tip[0] + tip[2] * half * w : ax * k + ox, sy = down0 ? tip[1] + tip[3] * half * w : ay * k + oy;
+        const ex = down1 ? tip2[0] + tip2[2] * half * w : cx * k + ox, ey = down1 ? tip2[1] + tip2[3] * half * w : cy * k + oy;
         const mx = ((ax + cx) / 2) * km + camX * (1 - km), my = ((ay + cy) / 2) * km + camY * (1 - km);
         ctx.moveTo(sx, sy);
         ctx.quadraticCurveTo(2 * mx - (sx + ex) / 2, 2 * my - (sy + ey) / 2, ex, ey);

@@ -142,6 +142,22 @@ export function roadWidth(tags) {
   return ROAD_WIDTHS[tags.highway] ?? 3;
 }
 
+/**
+ * The flag on a pole, from its OSM flag tags: 'cyprus', 'greece', 'turkey', 'trnc' (the
+ * north), 'eu', or '' (unknown: a plain colour).
+ * @param {Record<string, string>} tags @returns {string}
+ */
+export function flagKind(tags) {
+  const t = ['flag:name', 'flag:name:en', 'flag:wikidata', 'subject', 'subject:wikidata', 'country', 'name']
+    .map((k) => tags[k] || '').join(' ').toLowerCase();
+  if (/northern cyprus|trnc|kktc|q23681/.test(t)) return 'trnc';
+  if (/greece|greek|q41\b|ελλ/.test(t)) return 'greece';
+  if (/turkey|türk|q43\b/.test(t)) return 'turkey';
+  if (/cyprus|q229\b|κύπρ/.test(t)) return 'cyprus';
+  if (/europe|\beu\b|q458\b/.test(t)) return 'eu';
+  return '';
+}
+
 /** Kerb parking values that mean cars stand there (both OSM schemes). */
 const PARKED = new Set(['parallel', 'diagonal', 'perpendicular', 'lane', 'street_side', 'on_kerb', 'half_on_kerb',
   'painted_area_only', 'marked', 'yes']);
@@ -268,6 +284,7 @@ export function classify(tags, type) {
     }
     // Street furniture and road markings (world/street-layout.js).
     if (tags.power === 'tower' || tags.power === 'pole') return { group: 'point', cls: `power_${tags.power}` };
+    if (tags.man_made === 'flagpole') return { group: 'point', cls: 'flagpole', flag: flagKind(tags) };
     const hwNode = tags.highway;
     if (hwNode === 'street_lamp') return { group: 'point', cls: 'street_lamp' };
     if (hwNode === 'stop' || hwNode === 'give_way') {

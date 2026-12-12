@@ -8,6 +8,7 @@
  *   lying on the ground once broken off;
  * - parked cars (world/scenery.js), drawn like the traffic (sprites.js);
  * - café tables and chairs (terraces-render.js; the umbrellas are drawn above the cars);
+ * - fishing boats pulled up on the beaches (boats-render.js);
  * - market stalls: crates of produce on a trestle under a striped awning (sagging once
  *   knocked over).
  * The OSM `colour` paints them when it is set, else the material. A thrown prop grows
@@ -16,6 +17,7 @@
 
 import { drawVehicle } from './sprites.js';
 import { drawTerraceProp } from './terraces-render.js';
+import { drawBoat } from './boats-render.js';
 
 export const PROP_STYLE = {
   /** Colours for OSM colour names. */
@@ -79,7 +81,7 @@ function lookOf(b, style) {
 export function drawProps(ctx, props, alpha, rect, airborne = false, style = PROP_STYLE) {
   for (const b of props) {
     // Street furniture (lamp posts included, standing or fallen): furniture-render.js.
-    if (b.kind.fixed || b.cls === 'lamp' || (b.z > 0.4) !== airborne) continue;
+    if (b.kind.fixed || b.kind.power || b.cls === 'lamp' || (b.z > 0.4) !== airborne) continue;
     const x = b.prevX + (b.x - b.prevX) * alpha;
     const y = b.prevY + (b.y - b.prevY) * alpha;
     if (x < rect.minX - 3 || x > rect.maxX + 3 || y < rect.minY - 3 || y > rect.maxY + 3) continue;
@@ -88,6 +90,14 @@ export function drawProps(ctx, props, alpha, rect, airborne = false, style = PRO
     if (b.cls === 'parked') { drawParked(ctx, b, x, y, angle); continue; }
     if (b.cls === 'cafe_table' || b.cls === 'cafe_chair') { drawTerrace(ctx, b, x, y, z, angle, style); continue; }
     if (b.cls === 'stall') { drawStall(ctx, b, x, y, z, angle, style); continue; }
+    if (b.cls === 'boat') {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      drawBoat(ctx, b.feature);
+      ctx.restore();
+      continue;
+    }
     const look = lookOf(b, style);
     // A knocked-over bin or bollard lies on its side: longer than it is wide.
     const lying = b.loose && b.cls !== 'bench';

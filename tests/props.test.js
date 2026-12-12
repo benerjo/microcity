@@ -311,3 +311,20 @@ test('kerb parking: OSM sides, cars at the kerb off the lanes, none at the junct
   assertClose(Math.cos(left.angle), 1, 1e-9, 'the left side runs along the way');
   assertEqual(kerbParked([{ ...road, bridge: true }], SCENERY_CONFIG).length, 0, 'not on bridges');
 });
+
+test('props: a power pole stops a slow car, breaks away at speed and falls along its way', () => {
+  const pole = { id: 'n55', cls: 'power_pole', x: 0, y: 0 };
+  const slow = createProps();
+  slow.sync([pole], []);
+  const s = car(-3, 0, 4);
+  run(slow, [s], 0.5);
+  assert(!slow.list[0].loose && s.vx <= 0, `bounces: ${s.vx}`);
+  const fast = createProps();
+  fast.sync([pole], []);
+  const c = car(-3, 0, 25);
+  run(fast, [c], 0.4);
+  const p = fast.list[0];
+  assert(p.loose, 'knocked down');
+  assertClose(p.fallAngle, 0, 0.2, 'falls along the car');
+  assert(c.vx > 25 * 0.5 && c.vx < 25 * 0.7, `the car keeps about 60 %: ${c.vx}`);
+});

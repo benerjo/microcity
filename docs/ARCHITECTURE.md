@@ -704,6 +704,23 @@ including default road widths per `highway` value.
     taken, its body over the kerb with 0.7 m on the carriageway (the lanes stay
     clear), not within 9 m of the way's ends, on bridges or tunnels, or across another
     drivable road; facing the traffic of its side (Cyprus drives on the left).
+  - M19c. Power poles (`power_pole`, 260 kg) break away like the lamps (any race or
+    police car above 6 m/s; the car keeps ~60 %; counted with the lamps for the wanted
+    level); frame.js hands the fallen ones (`supportKey` of their home -> fall angle) to
+    `drawPower`, which lays the pole along its fall (9 m, cross-arm at the top) and
+    hangs the cables of both spans down to that top on the ground. Their baked shadows
+    stay. Pylons never move.
+    Fishing boats on the beaches (`beachedBoats` in world/boats.js, in `cachedScenery`,
+    which now takes the world lines too): every 40 m of coastline next to a sand area,
+    30 % taken, bow inland (±20°), wholly on the sand; props `boat` (350 kg, pushed),
+    drawn with boats-render.js `drawBoat`; option `boats`.
+    Kerb ramps: street-layout.js zebras carry `sidewalk`; markings-render.js draws a
+    concrete ramp with red tactile studs on both pavements (option `streetDetail`).
+    Flags: `man_made=flagpole` nodes extracted (87 in Cyprus), point cls `flagpole` with
+    `flag` (`flagKind`: cyprus, greece, turkey, trnc, eu or '' from the flag tags);
+    props `flagpole` (fixed), drawn by furniture-render.js with `render/flags-render.js`:
+    a 2.4 x 1.6 m flag streaming downwind (south-west breeze), a travelling wave;
+    option `flags`.
 - **Effects** (`effects.js`): fixed pools, updated in the simulation step: skid segments
   ring buffer (2000, fade over 25 s, 4 alpha buckets), smoke and spark particles, screen
   shake (view offset only, the camera state is untouched).

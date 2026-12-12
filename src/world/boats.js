@@ -4,6 +4,8 @@
  * pier as in Mediterranean harbours, only where the water is (sea or water areas). Seeded
  * by the pier's OSM id: the same harbour always looks the same. Drawn by
  * render/boats-render.js; not solid (the water already is).
+ * Also fishing boats pulled up on the beaches (`beachedBoats`): props `boat` a car
+ * pushes (world/props.js), bow up the sand, at the water's edge.
  */
 import { hashId } from './props.js';
 import { insideRings } from './scenery.js';
@@ -23,9 +25,67 @@ export const BOATS_CONFIG = {
   hulls: ['#f4f2ec', '#f4f2ec', '#f4f2ec', '#e9edf2', '#1f3552', '#8b1e24', '#2f5f4a'],
 };
 
+export const BEACH_CONFIG = {
+  /** A place every this many meters along the coast (m), taken with this chance. */
+  everyM: 40,
+  taken: 0.3,
+  /** Gap between the water line and the stern (m), and a seeded turn (rad). */
+  shoreGapM: 1.2,
+  turn: 0.35,
+  maxPerCoast: 30,
+  /** [length, beam] (m): open fishing boats and dinghies. */
+  sizes: [[5.5, 2], [4.5, 1.8], [6.5, 2.3]],
+  hulls: ['#f4f2ec', '#2f6fa8', '#f4f2ec', '#3a8a8a', '#d8d2c0', '#8b1e24'],
+};
+
 const rand01 = (h) => (h % 10007) / 10007;
 
-/** Is (x, y) on open water (a sea or water area)? */
+/**
+ * Fishing boats on the beaches: along each coastline (land on its left), where the
+ * boat would lie wholly on a beach (sand area).
+ * @param {any[]} areas @param {any[]} lines
+ * @returns {{ id: string, cls: 'boat', x: number, y: number, angle: number, length: number, beam: number, hull: string, halfLength: number, halfWidth: number }[]}
+ */
+export function beachedBoats(areas, lines, config = BEACH_CONFIG) {
+  const out = [];
+  const sand = areas.filter((a) => a.cls === 'sand');
+  if (!sand.length) return out;
+  for (const c of lines) {
+    if (c.cls !== 'coastline') continue;
+    const b = c.bbox;
+    if (!sand.some((a) => a.bbox.maxX >= b.minX && a.bbox.minX <= b.maxX && a.bbox.maxY >= b.minY && a.bbox.minY <= b.maxY)) continue;
+    const p = c.points;
+    let s = config.everyM / 2, count = 0, walked = 0;
+    for (let i = 0; i + 3 < p.length && count < config.maxPerCoast; i += 2) {
+      const ax = p[i], ay = p[i + 1], ex = p[i + 2] - ax, ey = p[i + 3] - ay;
+      const len = Math.hypot(ex, ey);
+      if (len < 1e-6) continue;
+      const ux = ex / len, uy = ey / len;
+      const lx = uy, ly = -ux; // inland: left of the coastline (y down)
+      for (; s < walked + len && count < config.maxPerCoast; s += config.everyM) {
+        const t = s - walked;
+        const h = hashId(`${c.id}:${Math.round(s)}`);
+        if (rand01(h) >= config.taken) continue;
+        const [L0, B0] = config.sizes[(h >>> 5) % config.sizes.length];
+        const turn = (rand01(h >>> 9) - 0.5) * 2 * config.turn;
+        const dx = lx * Math.cos(turn) - ly * Math.sin(turn), dy = lx * Math.sin(turn) + ly * Math.cos(turn);
+        const off = config.shoreGapM + L0 / 2;
+        const x = ax + ux * t + lx * off, y = ay + uy * t + ly * off;
+        if (!onWater(sand, x - dx * L0 / 2, y - dy * L0 / 2) || !onWater(sand, x + dx * L0 / 2, y + dy * L0 / 2)) continue;
+        out.push({
+          id: `bb:${c.id}:${Math.round(s)}`, cls: 'boat', x, y, angle: Math.atan2(dy, dx),
+          length: L0, beam: B0, hull: config.hulls[(h >>> 13) % config.hulls.length],
+          halfLength: L0 / 2, halfWidth: B0 / 2, kind: 'dinghy',
+        });
+        count++;
+      }
+      walked += len;
+    }
+  }
+  return out;
+}
+
+/** Is (x, y) inside one of these areas (open water, a beach)? */
 function onWater(waters, x, y) {
   for (const a of waters) {
     const b = a.bbox;

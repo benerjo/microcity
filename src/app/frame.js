@@ -7,7 +7,7 @@ import { lerpTransform } from '../entities/vehicle-physics.js';
 import { stepDriving } from '../gameplay/drive-step.js';
 import { drawRaisedRoads, STYLE } from '../render/ground.js';
 import { drawBuildings } from '../render/buildings.js';
-import { drawPower } from '../render/power-render.js';
+import { drawPower, supportKey } from '../render/power-render.js';
 import { drawTreeCrowns } from '../render/trees.js';
 import { drawProps } from '../render/props-render.js';
 import { drawFurniture } from '../render/furniture-render.js';
@@ -58,6 +58,8 @@ export function createFrame(deps) {
   let arrowFor = '';
   let overlayShown = false;
   const night = createNight();
+  /** Knocked-down power poles this frame: support key -> fall angle (reused). */
+  const fallenPoles = new Map();
   /** Lamp heads in view this frame (reused). */
   const lampHeads = [];
   /** Waypoint bearing from the car this step (world-map.js), or null. */
@@ -186,7 +188,16 @@ export function createFrame(deps) {
     drawTreeCrowns(ctx, state.world.list('points'), rect, sc.windTrees ? now : 0);
     if (sc.terraces && state.props) drawUmbrellas(ctx, state.props.list, alpha, rect);
     state.buildingsDrawn = drawBuildings(ctx, state.world.list('buildings'), rect, camera.x, camera.y, sc.roofDetail);
-    if (sc.powerLines) drawPower(ctx, state.world.list('lines'), rect, camera.x, camera.y); // cables over the roofs
+    if (sc.powerLines) {
+      fallenPoles.clear();
+      if (state.props) {
+        for (const p of state.props.list) {
+          if (p.cls === 'power_pole' && p.loose) fallenPoles.set(supportKey(p.homeX, p.homeY), p.fallAngle ?? p.angle);
+        }
+      }
+      // Cables over the roofs; those of a fallen pole down to its top.
+      drawPower(ctx, state.world.list('lines'), rect, camera.x, camera.y, fallenPoles.size ? fallenPoles : null);
+    }
     if (sc.signs) drawSigns(ctx, state.world.list('buildings'), rect, camera.zoom);
     if (sc.dayNight && state.clock) {
       const clock = state.clock;

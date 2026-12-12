@@ -324,7 +324,7 @@ export function drawGround(ctx, world, rect, opts = {}) {
   if (opts.scenery?.energy !== false) drawn += drawEnergy(ctx, areas, rect);
 
   // Car park bays (world/scenery.js), on the car park areas.
-  const bays = cachedScenery(world.list('points'), world.list('roads'), areas, world.list('buildings')).bays;
+  const bays = cachedScenery(world.list('points'), world.list('roads'), areas, world.list('buildings'), world.list('lines')).bays;
   if (detail && bays.length) drawBays(ctx, bays, rect, SCENERY_CONFIG.bayW, SCENERY_CONFIG.bayD);
 
   const lines = world.list('lines');
@@ -349,7 +349,7 @@ export function drawGround(ctx, world, rect, opts = {}) {
     // Manholes, patches and cracks, then crossings, stop lines and kerb lines on the
     // ground-level roads.
     if (layer === 0 && detail) drawRoadDetail(ctx, roads, rect);
-    if (layer === 0) drawMarkings(ctx, cachedStreetLayout(world.list('points'), roads), rect);
+    if (layer === 0) drawMarkings(ctx, cachedStreetLayout(world.list('points'), roads), rect, undefined, opts.scenery?.streetDetail !== false);
     i = j;
   }
   ctx.globalAlpha = 1;

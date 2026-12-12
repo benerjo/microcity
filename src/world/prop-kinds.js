@@ -55,6 +55,12 @@ export const PROP_KINDS = {
     liftPerSpeed: 0.25, maxLift: 6, spinPerSpeed: 1.2, slideDecel: 10, airDrag: 1.4, knocksPeople: false,
     halfLength: 0.21, halfWidth: 0.21,
   },
+  // Fishing boats pulled up on the beaches (world/boats.js): heavy, slide in the sand.
+  boat: {
+    mass: 350, breakSpeed: 0.01, kept: 1, wall: false, restitution: 0.2,
+    liftPerSpeed: 0, maxLift: 0, spinPerSpeed: 0.08, slideDecel: 9, knocksPeople: true,
+    halfLength: 2.75, halfWidth: 1,
+  },
   // Market stalls (world/market.js): a trestle table under an awning, knocked over and
   // pushed by any car; size from the market.
   stall: {
@@ -64,12 +70,18 @@ export const PROP_KINDS = {
   },
   // Set in concrete, never torn off; a car bounces off as off a wall whatever its speed.
   stop_sign: { ...fixed(0.1) },
+  flagpole: { ...fixed(0.12) },
   signal: { ...fixed(0.16) },
   beacon: { ...fixed(0.11) },
-  // Power line supports (drawn by render/power-render.js): a lattice pylon's footing,
-  // a concrete or wooden pole.
+  // Power line supports (drawn by render/power-render.js): a lattice pylon's footing never
+  // moves; a wooden or concrete pole breaks away like a lamp post (heavier: the car keeps
+  // ~60 % of its speed), falls along the car's way and its cables come down with it.
   power_tower: { ...fixed(1.6), power: true },
-  power_pole: { ...fixed(0.18), power: true },
+  power_pole: {
+    mass: 260, breakSpeed: 6, kept: 0.8, wall: true, wallRestitution: 0.15, restitution: 0.1,
+    liftPerSpeed: 0, maxLift: 0, spinPerSpeed: 0.2, slideDecel: 80, knocksPeople: false,
+    breakaway: true, maxCarLoss: 12, yawKick: 0.02, halfLength: 0.18, halfWidth: 0.18, power: true,
+  },
 };
 
 function fixed(half) {

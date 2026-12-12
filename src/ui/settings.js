@@ -20,10 +20,11 @@ export const SETTINGS_CONFIG = {
  * the ground tiles (redrawn when changed); `props: true` ones are also solid props.
  */
 export const SCENERY_OPTIONS = [
-  { key: 'streetDetail', label: 'Street detail (manholes, cracks, grass, bays)', ground: true },
+  { key: 'streetDetail', label: 'Street detail (manholes, cracks, grass, bays, kerb ramps)', ground: true },
   { key: 'parkedCars', label: 'Parked cars', props: ['parked'] },
   { key: 'dayNight', label: 'Day and night' },
   { key: 'market', label: 'Market stalls', props: ['stall'] },
+  { key: 'flags', label: 'Flags', props: ['flagpole'] },
   { key: 'terraces', label: 'Café terraces', props: ['cafe_table', 'cafe_chair'] },
   { key: 'windTrees', label: 'Trees in the wind' },
   { key: 'birds', label: 'Pigeons' },
@@ -31,7 +32,7 @@ export const SCENERY_OPTIONS = [
   { key: 'roofDetail', label: 'Roof detail (ridges, domes, solar heaters)' },
   { key: 'powerLines', label: 'Power lines', ground: true, props: ['power_tower', 'power_pole'] },
   { key: 'energy', label: 'Substations and solar farms', ground: true },
-  { key: 'boats', label: 'Boats in the marinas' },
+  { key: 'boats', props: ['boat'], label: 'Boats' },
   { key: 'signs', label: 'Name signs on shops, hotels and churches' },
 ];
 

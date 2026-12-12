@@ -2,7 +2,8 @@
  * Road markings of world/street-layout.js, drawn into the ground tiles over the roads:
  * kerb lines (double or single yellow, white motorway edges), zebra crossings (stripes
  * along the road, stud lines for signal crossings), stop lines with "STOP" painted long
- * for the approaching driver, give-way double dashed lines and triangles, signal lines.
+ * for the approaching driver, give-way double dashed lines and triangles, signal lines;
+ * kerb ramps with tactile paving on the pavement at both ends of the crossings.
  * Camera transform applied (meters).
  */
 
@@ -19,7 +20,38 @@ export const MARKING_STYLE = {
   textSize: 1,
   textStretch: 3.2,
   font: 'bold 10px sans-serif',
+  /** Kerb ramp: depth into the pavement (m), its concrete, the tactile paving's studs. */
+  rampM: 1.5,
+  ramp: '#b9b2a4',
+  rampEdge: 'rgba(60, 55, 48, 0.35)',
+  studs: 'rgba(176, 96, 70, 0.85)',
+  studStep: 0.3,
 };
+
+/** Kerb ramps on both pavements of a crossing (its frame: x along the road). */
+function drawRamps(ctx, half, d, style) {
+  const R = style.rampM;
+  for (const e of [-1, 1]) {
+    ctx.fillStyle = style.ramp;
+    ctx.strokeStyle = style.rampEdge;
+    ctx.lineWidth = 0.06;
+    ctx.beginPath();
+    ctx.moveTo(-d - 0.6, e * half);
+    ctx.lineTo(d + 0.6, e * half);
+    ctx.lineTo(d, e * (half + R));
+    ctx.lineTo(-d, e * (half + R));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = style.studs;
+    const s = style.studStep;
+    for (let y = half + s; y < half + R - s / 2; y += s) {
+      for (let x = -d + s / 2; x < d; x += s) ctx.fillRect(x - 0.05, e * y - 0.05, 0.1, 0.1);
+    }
+  }
+  ctx.fillStyle = style.white;
+  ctx.strokeStyle = style.white;
+}
 
 const near = (m, r, pad) => m.x > r.minX - pad && m.x < r.maxX + pad && m.y > r.minY - pad && m.y < r.maxY + pad;
 
@@ -28,7 +60,7 @@ const near = (m, r, pad) => m.x > r.minX - pad && m.x < r.maxX + pad && m.y > r.
  * @param {ReturnType<import('../world/street-layout.js').streetLayout>} layout
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect
  */
-export function drawMarkings(ctx, layout, rect, style = MARKING_STYLE) {
+export function drawMarkings(ctx, layout, rect, style = MARKING_STYLE, ramps = true) {
   ctx.save();
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
@@ -49,6 +81,7 @@ export function drawMarkings(ctx, layout, rect, style = MARKING_STYLE) {
     if (!near(z, rect, 12)) continue;
     frame(ctx, z);
     const h = z.half - 0.2, d = z.depth / 2, st = z.stripe;
+    if (ramps && z.sidewalk) drawRamps(ctx, z.half, d, style);
     // Stripes run along the road, laid side by side across it.
     for (let y = -h; y < h; y += 2 * st) ctx.fillRect(-d, y, 2 * d, Math.min(st, h - y));
     if (z.kind === 'signals') {

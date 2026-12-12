@@ -64,7 +64,7 @@ export function stepDriving({ input, car, dt, races, fleet, life, props, birds, 
     const points = world.list('points');
     // Street furniture and parked cars (world/scenery.js) join the OSM props.
     if (scenery) props.exclude(excludedProps(scenery));
-    props.sync(points, roads, cachedScenery(points, roads, world.list('areas'), world.list('buildings')).furniture);
+    props.sync(points, roads, cachedScenery(points, roads, world.list('areas'), world.list('buildings'), world.list('lines')).furniture);
     propImpact = props.step(dt, fleet.all, grid, car);
     if (props.lampsDown) life.lampsDown(props.lampsDown);
   }

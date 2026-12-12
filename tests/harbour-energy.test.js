@@ -96,3 +96,31 @@ test('M19: a solar farm only has whole panels, all inside it', async () => {
   }
   assert(solarPanels(farm) === p, 'cached');
 });
+
+test('boats: fishing boats pulled up on the beach, bow inland, none off the sand', async () => {
+  const { beachedBoats } = await import('../src/world/boats.js');
+  // Coastline running east along y = 0, land (on its left) to the north (y < 0).
+  const coast = { id: 'w1', cls: 'coastline', points: new Float32Array([0, 0, 1600, 0]), bbox: { minX: 0, minY: 0, maxX: 1600, maxY: 0 } };
+  const beach = { id: 'w2', cls: 'sand', rings: [[0, 0, 1000, 0, 1000, -30, 0, -30, 0, 0]], bbox: { minX: 0, minY: -30, maxX: 1000, maxY: 0 } };
+  const boats = beachedBoats([beach], [coast]);
+  assert(boats.length > 0, `boats on the beach: ${boats.length}`);
+  for (const b of boats) {
+    assert(b.x < 1000 && b.y < 0 && b.y > -30, `on the sand: ${b.x}, ${b.y}`);
+    assert(Math.sin(b.angle) < -0.8, `bow inland: ${b.angle}`);
+  }
+  assertEqual(beachedBoats([], [coast]).length, 0, 'no beach, no boat');
+});
+
+test('flags: kind from the OSM flag tags, a fixed pole prop', async () => {
+  const { classify, flagKind } = await import('../src/osm/classify.js');
+  const { PROP_KINDS } = await import('../src/world/prop-kinds.js');
+  assertEqual(flagKind({ 'flag:name': 'Cyprus' }), 'cyprus');
+  assertEqual(flagKind({ 'flag:wikidata': 'Q41' }), 'greece');
+  assertEqual(flagKind({ subject: 'Turkish Republic of Northern Cyprus' }), 'trnc');
+  assertEqual(flagKind({ 'flag:name': 'European Union' }), 'eu');
+  assertEqual(flagKind({}), '');
+  const f = classify({ man_made: 'flagpole', 'flag:name': 'Greece' }, 'node');
+  assertEqual(f.cls, 'flagpole');
+  assertEqual(f.flag, 'greece');
+  assert(PROP_KINDS.flagpole.fixed, 'set in the ground');
+});
