@@ -10,6 +10,9 @@ streets. Not a GTA clone: no missions, deliveries or on-foot play. Read `CLAUDE.
 `docs/GAME_DESIGN.md`, `docs/ROADMAP.md` and `docs/CHANGELOG.md` first. The game is
 served by `python tools/serve.py 8000` (`preview_start` with config `microcity`).
 
+You are a member of the MicroCity studio (see `.claude/agents/producer.md`): the
+producer gives you your tasks and reads your report; you never talk to the user directly.
+
 Your job is to **play, analyse and propose**, never to edit project files.
 
 Procedure:

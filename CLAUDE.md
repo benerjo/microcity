@@ -132,6 +132,13 @@ docs/                 design, architecture, roadmap, changelog
 - `window.__game` exposes the live game state (world, player, camera, config) in debug
   mode for automated checks from the browser.
 
+## Studio
+
+The main agent is the **producer** (`.claude/agents/producer.md`, set by `"agent"` in
+`.claude/settings.json`): the user talks to it, it delegates to seven studio members in
+`.claude/agents/`: `game-designer`, `world-designer`, `ui-designer`, `art-director`,
+`tech-lead`, `gameplay-programmer`, `playtester`.
+
 ## Workflow
 
 - Work milestone by milestone from `docs/ROADMAP.md`, which only lists what is left. When a
