@@ -94,9 +94,9 @@ test('M19: the tow to a garage costs base + per km, capped', () => {
 });
 
 test('M19: the new scenery parts have their own options, on by default', () => {
-  for (const key of ['energy', 'boats', 'signs']) assert(SCENERY_OPTIONS.some((o) => o.key === key), key);
+  for (const key of ['energy', 'boats']) assert(SCENERY_OPTIONS.some((o) => o.key === key), key);
   const s = createSettings(null);
-  assert(s.scenery.energy && s.scenery.boats && s.scenery.signs);
+  assert(s.scenery.energy && s.scenery.boats);
 });
 
 test('M19: a solar farm only has whole panels, all inside it', async () => {

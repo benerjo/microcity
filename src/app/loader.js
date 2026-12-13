@@ -112,6 +112,9 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     }
   }
 
+  /** Heading (radians) the car should face at the start, or null (along the road). */
+  let startHeading = null;
+
   /** Put the player's car on the nearest free road to the origin. */
   function trySpawnPlayer() {
     if (state.player) return;
@@ -122,7 +125,9 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     const spot = findRoadSpawn(state.world.list('roads'), 0, 0,
       (x, y, a) => !boxHitsGrid(obstacles, x, y, a, t.length / 2 + 0.3, t.width / 2 + 0.3));
     if (!spot) return;
-    state.player = createVehicle(v.type, spot.x, spot.y, spot.angle, t);
+    let angle = spot.angle;
+    if (startHeading !== null && !spot.oneway && Math.cos(startHeading - angle) < 0) angle += Math.PI;
+    state.player = createVehicle(v.type, spot.x, spot.y, angle, t);
     state.player.look = v.look;
     camera.snapTo(spot.x, spot.y, ui.viewH());
   }
@@ -147,8 +152,14 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     ui.streaming.hidden = true;
   }
 
-  async function startAt(lat, lon) {
+  /**
+   * Start a game at a place.
+   * @param {number} lat @param {number} lon
+   * @param {number | null} [heading] radians: the car faces this way (two-way roads)
+   */
+  async function startAt(lat, lon, heading = null) {
     const session = ++state.session;
+    startHeading = Number.isFinite(heading) ? heading : null;
     ui.hideMenu();
     ui.setStatus('Loading map…');
     teardown();

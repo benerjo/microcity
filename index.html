@@ -56,34 +56,8 @@
       <h1>MicroCity</h1>
       <p class="tagline">Street races on the real roads of Cyprus.</p>
       <p class="note" hidden></p>
-      <button id="continue" type="button" class="primary" hidden></button>
-      <div class="tabs" role="tablist">
-        <button type="button" role="tab" id="tab-races" aria-controls="panel-races" data-tab="races">Races</button>
-        <button type="button" role="tab" id="tab-roam" aria-controls="panel-roam" data-tab="roam">Free roam</button>
-      </div>
-      <div class="tab-races" id="panel-races" role="tabpanel" aria-labelledby="tab-races">
-        <div class="race-list"></div>
-        <p class="empty" hidden>No races on this map.</p>
-      </div>
-      <div class="tab-roam" id="panel-roam" role="tabpanel" aria-labelledby="tab-roam" hidden>
-        <h3 class="homes-title">Your garages</h3>
-        <div id="homes" class="places"></div>
-        <h3>Towns</h3>
-        <div id="places" class="places"></div>
-        <h3>Address</h3>
-        <form class="search">
-          <input id="address" type="search" placeholder="Search an address in Cyprus…" autocomplete="off" required>
-          <button type="submit">Drive</button>
-        </form>
-        <ul id="results"></ul>
-      </div>
-      <div class="keys"></div>
-      <div class="career-row"><span id="career"></span><button id="options" type="button">Options</button><button id="new-career" type="button"></button></div>
-    </div>
-    <div class="race-card" hidden></div>
-    <div class="legend" hidden>
-      <span><i></i>Tier 1</span><span><i class="t2"></i>Tier 2</span><span><i class="t3"></i>Tier 3</span>
-      <span><i class="new"></i>New</span><span><i class="podium"></i>Podium</span><span><i class="won"></i>Won</span>
+      <div class="menu-list" role="menu"></div>
+      <p id="career" class="career-line"></p>
     </div>
   </div>
 

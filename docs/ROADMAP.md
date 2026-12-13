@@ -29,38 +29,7 @@ Map data (world-designer census of the extract): 293 `shop=car`, 246
 road and already in the chunks (no format bump). `place=*` nodes (6 cities, 39 towns,
 465 villages) are not in the chunks: extract them into a region-level `towns.json`.
 
-## M20 — Homes and last stop  ← next
-- [ ] Start screen: one vertical keyboard list (Continue / Homes / Options / New
-      career) over the dimmed island map; Continue shows the place and the car (reads
-      Start on a first run); Homes opens a sub-list; New career asks Yes / No in place
-      (No focused). Remove the tabs, race list and card, legend, town buttons, address
-      search, extra key hints (`index.html`, `src/ui/menu.js`, `menu-map.js`,
-      `styles.css`)
-- [ ] Last stop saved (position, heading, car) every 10 s and on quit; a session that
-      ended racing or wanted resumes at the nearest home; after an arrest, at the
-      police station
-- [ ] Remove `src/ui/nominatim.js` (and its test, its wiring in `src/main.js`);
-      `?lat=&lon=`, `?race=` and `?fixture=` stay as debug / test URLs only
-- [ ] Remove the name signs (`src/render/signs-render.js`, its `signs` scenery option)
-- [ ] New career: intro card (the player has just arrived on the island with $1,000
-      in their pocket and their first car), the Limassol starter home (2 slots), an
-      old worn Aphra (0.95 wear) and $1,000
-- [ ] Fast travel (map `T`) only between owned homes, free, not racing or wanted;
-      travel to any explored place removed
-- [ ] Beginner economy: tier-1 prizes [2000, 1300, 900, 600, 400], no tier-1 entry
-      fee, a full wreck slows the car 30 %; done when 5 simulated tier-1 races at mixed
-      positions leave more money than at the start (today last place pays $350 and
-      the repair costs $760-1,140)
-- [ ] Police bug: on contact the police car aims at the player's speed + 3 km/h and
-      pushes it forever (up to 95 km/h), so the arrest never happens
-      (`src/ai/police.js:251`)
-- [ ] Quick fixes from the audit: gold medal times about 20 % faster than the best
-      rival (align them with the rival skills); `M` does nothing in the pause menu;
-      the controls screen is incomplete; trial runs write the real race records
-- [ ] `docs/GAME_DESIGN.md`: the discovery career replaces the free start and the
-      race list
-
-## M21 — Discovery and workshops
+## M21 — Discovery and workshops  ← next
 - [ ] `tools/region_garages.py` (like `region_stations.py`) writes `garages.json`:
       dealers (`shop=car`) and workshops (`shop=car_repair`, `shop=tyres`) thinned to
       one per 2 km in cities, one per brand per town, the north capped; each with id,

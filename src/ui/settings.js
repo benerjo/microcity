@@ -53,7 +53,6 @@ export const SCENERY_OPTIONS = [
   { key: 'powerLines', label: 'Power lines', ground: true, props: ['power_tower', 'power_pole'] },
   { key: 'energy', label: 'Substations and solar farms', ground: true },
   { key: 'boats', props: ['boat'], label: 'Boats' },
-  { key: 'signs', label: 'Name signs on shops, hotels and churches' },
   { key: 'heavyTraffic', label: 'Buses and trucks in the traffic' },
 ];
 

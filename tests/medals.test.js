@@ -19,6 +19,7 @@
  */
 import { test, assert, assertEqual, assertClose } from './runner.js';
 import { idealTime, medalTargets, medalFor, medalReward, MEDALS } from '../src/gameplay/medals.js';
+import { RIVAL_CONFIG } from '../src/ai/rivals.js';
 import { tuningOf, noUpgrades } from '../src/gameplay/cars.js';
 import { ECONOMY } from '../src/gameplay/economy.js';
 import { createCareer } from '../src/gameplay/career.js';
@@ -46,7 +47,7 @@ test('medals: targets per tier car, medal by time, rewards once per level', () =
   const targets = medalTargets({ tier: 1 }, corner, 1);
   assertEqual(targets.length, 3);
   assert(targets[0] < targets[1] && targets[1] < targets[2], 'gold < silver < bronze');
-  assertClose(targets[0] / MEDALS.factors[0], idealTime(corner, 1, car(ECONOMY.tierCar[1])), 0.1);
+  assertClose(targets[0] / MEDALS.factors[0], idealTime(corner, 1, car(ECONOMY.tierCar[1])) / RIVAL_CONFIG.tierSkill[1], 0.1);
   assertEqual(medalTargets({ tier: 3, tour: true }, corner, 1), null, 'no medals on a tour');
   assertEqual(medalFor(targets[0] - 1, targets), 1);
   assertEqual(medalFor(targets[1], targets), 2);

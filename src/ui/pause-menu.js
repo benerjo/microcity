@@ -30,7 +30,7 @@
  */
 import { SETTINGS_CONFIG, SCENERY_OPTIONS } from './settings.js';
 import { formatMoney } from '../gameplay/economy.js';
-import { REBINDABLE, rebind, keyLabel } from '../core/input.js';
+import { REBINDABLE, FIXED_KEYS, rebind, keyLabel } from '../core/input.js';
 
 const CREDITS = `Map data © OpenStreetMap contributors (ODbL), Cyprus extract by Geofabrik,
 address search by Nominatim. Cars, map and sound are drawn and synthesized in code
@@ -98,6 +98,12 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
       return render();
     }
     if (arrowKey(e)) return;
+    if (e.code === 'KeyM' && view === 'main' && onMap) {
+      e.preventDefault();
+      close();
+      onMap();
+      return;
+    }
     if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault();
       close();
@@ -192,13 +198,28 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
       row.append(label, button(`key-${action}`, keys, () => { waiting = action; note = ''; render(); }, waiting === action ? 'primary' : ''));
       return row;
     });
+    // The fixed keys, for reference (not rebindable).
+    const fixed = FIXED_KEYS.map(([action, name]) => {
+      const row = document.createElement('div');
+      row.className = 'row fixed';
+      const label = document.createElement('span');
+      label.textContent = name;
+      const keys = document.createElement('span');
+      keys.className = 'keys';
+      keys.textContent = (defaults[action] || []).map((c) => keyLabel(c, layout)).join(' / ');
+      row.append(label, keys);
+      return row;
+    });
     const help = document.createElement('p');
     help.className = 'credits';
     help.textContent = note || 'Press a button, then the new key. A key taken from another action swaps with it. '
-      + 'Enter, R, Backspace, M and Esc stay as they are.';
+      + 'The keys below the line stay as they are.';
+    const line = document.createElement('hr');
     el.replaceChildren(
       title,
       ...rows,
+      line,
+      ...fixed,
       button('reset-keys', 'Default keys', () => {
         Object.assign(bindings, defaults);
         settings.saveBindings(bindings, defaults);

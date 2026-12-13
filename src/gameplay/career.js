@@ -39,7 +39,7 @@ export function newCareer() {
   return {
     version: 1,
     money: ECONOMY.startMoney,
-    cars: [{ id: 1, model: starter.id, upgrades: noUpgrades(), damage: 0, garage: null }],
+    cars: [{ id: 1, model: starter.id, upgrades: noUpgrades(), damage: 0, garage: null, wear: CARS_CONFIG.starterWear }],
     nextCarId: 2,
     properties: starterProperties(),
     /** The starter garage was given (careers saved before it existed get it on load). */
@@ -47,8 +47,12 @@ export function newCareer() {
     /** race id -> best finishing position */
     bestPositions: {},
     earned: 0,
-    /** Where the player last drove: { region, lat, lon } (the menu's "Continue"), or null. */
+    /** The last stop (the menu's "Continue"): { region, lat, lon, heading, resume }, or
+     * null. resume 'home': the session ended racing or wanted, Continue starts at the
+     * nearest home instead. */
     lastPlace: null,
+    /** The arrival card was shown (a new career shows it before the first drive). */
+    introSeen: false,
     /** race id -> best medal (1 gold, 2 silver, 3 bronze); race id -> medal target times */
     medals: {},
     targets: {},
@@ -75,6 +79,7 @@ export function createCareer(storage = globalThis.localStorage || null, properti
         d.medals ??= {};
         d.targets ??= {};
         d.explored ??= {};
+        d.introSeen ??= true;
         return d;
       }
     } catch { /* new career */ }
@@ -120,11 +125,24 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       save();
       return { medal, reward };
     },
-    /** Where the player last drove ({ region, lat, lon }), or null. */
+    /** The last stop ({ region, lat, lon, heading, resume }), or null. */
     get lastPlace() { return data.lastPlace || null; },
-    /** Remember where the player drives (saved). @param {string} region @param {number} lat @param {number} lon */
-    setLastPlace(region, lat, lon) {
-      data.lastPlace = { region, lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6 };
+    /**
+     * Remember the last stop (saved).
+     * @param {string} region @param {number} lat @param {number} lon
+     * @param {number} [heading] radians @param {'here' | 'home'} [resume]
+     */
+    setLastPlace(region, lat, lon, heading = 0, resume = 'here') {
+      data.lastPlace = {
+        region, lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6,
+        heading: Math.round(heading * 1000) / 1000, resume,
+      };
+      save();
+    },
+    /** Has the arrival card been shown? */
+    get introSeen() { return !!data.introSeen; },
+    seeIntro() {
+      data.introSeen = true;
       save();
     },
     /** Explored chunks of a map (gameplay/explored.js text), '' when none. */

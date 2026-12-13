@@ -18,7 +18,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 import { test, assert, assertEqual } from './runner.js';
-import { raceState, raceCard, unlockText, unlocksText, featuredRace, firstFocus, nextRace, approxLength, tourShape } from '../src/gameplay/race-board.js';
+import { raceState, raceCard, unlockText, unlocksText, approxLength } from '../src/gameplay/race-board.js';
 import { prizeFor, entryFee } from '../src/gameplay/economy.js';
 import { rivalCount } from '../src/ai/rivals.js';
 
@@ -52,7 +52,7 @@ test('race board: unlock progress and what a podium counts toward', () => {
   assertEqual(unlocksText(races[0], races, ctx({ a: 1, b: 2 })), 'Tier 2 is open');
 });
 
-test('race board: card with length, prizes, rivals, best; first launch and first focus', () => {
+test('race board: card with length, prizes, rivals, best', () => {
   const card = raceCard(races[1], races, ctx({}, { b: { time: 95 } }));
   assertEqual(card.laps, 2);
   assertEqual(card.prizes.join(), [1, 2, 3].map((p) => prizeFor(races[1], p)).join());
@@ -61,22 +61,6 @@ test('race board: card with length, prizes, rivals, best; first launch and first
   assert(card.lengthM > 2 * 2000, `two laps of a ~2.5 km loop: ${card.lengthM}`);
   assertEqual(approxLength(races[3]), null, 'a tour stores only its start');
   assertEqual(raceCard(races[2], races, ctx()).locked, 'Podium 2 tier-1 races to unlock (0/2)');
-  const home = [35.17, 33.36];
-  assertEqual(featuredRace(races, ctx(), home).id, 'b', 'closest tier-1 start to the home');
-  assertEqual(featuredRace(races, ctx({ a: 4 }), home), null, 'not after the first race');
-  assertEqual(featuredRace(races, ctx(), [34.67, 33.04]).id, 'b', 'a closed-road race first, even farther away');
-  assertEqual(featuredRace(races.filter((r) => r.id !== 'b'), ctx(), home).id, 'a', 'else a street race');
-  assertEqual(firstFocus(races, ctx({ a: 4 }), null).id, 'b', 'first open race not raced yet');
-});
-
-test('race board: after a race the menu focuses the next open race not won yet', () => {
-  const c = ctx({ a: 1 });
-  assertEqual(nextRace(races, c, races[0]).id, 'b', 'the next new race');
-  assertEqual(nextRace(races, ctx({ a: 1, b: 1 }), races[1]).id, 'c', 'a race of the tier just opened');
-  const t1 = races.filter((r) => r.tier === 1);
-  assertEqual(nextRace(t1, ctx({ a: 1, b: 1 }), t1[1]).id, 'b', 'every open race won: stay');
-  assertEqual(nextRace(t1, ctx({ a: 2, b: 1 }), t1[1]).id, 'a', 'wraps to a race not won');
-  assertEqual(nextRace(races, c, null).id, 'b', 'nothing raced: the first focus');
 });
 
 test('race board: more rivals in later tiers, unless the race sets its own count', () => {
@@ -84,11 +68,4 @@ test('race board: more rivals in later tiers, unless the race sets its own count
   assertEqual(rivalCount({ tier: 2 }), 4);
   assertEqual(rivalCount({ tier: 3, rivals: 2 }), 2);
   assertEqual(raceCard(races[2], races, ctx()).rivals.length, 4);
-});
-
-test('race board: a tour shape decodes its delta-coded route, one point in n and the last', () => {
-  const shape = tourShape({ p: [34000000, 33000000, 10, 20, 10, 20, 10, 20] }, 2);
-  assertEqual(shape.points.length, 3);
-  assertEqual(shape.points[2][0], 34.00003);
-  assertEqual(shape.points[1][1], 33.00004);
 });

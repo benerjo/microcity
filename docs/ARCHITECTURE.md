@@ -32,38 +32,28 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
 ## App (`src/main.js`, `src/app/`)
 
 - `main.js`: URL params, `CONFIG`, the shared `state` object, every module created and
-  wired, the pause menu callbacks, boot. `app/start-menu.js`: the start menu's content
-  (race board with the career's medals, fees and prizes, featured and focused race,
-  career line; `routeOf` for the menu map). `app/debug-hooks.js`: `window.__game`.
+  wired, the pause menu callbacks, boot. `app/start-menu.js`: the start screen's
+  content (Continue's place and car, the homes, the career line, the arrival card due).
+  `app/debug-hooks.js`: `window.__game`.
 - `app/loader.js`: the map source (static region or fixture); `startAt(lat, lon)` drops
   the previous game and builds a new one (world, streamer, parser, race session, fleet,
   street life; the player's car once the start chunk is in); `updateStreaming`;
   `replaceCar` (career car changed: retune in place or a new vehicle); `stop()` back to
   the start menu (the career is kept, `lat`/`lon`/`race` leave the URL).
-- Start menu: `ui/menu.js` (DOM: "Continue" (secondary button), the Races and Free
-  roam tabs with ARIA roles, a key hint per tab, a legend of the pins; the races open
-  to the player grouped by town (the island tour first); locked races are not shown,
-  one line under the list says what opens the next tier); keys Up / Down / W / S, Enter starts, Left / Right / R / F tabs, C
-  continues, Z island view) over `ui/menu-map.js` (canvas: land, coast and main roads
-  drawn by `render/map-render.js`; island view: one pill per town (`drawTownPill`: name
-  and a dot per race) instead of its label; a focused race zooms the view (animated
-  0.25 s) onto its town and route, at least 2.5 km across, and the town's races are
-  pins (`drawRacePin`, radius following the zoom: tier color, gold ring won, silver
-  podium, white dot new, hollow grey ring locked, medal badge, yellow focus ring) laid
-  out in list order (`world-map.js groupByTown`, `spreadPins`); hover highlights) and
-  `ui/race-card.js` (the card: prizes in columns, first-win bonus, home town, best,
-  medal times, rivals folding away below 1200 px where the card moves bottom right,
-  sticky Start button, neutral when locked; its route preview). The data comes from `gameplay/race-board.js` (pure): a race's
-  state (`locked` above the open tier, `new`, `raced`, `podium`, `won`), what unlocks it
-  ("Podium 2 tier-1 races to unlock (1/2)"), what a podium there counts toward, its card
-  (approximate length: waypoints in straight lines × 1.3, laps; rivals; fee; prizes 1st–3rd;
-  best time and position), the featured race of a first launch (the tier-1 race nearest
-  the starter garage, "Start here") and the first focus (featured, else the first open
-  race never driven). A race from the menu is queued (`raceControls.queue`): the game
-  starts on its marker and enters it. Route shapes: the waypoints, or a tour's
-  pre-computed route (`tours/<id>.json`, one point in 8). "Continue" starts at the
-  career's `lastPlace` on this map (saved by `ui/career-controls.js` every 150 m driven),
-  else at the garage bought last.
+- Start screen: `ui/menu.js` (DOM: one vertical list, views `main` (Continue / Homes /
+  Options / New career), `homes`, `confirm` (Yes / No in place, No focused) and
+  `intro` (the arrival card of a new career, `career.introSeen`); Up / Down / W / S
+  move, Enter picks, Esc goes back) over `ui/menu-map.js` (canvas dimmed by the CSS:
+  land, coast, main roads, towns and the player's homes, fitted to the free space).
+  `app/start-menu.js` gives it Continue's place and car ("near Limassol · Hatchback"),
+  the homes and the career line. Continue starts at the career's `lastPlace`
+  `{ region, lat, lon, heading, resume }`, saved by `ui/career-controls.js` every 10 s,
+  on quit, on "Next race" and when the page closes (`saveStop`): `resume: 'home'` when
+  the session was racing or wanted, then Continue starts at the home nearest to it;
+  after an arrest the tow saves the station with `'here'`. `loader.startAt(lat, lon,
+  heading)` turns the car to the saved heading on a two-way road. The race board's
+  pure rules (`gameplay/race-board.js`: race state, what unlocks it, its card) serve
+  the HUD and the results.
 - `app/frame.js`: the loop's `update(dt)` (pause key, driving, career, traffic toggle,
   mute, free camera, streaming, obstacle budget; nothing while the garage or the pause
   menu is open) and `render(alpha, frameDt)`, plus `hideHud()` for the start menu.
@@ -99,8 +89,9 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   marked by `career-controls.markSeen` from the render's visible rect every 0.5 s and
   saved in the career (`explored[map]`, runs per chunk row "iy:ix0-ix1,ix2;..."). The
   map draws a fog over the rest (the view minus the explored rectangles, merged per
-  row, even-odd). T travels to the marker (or the crosshair) when it is explored,
-  after an Enter confirm; not while racing or wanted (`travelRefusal`).
+  row, even-odd). Fast travel: T goes to the player's home within 400 m of the marker
+  (or the crosshair; `careerControls.homeNear`), free, after an Enter confirm; not
+  while racing or wanted (`travelRefusal`).
   `loader.travel(lat, lon)` keeps the session: it pins the target's chunks, lands the
   car on the nearest free road within 250 m (`findRoadSpawn`), clears the cars around,
   snaps the camera and unpins.
@@ -393,8 +384,8 @@ including default road widths per `highway` value.
   `trackProgress` (the player's `lapDist` / `dist` on the route each step, searched
   between the last and the next checkpoint with `nearestOnRoute`).
 - `ui/race-controls.js` (keys, events → HUD, drawing calls, result buttons and the pause
-  menu's restart / leave; "Next race" calls `onMenu`: back to the start menu with the
-  next open race not won focused, `race-board.js nextRace`), `ui/race-hud.js` (banner
+  menu's restart / leave; "Next race" calls `onMenu`: the last stop saved, back to the
+  start screen), `ui/race-hud.js` (banner
   with the countdown in a dark disc, prompt, race keys for the first 6 s, results card:
   the position as the headline, time, prize, medal, career progress, [Next race]
   [Race again] [Free drive] buttons that never take the focus),
@@ -701,8 +692,8 @@ including default road widths per `highway` value.
     left): a wash that swells (5 s) and two broken foam lines drifting along the shore.
   - Scenery options (pause menu > Scenery, `SCENERY_OPTIONS` in ui/settings.js, all on
     by default, each saved): street detail, parked cars, café terraces, trees in the
-    wind, pigeons, surf, roof detail, power lines, substations and solar farms, boats,
-    name signs. A modest computer turns some off.
+    wind, pigeons, surf, roof detail, power lines, substations and solar farms, boats.
+    A modest computer turns some off.
     Street detail, power line shadows and energy are baked in the ground tiles (main.js clears
     the tiles when they change); parked cars and pylons off are props never made
     (`props.exclude(classes)`, from drive-step.js); the others are skipped in frame.js.
@@ -722,15 +713,12 @@ including default road widths per `highway` value.
     both sides of the piers within 60 m of a marina, stern to the pier, 80 % taken,
     only where bow and stern are on sea or water; sail / motor / yacht / dinghy sizes,
     seeded by the pier. Central Limassol Marina: 28 boats.
-    `render/signs-render.js` (frame, option `signs`, over the roofs): a plate with the
-    name on named buildings that have a `use` (shops, hotels, churches, police...), 8 m
-    across or more, shrunk to fit, from 5 px/m of zoom.
   - M19b, day and night, markets, kerb parking.
     `gameplay/daylight.js` (pure): the game clock (`state.clock`, created in main.js,
     `?hour=` sets its start, else 10:00), stepped by frame.js while driving: 24 game
     hours in 24 real minutes; darkness 0 by day to 0.66 at night, smoothstep through
     a 1.25 h dusk (from 18:30) and dawn (to 06:15); lights on from 0.12.
-    `render/night-render.js` (frame, option `dayNight`, after the signs, before the
+    `render/night-render.js` (frame, option `dayNight`, after the street furniture, before the
     birds over the roofs): a veil on an offscreen canvas the screen's size, with
     radial holes under the lamp heads and ahead of every car (`fleet.all`), drawn
     over the world; then additive glows (lamps, headlights, tail lights, the police's

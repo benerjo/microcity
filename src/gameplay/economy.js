@@ -25,9 +25,9 @@ import { modelOf, CARS_CONFIG } from './cars.js';
 
 export const ECONOMY = {
   /** Money at the start of a new career. */
-  startMoney: 2500,
+  startMoney: 1000,
   /** Prize by finishing position (1st, 2nd...) for a tier-1 race; none past the list. */
-  prizes: [1800, 1100, 600, 350, 200],
+  prizes: [2000, 1300, 900, 600, 400],
   /** Prize and fee multipliers per tier (index = tier). */
   tierFactor: [0, 1, 2.4, 5],
   /** Entry fee per tier (index = tier). */

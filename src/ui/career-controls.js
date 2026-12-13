@@ -36,8 +36,10 @@ export const CAREER_UI = {
   markerMaxSpeed: 9,
   /** Damage is saved at most this often while driving (seconds). */
   saveEveryS: 5,
-  /** The last place driven ("Continue" in the start menu) is saved after moving this far (m). */
-  placeEveryM: 150,
+  /** The last stop ("Continue" in the start menu) is saved this often (s), and on quit. */
+  stopEveryS: 10,
+  /** Fast travel: a home within this distance of the crosshair or marker (m). */
+  homePickM: 400,
   /** A money change shows under the minimap ("+$1,200") for this long (seconds). */
   moneyToastS: 2.5,
 };
@@ -54,8 +56,9 @@ export function createCareerControls({ career, properties, races, input, flash, 
   /** Property markers in world meters (set for each game session). */
   let markers = [];
   let projection = null;
-  /** Where the last place was saved (world meters), or null. */
-  let placeAt = null;
+  /** Time to the next save of the last stop (s); what it saves (set every step). */
+  let stopIn = 0;
+  const stop = { car: null, session: null, wanted: false };
   let lastRace = null;
   let lastResult = null;
   let dirty = false;
@@ -66,7 +69,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
   let explored = createExplored(career.exploredOf(region));
   let markIn = 0;
   const garage = createGarage({ el: garageEl, career, onCarChanged, onClose: () => {} });
-  window.addEventListener('pagehide', () => career.flush());
+  window.addEventListener('pagehide', () => { controls.saveStop(); career.flush(); });
 
   function markerAt(car) {
     if (!car || Math.abs(car.speed) > CAREER_UI.markerMaxSpeed) return null;
@@ -106,28 +109,47 @@ export function createCareerControls({ career, properties, races, input, flash, 
     }
   }
 
-  return {
+  const controls = {
     get paused() { return garage.open; },
 
     /** Place the property markers for a game session. @param {{ toWorld: (lat: number, lon: number) => { x: number, y: number } }} projection */
     setProjection(p) {
       projection = p;
-      placeAt = null;
+      stopIn = CAREER_UI.stopEveryS;
+      stop.car = null;
       explored = createExplored(career.exploredOf(region));
       markers = properties.map((q) => ({ p: q, ...p.toWorld(q.lat, q.lon) }));
     },
 
     /**
-     * Where "Continue" starts: the last place driven on this map, else the garage bought
-     * last (the starter one on a new career).
-     * @returns {{ lat: number, lon: number, label: string } | null}
+     * Where "Continue" starts: the last stop on this map (a session that ended racing or
+     * wanted: the home nearest to it), else the home bought last (the starter one).
+     * @returns {{ lat: number, lon: number, heading?: number, label: string, home?: boolean } | null}
      */
     continueAt() {
       const last = career.lastPlace;
-      if (last && last.region === region) return { lat: last.lat, lon: last.lon, label: 'where you left off' };
-      const owned = career.properties.map((id) => properties.find((p) => p.id === id)).filter(Boolean);
-      const home = owned[owned.length - 1];
-      return home ? { lat: home.lat, lon: home.lon, label: home.name } : null;
+      const owned = career.properties.map((id) => properties.find((p) => p.id === id)).filter((p) => p && p.region === region);
+      if (last && last.region === region && last.resume !== 'home') {
+        return { lat: last.lat, lon: last.lon, heading: last.heading, label: '' };
+      }
+      const near = (p) => (last && last.region === region ? Math.hypot(p.lat - last.lat, (p.lon - last.lon) * Math.cos((p.lat * Math.PI) / 180)) : 0);
+      const home = last && last.region === region
+        ? owned.reduce((a, b) => (near(b) < near(a) ? b : a), owned[0])
+        : owned[owned.length - 1];
+      return home ? { lat: home.lat, lon: home.lon, label: home.name, home: true } : null;
+    },
+
+    /**
+     * Save the last stop now (quit, page closed, after an arrest): where the car is and
+     * which way it faces; racing or wanted, Continue will start at the nearest home.
+     * @param {'here' | 'home'} [resume] force it (after an arrest: 'here', the station)
+     */
+    saveStop(resume = undefined) {
+      const car = stop.car;
+      if (!car || !projection) return;
+      const g = projection.toGeo(car.x, car.y);
+      const racing = stop.session?.mode === 'racing';
+      career.setLastPlace(region, g.lat, g.lon, car.angle, resume || (racing || stop.wanted ? 'home' : 'here'));
     },
 
     /** The car the player drives: its vehicle type, its look and its own tuning. */
@@ -180,13 +202,16 @@ export function createCareerControls({ career, properties, races, input, flash, 
     /**
      * Every simulation step, after the car moved.
      * @param {any} session race session @param {any} car @param {number} impact strongest impact (m/s)
+     * @param {boolean} [wanted] the police want the player (Continue then starts at a home)
      */
-    update(session, car, dt, impact) {
+    update(session, car, dt, impact, wanted = false) {
       settleRace(session);
-      if (car && projection && (!placeAt || Math.hypot(car.x - placeAt.x, car.y - placeAt.y) > CAREER_UI.placeEveryM)) {
-        placeAt = { x: car.x, y: car.y };
-        const g = projection.toGeo(car.x, car.y);
-        career.setLastPlace(region, g.lat, g.lon);
+      stop.car = car;
+      stop.session = session;
+      stop.wanted = wanted;
+      if (car && (stopIn -= dt) <= 0) {
+        stopIn = CAREER_UI.stopEveryS;
+        this.saveStop();
       }
       if (car && impact > 0 && career.damage(impact)) {
         onCarChanged('tuning');
@@ -252,6 +277,22 @@ export function createCareerControls({ career, properties, races, input, flash, 
         + (short ? '' : ' — <b>Enter</b> to buy');
     },
 
+    /**
+     * The player's home within CAREER_UI.homePickM of a place (fast travel), or null.
+     * @param {number} lat @param {number} lon
+     */
+    homeNear(lat, lon) {
+      const kx = Math.cos((lat * Math.PI) / 180);
+      let best = null;
+      let bestD = CAREER_UI.homePickM;
+      for (const p of properties) {
+        if (!career.owns(p.id)) continue;
+        const d = Math.hypot((p.lon - lon) * kx, p.lat - lat) * 111320;
+        if (d < bestD) { bestD = d; best = { lat: p.lat, lon: p.lon, label: p.name }; }
+      }
+      return best;
+    },
+
     /** Owned properties, as start menu places ("start from there"). */
     homes() {
       return properties.filter((p) => career.owns(p.id)).map((p) => ({ label: p.name, lat: p.lat, lon: p.lon }));
@@ -297,4 +338,5 @@ export function createCareerControls({ career, properties, races, input, flash, 
       flash(`${delta > 0 ? '+' : '−'}${formatMoney(Math.abs(delta))}`, CAREER_UI.moneyToastS, delta > 0 ? 'good' : 'bad');
     },
   };
+  return controls;
 }

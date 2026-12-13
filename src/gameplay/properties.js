@@ -32,7 +32,7 @@
 
 /** @type {Property[]} */
 export const PROPERTIES = [
-  { id: 'limassol-starter', region: 'cyprus', town: 'Limassol', name: 'Starter lock-up', lat: 34.67198, lon: 33.04062, price: 0, capacity: 1, starter: true },
+  { id: 'limassol-starter', region: 'cyprus', town: 'Limassol', name: 'Starter home', lat: 34.67198, lon: 33.04062, price: 0, capacity: 2, starter: true },
   // Cheapest where the tier-1 races are (a home town: half fees, more prize money).
   { id: 'larnaca-garage', region: 'cyprus', town: 'Larnaca', name: 'Stasinou garage', lat: 34.91700, lon: 33.63592, price: 8000, capacity: 2 },
   { id: 'paphos-workshop', region: 'cyprus', town: 'Paphos', name: 'Workshop', lat: 34.75697, lon: 32.41306, price: 10000, capacity: 2 },

@@ -181,10 +181,12 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
     const chasing = agent.mode === 'chase';
     const d = Math.hypot(player.x - car.x, player.y - car.y);
     if (chasing && agent.sees && d < config.directM) {
-      // Close and in sight: straight at the player (ram), matching speed when alongside.
+      // Close and in sight: straight at the player (ram). In contact, slower than the
+      // player: a police car never pushes it along (the player could then never stop
+      // and be arrested); one ahead brakes it, one behind falls back to ram again.
       const tx = player.x + player.vx * config.ramLeadS, ty = player.y + player.vy * config.ramLeadS;
       const ps = Math.abs(player.speed);
-      driveTowards(car, tx, ty, d < 12 ? ps + 3 : Math.max(ps + 8, 14));
+      driveTowards(car, tx, ty, d < config.contactM ? Math.max(0, ps - config.contactSlowMS) : Math.max(ps + 8, 14));
       agent.replan = 0;
     } else {
       agent.replan -= dt;

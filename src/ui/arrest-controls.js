@@ -100,6 +100,8 @@ export function createArrestControls({ el, state, loader, careerControls, career
   /** The car is where it will be released: the police clear, the race card says where. */
   function afterTow() {
     state.life?.release(config.graceS);
+    // Continue starts at the station, not at a home (the arrest is settled).
+    careerControls.saveStop('here');
     const r = state.races?.active?.result;
     if (r?.busted) r.releasedAt = arrest.place;
   }

@@ -3,6 +3,38 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M20 — Homes and last stop (2026-12-13)
+
+- Start screen: one vertical keyboard list over the dimmed island map (Continue with
+  the place and the car, "Start" on a first run; Homes, a sub-list; Options; New career
+  with Yes / No in place, No focused). The tabs, race list, race card, legend, town
+  buttons, address search and key hints are gone (`ui/menu.js`, `ui/menu-map.js`,
+  `app/start-menu.js`); `ui/race-card.js`, `render/map-pins.js` and the menu-only
+  helpers of race-board.js and world-map.js removed.
+- Last stop (place, heading, car) saved every 10 s, on quit, on "Next race" and when
+  the page closes; a session that ended racing or wanted continues at the nearest
+  home, after an arrest at the police station. The start no longer writes `lat`/`lon`
+  into the URL: a reload comes back to the start screen.
+- Nominatim address search removed (`ui/nominatim.js` and its test); the name signs
+  removed (`render/signs-render.js`, the `signs` scenery option).
+- New career: the arrival card ("just arrived on Cyprus with $1,000 in your pocket and
+  your first car"), the Limassol starter home now holds two cars, the starter car is
+  worn (per-car `wear` 0.95: top speed and acceleration), $1,000 to start.
+- Fast travel (map `T`) only to the player's homes (within 400 m of the marker or the
+  crosshair), free, not racing or wanted.
+- Beginner economy: tier-1 prizes $2,000 / $1,300 / $900 / $600 / $400, no tier-1
+  entry fee, a full wreck slows the car 30 %. Test: five tier-1 races at mixed
+  positions, the car half wrecked and repaired after each, leave more money than at
+  the start (also with 5th, 5th, 4th, 5th, 4th).
+- Police: in contact (12 m) a chasing car aims 2 m/s below the player's speed instead
+  of 3 km/h above it, so it no longer pushes the player along forever. Fixture: the
+  player stopped with two stars is arrested after 28 s, never pushed past 3.8 m/s.
+- Gold medal times about the best rival's: factors 1.3 / 1.42 / 1.58 of the ideal
+  time (was 1.1 / 1.2 / 1.35), divided by the tier's rival skill.
+- `M` opens the map from the pause menu; the controls screen also lists the fixed keys
+  (Enter, restart, leave, map, tow, zoom, pause); fixture runs keep their race records
+  in memory (they wrote the real ones).
+
 ## M19g — Tech debt: garbage, long files, chunk packs (2026-12-13)
 
 - Studio review written into the roadmap (M20–M26, director decisions).

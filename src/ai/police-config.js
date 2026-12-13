@@ -42,6 +42,10 @@ export const POLICE_CONFIG = {
   /** Close and in sight: drive straight at the player, aiming this far ahead (s). */
   directM: 45,
   ramLeadS: 0.5,
+  /** Closer than this (m, centre to centre) a chasing car is in contact: it aims below
+   * the player's speed by contactSlowMS (m/s) instead of pushing it. */
+  contactM: 12,
+  contactSlowMS: 2,
   replanS: 1,
   /** Busted: player slower than bustSpeed within bustM of a police car for bustS. */
   bustM: 7,

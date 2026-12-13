@@ -23,7 +23,6 @@ import './chunks.test.js';
 import './classify.test.js';
 import './parser.test.js';
 import './world.test.js';
-import './nominatim.test.js';
 import './camera.test.js';
 import './input.test.js';
 import './vehicle.test.js';

@@ -39,7 +39,6 @@ import { drawChunkGrid, drawDebugText, drawCollisionDebug, debugLines } from '..
 import { drawWaypointArrow } from '../render/map-render.js';
 import { drawBoats } from '../render/boats-render.js';
 import { cachedBoats } from '../world/boats.js';
-import { drawSigns } from '../render/signs-render.js';
 import { createNight } from '../render/night-render.js';
 
 const NO_CARS = [];
@@ -126,7 +125,7 @@ export function createFrame(deps) {
           props: state.props, birds: settings.scenery.birds ? state.birds : null, scenery: settings.scenery, raceControls, world: state.world, effects, audio,
           locked: arrestControls.locked, onBusted });
         if (impact > 0) state.lastImpact = impact;
-        careerControls.update(state.races, state.player, dt, impact);
+        careerControls.update(state.races, state.player, dt, impact, (state.life?.wanted.stars || 0) > 0);
         roadInfo.update(state.world.list('roads'), state.player, dt);
         toWaypoint = waypoint.from(state.projection, state.player);
         if (toWaypoint?.arrived) raceControls.flash(`Arrived${toWaypoint.label ? `: ${toWaypoint.label}` : ''}`, 2);
@@ -204,7 +203,7 @@ export function createFrame(deps) {
       }
     }
     if (state.props?.moving.length) drawProps(ctx, state.props.moving, alpha, rect, true);
-    // Lamp posts, signs and traffic lights stand taller than the cars.
+    // Lamp posts and traffic lights stand taller than the cars.
     // Street lamps lit at night only (always off when the day-night cycle is switched off).
     if (state.props) drawFurniture(ctx, state.props.list, rect, now, !!(sc.dayNight && state.clock?.lightsOn));
     effects.drawParticles(ctx);
@@ -223,7 +222,6 @@ export function createFrame(deps) {
       // Cables over the roofs; those of a fallen pole down to its top.
       drawPower(ctx, state.world.list('lines'), rect, camera.x, camera.y, fallenPoles.size ? fallenPoles : null);
     }
-    if (sc.signs) drawSigns(ctx, state.world.list('buildings'), rect, camera.zoom);
     if (sc.dayNight && state.clock) {
       const clock = state.clock;
       lampHeads.length = 0;

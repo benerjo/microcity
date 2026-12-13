@@ -18,7 +18,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 import { test, assert, assertEqual, assertClose } from './runner.js';
-import { decodeOverview, landRects, createMapView, pickPoi, bearingTo, createWaypoint, spreadPins, groupByTown, WORLD_MAP_CONFIG } from '../src/gameplay/world-map.js';
+import { decodeOverview, landRects, createMapView, pickPoi, bearingTo, createWaypoint, WORLD_MAP_CONFIG } from '../src/gameplay/world-map.js';
 import { createProjection } from '../src/geo/projection.js';
 
 const projection = createProjection({ lat: 35, lon: 33 });
@@ -87,22 +87,4 @@ test('world map: waypoint bearing as the crow flies, cleared on arrival', () => 
   const near = wp.from(projection, { x: 290, y: 395 });
   assert(near.arrived, 'within 25 m');
   assertEqual(wp.target, null, 'cleared');
-});
-
-test('world map: pins of one town side by side, a lone pin stays put', () => {
-  const pins = spreadPins([{ sx: 100, sy: 50 }, { sx: 104, sy: 52 }, { sx: 400, sy: 300 }], 20);
-  assertClose(pins[0].px, 92, 1e-9);
-  assertClose(pins[1].px, 112, 1e-9);
-  assertClose(pins[0].py, 51, 1e-9);
-  assertEqual(pins[2].px, 400);
-  assertEqual(pins[2].py, 300);
-});
-
-test('world map: pins keep their order in a row; grouped by town, tours alone', () => {
-  const row = spreadPins([{ sx: 110, sy: 50 }, { sx: 100, sy: 50 }], 20);
-  assert(row[0].px < row[1].px, 'list order, not screen order');
-  const pins = [{ def: { town: 'A' } }, { def: { town: 'B' } }, { def: { town: 'A' } }, { def: { town: 'Cyprus', tour: true } }];
-  const g = groupByTown(pins);
-  assertEqual(g.map((x) => `${x.town}:${x.pins.length}`).join(), 'A:2,B:1,:1');
-  assertEqual(g[0].pins[1], pins[2]);
 });

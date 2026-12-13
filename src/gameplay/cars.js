@@ -70,6 +70,8 @@ export const UPGRADES = {
 export const CARS_CONFIG = {
   /** The car of a new career. */
   starterModel: 'hatch',
+  /** ...an old one: top speed and acceleration × this (a tired engine). */
+  starterWear: 0.95,
   upgradeMax: 3,
   /** Cost of upgrade level 1, 2, 3 as a share of the model price, plus a floor. */
   upgradeShare: [0.1, 0.2, 0.35],
@@ -80,7 +82,7 @@ export const CARS_CONFIG = {
   damageFromMS: 4,
   damagePerMS: 0.008,
   /** Fully damaged: top speed and acceleration lose this share. */
-  damageSlowdown: 0.25,
+  damageSlowdown: 0.3,
   /** Full repair: this share of the model price (a fully wrecked hatchback: $800). */
   repairShare: 0.2,
   repairMin: 0,
@@ -114,7 +116,7 @@ export function tuningOf(car) {
       if (field !== 'name') t[field] *= 1 + per * level;
     }
   }
-  const wear = modelOf(car.model).wear || 1;
+  const wear = car.wear || modelOf(car.model).wear || 1;
   t.maxSpeed *= wear;
   t.accel *= wear;
   const slow = 1 - CARS_CONFIG.damageSlowdown * Math.min(1, Math.max(0, car.damage));

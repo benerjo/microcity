@@ -58,6 +58,18 @@ export const REBINDABLE = {
   recover: 'Back on the road',
 };
 
+/** The fixed keys, listed under the rebindable ones on the controls screen. */
+export const FIXED_KEYS = [
+  ['enter', 'Enter a race, a garage, a dealer'],
+  ['restart', 'Restart the race'],
+  ['leave', 'Leave the race'],
+  ['map', 'Map'],
+  ['tow', 'Accept the tow'],
+  ['zoomIn', 'Zoom in'],
+  ['zoomOut', 'Zoom out'],
+  ['pause', 'Pause menu'],
+];
+
 /**
  * Bindings with `code` as the first key of `action`. A key used by another action moves
  * here; if that leaves the other action without a key, it gets this action's old first

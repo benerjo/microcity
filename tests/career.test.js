@@ -213,7 +213,7 @@ test('career: every career owns the starter garage, old saves get it on load', (
   store.setItem(CAREER_KEY, JSON.stringify(old));
   const c = createCareer(store);
   assertEqual(c.properties.join(), 'kyrenia-garage,limassol-starter');
-  assertEqual(c.space('limassol-starter'), 1, 'room for a second car');
+  assertEqual(c.space('limassol-starter'), 2, 'room for two more cars');
 });
 
 test('career: the last place driven is saved for "Continue"', () => {
@@ -261,4 +261,28 @@ test('cars: the ladder: each step faster and dearer than the one before; the sta
   }
   assert(modelOf('van').price < modelOf('hatch').price, 'the van is the cheap one');
   assertEqual(newCareer().cars[0].model, 'hatch');
+});
+
+test('career: five tier-1 races at mixed positions leave more money than at the start', () => {
+  const def = { id: 'sim', tier: 1, town: 'Nowhere', region: 'test' };
+  for (const positions of [[4, 2, 5, 3, 1], [5, 5, 4, 5, 4]]) {
+    const c = createCareer(null);
+    const start = c.money;
+    assertEqual(start, 1000, 'a new career has $1,000');
+    assertEqual(c.feeFor(def), 0, 'no tier-1 entry fee');
+    for (const p of positions) {
+      c.finishRace(def, p);
+      c.current.damage = 0.5; // half wrecked every race
+      c.repair();
+    }
+    assert(c.money > start, `${positions}: ${c.money} > ${start}`);
+  }
+});
+
+test('career: the starter car is an old worn one, the starter home holds two cars', () => {
+  const c = createCareer(null);
+  assertEqual(c.current.wear, CARS_CONFIG.starterWear);
+  const fresh = tuningOf({ model: c.current.model, upgrades: noUpgrades(), damage: 0 });
+  assertClose(c.tuning().maxSpeed, fresh.maxSpeed * CARS_CONFIG.starterWear, 1e-9);
+  assertEqual(PROPERTIES.find((p) => p.starter).capacity, 2);
 });

@@ -20,7 +20,8 @@ island to garage your collection.
 
 ## Core loop
 
-Pick a race in a town → drive the route through checkpoints against the clock and against
+Drive around the island and discover its races, homes and garages → enter a race at
+its start flag → drive the route through checkpoints against the clock and against
 rivals, dodging pedestrians and police (the wanted level rises with reckless driving) →
 escape or get busted → earn prize money by finishing position → buy or upgrade cars, buy properties for
 garages → unlock harder races elsewhere on the island.
@@ -28,11 +29,19 @@ garages → unlock harder races elsewhere on the island.
 ## Features
 
 ### Start
-- Main menu with the race list (title, mode, type, best time; picking one starts the game
-  on its start marker, Enter launches it), quick-start towns (Nicosia, Limassol, Larnaca,
-  Paphos, Famagusta, Kyrenia) and an address search box (Nominatim, bounded to the island).
+- A discovery career: the player has just arrived on the island with $1,000 and their
+  first car, an old worn hatchback (top speed and acceleration × 0.95), and a home in
+  Limassol with room for two cars. A new career shows this arrival card once.
+- Start screen: one vertical keyboard list over the dimmed island map: Continue (the
+  place and the car; "Start" on a first run), Homes (start at one of them), Options,
+  New career (Yes / No in place, No focused). No race list, no town buttons, no address
+  search: the races are found by driving.
+- The last stop (place, heading, car) is saved every 10 s and on quit; Continue starts
+  there. A session that ended racing or wanted starts at the nearest home instead; after
+  an arrest, at the police station. `?lat=&lon=`, `?race=` and `?fixture=` stay as debug
+  and test URLs.
 - The first chunks load in ~0.1 s; later chunks stream invisibly.
-- Free roam between races: drive to a race start marker to enter it.
+- Between races the player drives freely: a race starts at its start flag.
 
 ### Map
 - Roads drawn with width from OSM tags (`highway`, `lanes`, `width`), lane markings on major
@@ -47,7 +56,7 @@ garages → unlock harder races elsewhere on the island.
   café terraces with umbrellas in front of cafés and restaurants, car parks full of
   parked cars (a car can shove them), pigeons that take off when a car comes by, surf
   along the coast, boats moored in the marinas, substations and solar farms, police
-  cars in front of the police stations, name signs on shops, hotels and churches.
+  cars in front of the police stations.
 - Every part of that life can be turned on or off in the pause menu (Scenery): all on
   by default; a modest computer still runs the game, with a quieter world.
 - Buildings look like what OSM says they are: red tiled roofs on houses, domes on
@@ -88,9 +97,9 @@ garages → unlock harder races elsewhere on the island.
   interest): in the game an arrow around the car points at it as the crow flies, with
   the distance, and the minimap shows it. No GPS route: finding the roads is the game.
   Reached within 25 m, it clears itself.
-- Places never seen are under a fog. `T` travels to the marker (or the crosshair) if
-  that place has been explored: the car lands on the nearest road there. Free, but not
-  during a race nor with the police after you.
+- Places never seen are under a fog. Fast travel (`T`) goes only to the player's homes
+  (the marker or the crosshair on one): free, but not during a race nor with the police
+  after you.
 
 ### Races
 - Routes are generated on the OSM road graph (A* between waypoints), so every race follows
@@ -148,8 +157,10 @@ garages → unlock harder races elsewhere on the island.
   the police cannot bust the player in the 5 s after crossing the line.
 
 ### Career and economy
-- Prize money by finishing position; entry fees for harder races. Races come in three
-  tiers: a tier opens after podiums in the tier below.
+- Prize money by finishing position; entry fees for harder races (none in tier 1).
+  Races come in three tiers: a tier opens after podiums in the tier below. Tier-1 prizes
+  $2,000 / $1,300 / $900 / $600 / $400: five tier-1 races at mixed positions, repairs
+  paid, always leave the player richer. Gold medal times are about the best rival's.
 - **Cars**: buy new cars, each with its own tuning; sell them. Eight invented car
   makers (`docs/CARS.md`, accepted 2026-12-13), each with a story, a customer segment,
   a price band, its own dealers and a design language recognisable from above (lamp
@@ -167,8 +178,8 @@ garages → unlock harder races elsewhere on the island.
   collection and more starting points.
 - Damage costs money to repair (a share of the car's price; whatever the money pays for
   when short), at a garage or, 50% dearer, by the roadside from the pause menu; fines
-  when busted. Every career owns a free one-car lock-up in Limassol, next to the first
-  race: no career can get stuck with a wrecked car and no garage.
+  when busted. A full wreck slows the car by 30 %. Every career owns a free two-car
+  home in Limassol: no career can get stuck with a wrecked car and no garage.
 - Stuck or lost: B puts the car back on the road (in a race: on the route, +3 s). A race
   ends as did-not-finish 45 s after the last rival finished.
 - Save in localStorage: money, owned cars and upgrades, properties, best times.
@@ -191,8 +202,9 @@ garages → unlock harder races elsewhere on the island.
   $X"), garage, repair, race results, start menu; earning or spending shows "+$X" /
   "−$X" for a moment. Pause menu (`Esc` / `P`): Resume, Restart / Leave (racing),
   Repair, Map, Settings (sound, camera, scenery, controls, credits), Quit; arrows to
-  move, ← → to change a setting. The start menu has Options (the same settings) and
-  New career. Pause, garage and results dim the scene.
+  move, ← → to change a setting; `M` opens the map from it. The controls screen lists
+  the rebindable keys and the fixed ones. The start screen has Options (the same
+  settings) and New career. Pause, garage and results dim the scene.
 
 ## Controls (keyboard)
 
@@ -205,7 +217,8 @@ garages → unlock harder races elsewhere on the island.
 | Restart race / leave race | `R` / `Backspace` |
 | Civilian traffic on / off | `T` |
 | Pause menu | `Esc` or `P` |
-| Map screen (also a click on the minimap) | `M` |
+| Map screen (also a click on the minimap, or `M` in the pause menu) | `M` |
+| Fast travel to a home (map screen) | `T` |
 | Mute sound | `N` |
 
 Key bindings use `KeyboardEvent.code` (physical keys) so they work on QWERTY and AZERTY.

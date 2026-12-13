@@ -18,63 +18,35 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 /**
- * The start menu's content (ui/menu.js shows it): the race board with the career's
- * medals, fees and prizes, the featured and focused race, the career line, the places.
+ * The start screen's content (ui/menu.js shows it): where Continue goes (the last stop,
+ * or the nearest home after a race or a chase) with the place and the car, the homes,
+ * whether the arrival card is due, the career line.
  */
-import { raceTitle, raceKind } from '../gameplay/race-catalog.js';
-import { raceCard, featuredRace, firstFocus, nextRace, tourShape } from '../gameplay/race-board.js';
-import { starterProperties, propertyOf } from '../gameplay/properties.js';
 import { modelOf } from '../gameplay/cars.js';
-import { formatMoney, entryFee } from '../gameplay/economy.js';
+import { formatMoney } from '../gameplay/economy.js';
 
 /**
- * @param {{ races: any[], records: any, career: any, careerControls: any, mapKey: string,
- *   loader: any, menu: () => any }} deps menu: the start menu (created after this)
+ * @param {{ career: any, careerControls: any, menu: () => any }} deps menu: the start
+ *   screen (created after this)
  */
-export function createStartMenuFlow({ races, records, career, careerControls, mapKey, loader, menu }) {
-  /** Bounds of the region, for the address search (set once region.json is read). */
-  let regionBounds = null;
-  /** The race left with "Next race" (the menu focuses the one after it). */
-  let lastRaced = null;
-
-  /** What the race board needs to know of the career (gameplay/race-board.js). */
-  function boardContext() {
-    return {
-      bestPositions: career.bestPositions,
-      openTier: career.openTier(races),
-      fee: (def) => career.feeFor(def),
-      halfFee: (def) => career.homeTown(def) && entryFee(def) > 0,
-      home: (def) => career.homeTown(def),
-      medal: (def) => career.medals[def.id] || 0,
-      targets: (def) => career.targetsOf(def.id),
-      bonus: (def) => career.winBonus(def, 1),
-      prize: (def, p) => career.prizeFor(def, p),
-      best: (id) => records.get(id),
-    };
+export function createStartMenuFlow({ career, careerControls, menu }) {
+  /** "near Limassol": the closest town of the region to a place. */
+  function nearTown(source, lat, lon) {
+    const places = source.region?.places || [];
+    const kx = Math.cos((lat * Math.PI) / 180);
+    let best = null, bestD = Infinity;
+    for (const p of places) {
+      const d = Math.hypot((p.lon - lon) * kx, p.lat - lat);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best ? `near ${best.label}` : '';
   }
 
-  /**
-   * A race's shape for the menu: its waypoints, or (tours) its pre-computed route.
-   * @returns {Promise<{ points: number[][], loop: boolean } | null>}
-   */
-  async function routeOf(def) {
-    if (!def.tour) return { points: def.waypoints, loop: def.type === 'circuit' };
-    const source = await loader.getSource();
-    if (!source.loadTour) return null;
-    return tourShape(await source.loadTour(def.id));
-  }
-
-  /** Start menu: the races on the island map, Continue, free roam places, the career. */
+  /** The start screen. @param {any} source map source @param {string} [note] */
   function show(source, note) {
-    regionBounds = source.region?.bbox ?? null;
-    const ctx = boardContext();
-    const home = propertyOf(starterProperties().find((id) => propertyOf(id)?.region === mapKey) || '');
-    const featured = featuredRace(races, ctx, home ? [home.lat, home.lon] : null);
-    const items = races.map((def) => {
-      const card = raceCard(def, races, ctx);
-      const why = card.locked ? '' : careerControls.canRace(def);
-      return { def, title: raceTitle(def), kind: `Tier ${card.tier} · ${raceKind(def)}`, card, featured: def === featured, why };
-    });
+    const at = careerControls.continueAt();
+    const car = modelOf(career.current.model).name;
+    const place = !at ? '' : at.label || nearTown(source, at.lat, at.lon);
     const garages = career.properties.length;
     const medals = Object.values(career.medals);
     const medalText = ['gold', 'silver', 'bronze']
@@ -82,22 +54,15 @@ export function createStartMenuFlow({ races, records, career, careerControls, ma
       .map(([n, name]) => ` · ${n} ${name}`).join('');
     menu().show({
       source,
-      races: items,
-      focus: lastRaced ? nextRace(races, ctx, lastRaced) : firstFocus(races, ctx, featured),
-      places: source.region?.places || [{ label: 'Start', ...source.center }],
+      continueAt: at,
+      continueText: [place, car].filter(Boolean).join(' · '),
       homes: careerControls.homes(),
-      continueAt: careerControls.continueAt(),
+      intro: !career.introSeen,
       career: `${formatMoney(career.money)} · ${career.cars.length} car${career.cars.length > 1 ? 's' : ''}`
-        + ` · ${modelOf(career.current.model).name} · ${garages} garage${garages === 1 ? '' : 's'}${medalText}`,
+        + ` · ${garages} home${garages === 1 ? '' : 's'}${medalText}`,
       note,
     });
   }
 
-  return {
-    show,
-    routeOf,
-    bounds: () => regionBounds,
-    /** @param {any} def the race just left (null: none) */
-    setLastRaced(def) { lastRaced = def; },
-  };
+  return { show };
 }

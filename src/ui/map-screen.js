@@ -23,8 +23,8 @@
  * sets a waypoint; the game then shows the straight-line direction to it. Opened with M
  * or a click on the minimap; the game is paused while it is open.
  *
- * Places never seen are under a fog; the player can travel (T) to any explored place:
- * the car lands on the nearest road there (not while racing or wanted).
+ * Places never seen are under a fog. Fast travel (T) goes only to the player's homes,
+ * free: the car lands on the road at the home (not while racing or wanted).
  *
  * Keyboard: arrows / WASD move the map (Shift: faster), + / - zoom, Enter sets the
  * waypoint at the crosshair (snapped to a point of interest near it), T travels there
@@ -44,18 +44,20 @@ export const MAP_SCREEN = {
 };
 
 const HELP = '<b>Arrows</b> move · <b>+ / −</b> zoom · <b>Enter</b> or click: marker · '
-  + '<b>T</b> travel there · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
+  + '<b>T</b> travel to a home · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
 
 /**
  * @param {{ el: HTMLElement, waypoint: ReturnType<import('../gameplay/world-map.js').createWaypoint>,
  *   context: () => { source: any, projection: any, player: any, roads: any[] },
  *   pois: (projection: any) => any[], onClose?: () => void,
  *   explored?: () => ({ keys: Set<string>, has: (lat: number, lon: number) => boolean } | null),
- *   travel?: { check: () => string, go: (lat: number, lon: number) => Promise<string> } }} deps
+ *   travel?: { check: () => string, home: (lat: number, lon: number) => ({ lat: number, lon: number, label: string } | null),
+ *     go: (lat: number, lon: number) => Promise<string> } }} deps
  *   context: the running game; pois: points of interest in world meters
  *   ({ kind: 'race' | 'tour' | 'garage' | 'police', x, y, label, detail, locked?, mine? });
  *   explored: the places seen (gameplay/explored.js); travel: check gives '' or why
- *   travelling is not possible now, go moves the car ('' or why it failed)
+ *   travelling is not possible now, home the player's home at a place (null: none
+ *   there), go moves the car ('' or why it failed)
  */
 export function createMapScreen({ el, waypoint, context, pois, onClose = () => {}, explored = () => null, travel = null }) {
   const canvas = document.createElement('canvas');
@@ -193,7 +195,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     if (data.hover) lines.push(`<b>${esc(data.hover.label)}</b> · ${esc(data.hover.detail)}`);
     if (t && data.player && !confirm) {
       const d = Math.hypot(data.waypoint.x - data.player.x, data.waypoint.y - data.player.y);
-      if (d >= 25) lines.push(`Marker: ${esc(t.label || 'set')} · ${km(d)} as the crow flies · <b>T</b> travel there`);
+      if (d >= 25) lines.push(`Marker: ${esc(t.label || 'set')} · ${km(d)} as the crow flies`);
     }
     if (!overviewDoc && overviewLoading) lines.push('Loading the island map…');
     info.innerHTML = lines.join('<br>');
@@ -232,9 +234,9 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     travelNote = travel.check();
     if (travelNote) return;
     const target = travelTarget();
-    const ex = explored();
-    if (ex && !ex.has(target.lat, target.lon)) { travelNote = 'Not explored yet: drive there first.'; return; }
-    confirm = target;
+    const home = travel.home(target.lat, target.lon);
+    if (!home) { travelNote = 'Fast travel goes to your homes only: put the crosshair or the marker on one.'; return; }
+    confirm = home;
   }
 
   async function doTravel() {

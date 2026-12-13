@@ -1,8 +1,8 @@
 # MicroCity
 
 A top-down 2D **racing game** played on **real OpenStreetMap data of Cyprus**. The player
-picks a town or searches an address on the island, the game streams the map around them,
-and they race on routes generated on the real street network. Races earn money to buy and
+arrives on the island and discovers it by driving, the game streams the map around them,
+and they race on routes laid on the real street network. Races earn money to buy and
 upgrade cars and to buy properties that serve as garages. Pedestrians walk the streets and
 the police chase reckless drivers (wanted level). Buildings and the sea are solid.
 Not a GTA clone: no missions, deliveries or on-foot play.
@@ -87,7 +87,7 @@ src/render/           renderer, camera, ground layer, buildings, sprites, minima
 src/entities/         vehicle physics, car, player
 src/ai/               race rivals, traffic, pedestrians, police, pathfinding
 src/gameplay/         races, wanted level, career, economy (cars, upgrades, properties), save
-src/ui/               hud, menus, nominatim address search
+src/ui/               hud, start screen, pause and map screens, garage
 src/audio/            procedural engine / sfx with Web Audio
 assets/               static assets loaded by modules (the art itself is vector, drawn in code)
 tests/                in-browser test runner, *.test.js, fixtures/
@@ -117,8 +117,6 @@ docs/                 design, architecture, roadmap, changelog
 
 - Geofabrik: download the extract at most once a day (`fetch_region.py` caches it; the
   deploy workflow caches it per day too), check its `.md5`.
-- Nominatim: max 1 request per second, search only on submit (no autocomplete), bounded
-  to the region (`viewbox` + `bounded=1`).
 - Bump `FORMAT_VERSION` in `tools/region_extract.py` (and `expandChunk` in the parser)
   whenever the chunk format changes; feature selection lives in `wanted_*()` in
   `tools/region_features.py`. Chunks ship packed 4 x 4 (`tools/region_pack.py`).

@@ -21,16 +21,20 @@
  * Medals: gold, silver and bronze target times per race, a reason to race a won race
  * again. The targets come from the race's real route: the ideal time of the car of its
  * tier (economy.js ECONOMY.tierCar) driven on the AI's corner model (ai/driver.js
- * speedProfile), times a factor per medal. A better medal pays a one-off reward.
+ * speedProfile), times a factor per medal, slower where the tier's rivals are slower
+ * (RIVAL_CONFIG.tierSkill): gold is about the best rival's time. A better medal pays a one-off reward.
  * Tours have no medals. Pure (no DOM).
  */
 import { speedProfile, profileSpeedAt } from '../ai/driver.js';
 import { tuningOf, noUpgrades } from './cars.js';
 import { ECONOMY, raceTier } from './economy.js';
+import { RIVAL_CONFIG } from '../ai/rivals.js';
 
 export const MEDALS = {
-  /** Target = ideal time × factor (index 0 = gold, 1 = silver, 2 = bronze). */
-  factors: [1.1, 1.2, 1.35],
+  /** Target = ideal time × factor ÷ the tier's rival skill (index 0 = gold, 1 = silver,
+   * 2 = bronze). The best rival finishes about 1.3 × the ideal time (the audit found
+   * gold, then 1.1, about 20 % faster than the best rival): gold means beating it. */
+  factors: [1.3, 1.42, 1.58],
   names: ['gold', 'silver', 'bronze'],
   /** One-off reward of a medal (× the tier's prize factor), paid when first reached. */
   rewards: [2000, 1000, 500],
@@ -71,7 +75,8 @@ export function idealTime(route, laps, t, config = MEDALS) {
 export function medalTargets(def, route, laps, config = MEDALS) {
   if (def.tour || !route || !route.length) return null;
   const model = ECONOMY.tierCar[raceTier(def)] || 'hatch';
-  const ideal = idealTime(route, laps, tuningOf({ model, upgrades: noUpgrades(), damage: 0 }), config);
+  const ideal = idealTime(route, laps, tuningOf({ model, upgrades: noUpgrades(), damage: 0 }), config)
+    / (RIVAL_CONFIG.tierSkill[raceTier(def)] || 1);
   return config.factors.map((f) => Math.round(ideal * f * 10) / 10);
 }
 

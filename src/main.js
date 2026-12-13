@@ -42,7 +42,6 @@ import { createGroundTiles } from './render/ground-tiles.js';
 import { createEffects } from './render/effects.js';
 import { createMinimap } from './render/minimap.js';
 import { createCarAudio } from './audio/engine-audio.js';
-import { createGeocoder } from './ui/nominatim.js';
 import { createMenu } from './ui/menu.js';
 import { createRaceHud } from './ui/race-hud.js';
 import { racesFor, raceTitle, raceKind } from './gameplay/race-catalog.js';
@@ -90,7 +89,8 @@ const regionName = params.get('region') || CONFIG.region;
 const mapKey = fixtureName ? `fixture:${fixtureName}` : regionName;
 /** Races of this map: catalog entries of the region, or of the fixture. */
 const races = racesFor(mapKey);
-const records = createRecords();
+// Fixtures (tests, playtests) keep their records and career in memory only.
+const records = createRecords(fixtureName ? null : undefined);
 /** A fixture plays a throw-away career and settings (tests and playtests leave the real ones alone). */
 const career = createCareer(fixtureName ? null : undefined);
 const settings = createSettings(fixtureName ? null : undefined);
@@ -181,9 +181,9 @@ const raceControls = createRaceControls({
   }),
   // Debug: rival tuning numbers in the console (gameplay/race-log.js).
   onFinish: debug ? (a) => console.info(formatRaceLog(raceLog(a))) : null,
-  // "Next race" on the results card: back to the menu, the next race focused.
+  // "Next race" on the results card: back to the start screen.
   onMenu() {
-    startMenu.setLastRaced(state.races?.active?.def || null);
+    careerControls.saveStop();
     loader.stop();
     frame.hideHud();
   },
@@ -232,26 +232,13 @@ const loader = createLoader({
   },
 });
 
-const startMenu = createStartMenuFlow({ races, records, career, careerControls, mapKey, loader, menu: () => menu });
-/** Start the game at a place (the URL keeps it: a reload starts there again). */
-function startAtPlace(place) {
-  const url = new URL(location.href);
-  url.searchParams.set('lat', place.lat.toFixed(6));
-  url.searchParams.set('lon', place.lon.toFixed(6));
-  history.replaceState(null, '', url);
-  loader.startAt(place.lat, place.lon);
-}
+const startMenu = createStartMenuFlow({ career, careerControls, menu: () => menu });
 const menu = createMenu({
   el: document.getElementById('menu'),
-  geocoder: createGeocoder({ bounds: () => startMenu.bounds() }),
-  onPick: startAtPlace,
-  /** A race from the menu: the game starts on its start marker and enters it. */
-  onStart(def) {
-    raceControls.queue(def);
-    startAtPlace({ lat: def.waypoints[0][0], lon: def.waypoints[0][1], label: raceTitle(def) });
-  },
-  routeOf: (def) => startMenu.routeOf(def),
-  onOptions: () => pause.showSettings(() => document.getElementById('options')?.focus()),
+  /** Start driving at a place (Continue, a home); a reload comes back to this screen. */
+  onPick: (place) => loader.startAt(place.lat, place.lon, place.heading ?? null),
+  onIntroSeen: () => career.seeIntro(),
+  onOptions: () => pause.showSettings(() => /** @type {HTMLElement | null} */ (document.querySelector('#menu [data-key="options"]'))?.focus()),
   onNewCareer() {
     career.reset();
     loader.getSource().then((source) => { if (state.phase === 'menu') startMenu.show(source); });
@@ -263,6 +250,7 @@ const pause = createPauseMenu({
   settings,
   audio,
   onQuit() {
+    careerControls.saveStop();
     loader.stop();
     frame.hideHud();
   },
@@ -314,10 +302,11 @@ const mapScreen = createMapScreen({
     ...careerControls.mapPois(),
     ...arrestControls.stations().map((st) => ({ kind: 'police', x: st.x, y: st.y, label: st.name, detail: 'Police station' })),
   ],
-  // Travel to explored places (gameplay/explored.js), not while racing or wanted.
+  // Fast travel to the player's homes, free, not while racing or wanted.
   explored: () => careerControls.explored,
   travel: {
     check: () => travelRefusal({ racing: state.races?.mode === 'racing', stars: state.life?.wanted.stars || 0 }),
+    home: (lat, lon) => careerControls.homeNear(lat, lon),
     async go(lat, lon) {
       const why = await loader.travel(lat, lon);
       if (!why) toasts.show('Arrived', 2);
