@@ -318,7 +318,7 @@ including default road widths per `highway` value.
   fixtures: `FIXTURE_STATIONS` in `gameplay/arrest.js`.
 - Dealers, workshops and towns (`tools/region_garages.py`, M21): `garages.json`
   `{format: 1, garages: [{ id, kind: 'dealer' | 'workshop', name, town, lat, lon, entry:
-  [lat, lon, heading], brand?, tuning? }]}` and `towns.json` `{format: 1, towns: [{ name,
+  [lat, lon, heading], brand?, tuning?, maker?, used?, hidden? }]}` and `towns.json` `{format: 1, towns: [{ name,
   kind: 'city' | 'town' | 'village', lat, lon }]}` (the chunks keep `place` nodes for it,
   `region_features.py WANTED_PLACE_NODES`). Dealers (`shop=car`): one per brand per town;
   workshops (`shop=car_repair`, `shop=tyres`); each kind thinned to one per 2 km, at most
@@ -327,7 +327,15 @@ including default road widths per `highway` value.
   the place projected on the nearest drivable road within 120 m, with its heading
   (x east, y south). Cyprus (2026-12-13): 39 dealers, 121 workshops (6 tuning), 510
   towns, 4.5 s. `source.loadGarages()` (missing: none); fixtures: `FIXTURE_GARAGES` in
-  `gameplay/garages.js`.
+  `gameplay/garages.js`. Makers (`tools/region_makers.py`, M22): a premium `brand=`
+  steers a dealer (Volvo -> Meridian, Mitsubishi -> Karavi, ...); the dealer nearest each
+  city node is Aphra's, the nearest each of two marinas (Limassol, Ayia Napa) Aetos's,
+  the nearest Nicosia, Limassol, Larnaca and Paphos a used lot (`used`); the others take
+  the least-served maker of their zone (Nicosia: Elaia, Meridian, Talos; other cities:
+  Meridian, Talos, Halcyon, Elaia; elsewhere: Karavi, Halcyon, Talos). Ostro's dealer
+  (`hidden`) is added at the end of the Akamas track (the road or track nearest Cape
+  Arnaoutis, within 6 km). Cyprus: Aphra 5, Elaia 6, Meridian 6, Talos 6, Halcyon 5,
+  Karavi 5, Aetos 2, Ostro 1, used lots 4.
 - Tours (`tools/region_tours.py`, run by `fetch_region.py` after the chunks): routes too
   long to compute in the browser, from the waypoints in `tools/tours.json`. It reads every
   chunk (main road classes only, mirroring `classify.js` / `roadgraph.js`, plus
@@ -410,18 +418,26 @@ including default road widths per `highway` value.
 
 ## Career (`src/gameplay/`, `src/ui/`)
 
-- `cars.js` (pure): dealer models (`CAR_MODELS`: id, name, vehicle type for physics,
-  look for the drawing, price), upgrades (`UPGRADES`: engine, gearbox, tyres, brakes, weight; levels
-  0–3, each a set of tuning multipliers `1 + k × level`), `tuningOf(car)` = the model's
-  `VEHICLE_TUNING` with upgrades and damage applied (full damage: −25 % top speed and
-  acceleration), upgrade cost (10 / 20 / 35 % of the model price per level, floors
-  $400 / $900 / $1,800), sell price (60 % of what was paid, minus repairs), repair cost,
-  `impactDamage(m/s, model)` (above 4 m/s, 0.8 % per m/s: ~13 % for a wall at 72 km/h;
-  × `damageFactor` of the model: the van takes half). The ladder: van $2,500, hatchback
-  $4,000, used saloon $5,000 (×0.97 wear), saloon $15,000, used coupé $22,000 (×0.9),
-  coupé $38,000, each step faster than the one before. Used models (`wear`) have a tired
-  engine: top speed and acceleration × wear. The starter car is
-  `CARS_CONFIG.starterModel` (the hatchback).
+- `makers.js` (pure data, M22): the eight makers (`MAKERS`: name, tag, six-colour
+  palette and colour names, `electric`), their 29 models (`MAKER_MODELS`: id = look id,
+  maker, name, body, vehicle type, price, `damageFactor`, line), `LEGACY_MODELS` (old
+  save ids -> model, wear and price paid), `TRAFFIC_LOOKS` (traffic type -> looks),
+  `SPECIAL_PAINTS` (exploration rewards), `paintHex(model, paint)` (a palette index or
+  a special paint's name).
+- `cars.js` (pure): `CAR_MODELS` (the makers' models), upgrades (`UPGRADES`: engine,
+  gearbox, tyres, brakes, weight; levels 0–3, each a set of tuning multipliers `1 + k ×
+  level`), `tuningOf(car)` = the model's `VEHICLE_TUNING` with upgrades, wear (used cars,
+  the worn starter) and damage applied (full damage: −30 % top speed and acceleration),
+  upgrade cost (10 / 20 / 35 % of the model price per level, floors $400 / $900 /
+  $1,800), car value (`car.price` of a used car, else the model's, plus upgrades), sell
+  price (60 % of it, minus repairs), repair cost, `impactDamage(m/s, model)` (above
+  4 m/s, 0.8 % per m/s; × `damageFactor`), `usedStock(lotId, seed)` (a used lot's cars
+  this session: seeded, models up to $60,000 but Aetos and Ostro, wear 0.90–0.97,
+  45–65 % of the price), `migrateCar` (old saves, on load). Option prices: livery $300,
+  wheels $200. The starter car is `CARS_CONFIG.starterModel` (the Aphra Strada, wear
+  0.95). An owned car carries `paint`, `livery`, `wheels`, and for a used one `wear`
+  and `price`; the player's vehicle gets `color` (hex), `livery`, `wheels`, `electric`
+  (render/sprites.js draws the livery bands and rims; audio whines).
 - `economy.js` (pure, `ECONOMY`): prizes for 5 positions for tier 1, multiplied per
   tier (×2.4, ×5), again for tours (×6) and ×1.25 in a town where the player owns a
   property (`prizeFor(def, position, homeTown)`); a podium pays at least `typicalRepair`
@@ -469,8 +485,13 @@ including default road widths per `highway` value.
 - `ui/shop-screen.js`: the shell of the shop screens (DOM, game paused): title, money,
   message line, the screen's sections rebuilt after each action (`ui.act`), Close.
   Keyboard: Tab / Up / Down, Enter, Esc / Backspace; its keydown events do not reach the
-  game's input. `ui/garage.js` on it: the driven car, cars parked in this home (drive,
-  sell), dealer (buy into this home) until the makers' dealers (M22).
+  game's input. `ui/garage.js` on it: the driven car (repaint: palette or earned special
+  paints), cars parked in this home (drive). `ui/dealer-controls.js` on it (M22): Enter
+  on a found dealer's forecourt; a maker's dealer lists its models, a model page has
+  stat bars against the current car (`STATS`, scaled on the catalogue's best), colour
+  swatches, livery and wheels toggles, Buy (to `career.freeHome` nearest the dealer, or
+  "need $x" / "No room"); a used lot lists `usedStock` (bought ones gone for the
+  session); both sell parked cars.
 - Discovery career (M21, `app/career-world.js` wires it): `gameplay/garages.js`
   (pure: `placesOf` turns garages, towns (cities and towns), homes and race starts into
   places in world meters, `garageLabel`: never the real shop's name),
@@ -509,7 +530,8 @@ including default road widths per `highway` value.
 - `rival-roster.js` (pure): named drivers per tier (name, car model, style: calm 0.87,
   steady 0.92, aggressive 0.97 skill). `rosterFor(def, count)` picks the same distinct
   drivers of the race's tier every time (FNV hash of the race id), fastest first (front
-  of the grid: skill × top speed of the car); each drives its own model (vehicle type and look). Their names show in
+  of the grid: skill × top speed of the car); each drives its own maker's model (vehicle type, look and a colour of
+  its maker's palette, from the driver's name hash; tiers keep their types: Strada and Furgo, Corsa, Vela). Their names show in
   the standings and on the race card.
 - `traffic.js`: up to 14 cars spawned 90–240 m from the player (despawn beyond 320 m),
   following lane points (road edges shifted by ¼ width to the driving side: left in
@@ -862,7 +884,9 @@ including default road widths per `highway` value.
 ## Audio (`src/audio/engine-audio.js`)
 
 Procedural, no files. Engine: sawtooth + square one octave down through a low-pass whose
-cutoff follows throttle and RPM; RPM from a 5-gear model (`engineRpm`, tested). Screech:
+cutoff follows throttle and RPM; RPM from a 5-gear model (`engineRpm`, tested). An
+electric car (`car.electric`, Elaia) switches the voices to sine + triangle an octave up,
+pitch from the speed (`AUDIO_CONFIG.whine`), quieter. Screech:
 looped noise through a band-pass, gain by sideways slip. Crash: noise burst + falling
 thump scaled by impact strength, at most one per 0.18 s. The `AudioContext` starts on
 the first key press; `N` mutes; the pause menu sets the volume (`setVolume`, on top of
@@ -883,14 +907,17 @@ the first key press; `N` mutes; the pause menu sets the volume (`setVolume`, on 
 ## Vehicle physics (`src/entities/vehicle-physics.js`)
 
 Arcade "bicycle" model: velocity split into forward (`vf`) and lateral (`vr`) components
-in the car frame. Throttle accelerates (`accel × (1 − vf/maxSpeed)`) or brakes when rolling
+in the car frame. Throttle accelerates (`accel × (1 − accelFade·vf/maxSpeed)`, nothing
+past `maxSpeed`; `accelFade` 1 by default, 0.6–0.7 for the electric cars) or brakes when rolling
 backwards; the brake key brakes, then reverses up to `maxReverse`. Air drag (∝ v²),
 rolling resistance and the handbrake never flip the direction of travel (the car really
 stops). Lateral velocity decays as `exp(−grip·dt)`, with a much lower grip while
 handbraking → drift. The wheel angle is reduced with speed and turns at a finite rate; the
 target yaw rate is `vf·tan(steer)/wheelBase` (× `handbrakeYaw` when handbraking), and the
 actual yaw rate follows it smoothly, so impact spin decays naturally. All numbers live in
-`VEHICLE_TUNING` per vehicle type (only `compact` so far). `prevX/prevY/prevAngle` are
+`VEHICLE_TUNING` per vehicle type (the makers' models: docs/CARS.md). A loose surface
+(world/surface.js) lowers grip and traction; `offroad` (the Petra 0.6, the Skiron Evo 0.3)
+ignores that share of the loss. `prevX/prevY/prevAngle` are
 kept for render interpolation (`lerpTransform`).
 
 ## Debugging

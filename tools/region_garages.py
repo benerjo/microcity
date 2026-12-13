@@ -23,7 +23,8 @@ Reads the chunks built by region_extract.py and writes:
 
 <region dir>/garages.json
   format    GARAGES_FORMAT
-  garages   [{ id, kind, name, town, lat, lon, entry: [lat, lon, heading], brand?, tuning? }]
+  garages   [{ id, kind, name, town, lat, lon, entry: [lat, lon, heading], brand?, tuning?,
+            maker?, used?, hidden? }]
             kind "dealer" (shop=car) or "workshop" (shop=car_repair, shop=tyres, and a
             fuel station as the village workshop where no workshop is within
             FUEL_GAP_M). Dealers: one per brand per town; every kind thinned to one per
@@ -31,6 +32,8 @@ Reads the chunks built by region_extract.py and writes:
             mapped unevenly). One workshop per city is the tuning shop (`tuning`: the
             upgrades). `entry` = the place projected on the nearest drivable road
             within ENTRY_MAX_M, with the road's heading (radians, x east, y south).
+            Dealers get a car maker or are used lots (region_makers.py), plus Ostro's
+            hidden dealer at the end of the Akamas track.
 <region dir>/towns.json
   format    GARAGES_FORMAT
   towns     [{ name, kind, lat, lon }]: place=city, town and village nodes.
@@ -43,6 +46,8 @@ import os
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
+
+import region_makers
 
 GARAGES_FORMAT = 1
 CHUNK_E7 = 50000  # 0.005 deg, src/geo/chunks.js
@@ -137,24 +142,29 @@ def _scan_row(path):
 
 
 def _entries_row(job):
-    """Nearest drivable segment of one row's chunks to each place: {id: (d, lat, lon, heading)}."""
+    """Nearest drivable segment of one row's chunks to each place: {id: (d, lat, lon, heading)}.
+    A place is (lat, lon, id, reach m, tracks allowed)."""
     path, places = job
     iy = int(os.path.basename(path))
     best = {}
     for name in os.listdir(path):
         ix = int(name.split(".")[0])
-        near = [p for p in places if abs(p[1] * 1e7 / CHUNK_E7 - (ix + 0.5)) < 1.6 and abs(p[0] * 1e7 / CHUNK_E7 - (iy + 0.5)) < 1.6]
+        near = [p for p in places if abs(p[1] - (ix + 0.5) * CHUNK_E7 / 1e7) * 1e7 / CHUNK_E7 < 1.6 + p[3] / 400
+                and abs(p[0] - (iy + 0.5) * CHUNK_E7 / 1e7) * 1e7 / CHUNK_E7 < 1.6 + p[3] / 500]
         if not near:
             continue
         doc, lat0, lon0, pos, _ = _chunk(os.path.join(path, name), iy, ix)
         for _, tags, refs in doc.get("w", []):
-            if not isinstance(tags, dict) or tags.get("highway") not in DRIVABLE or len(refs) < 2:
+            hw = tags.get("highway") if isinstance(tags, dict) else None
+            if (hw not in DRIVABLE and hw != "track") or len(refs) < 2:
                 continue
             for a, b in zip(refs, refs[1:]):
                 alat, alon = (lat0 + pos[2 * a]) / 1e7, (lon0 + pos[2 * a + 1]) / 1e7
                 blat, blon = (lat0 + pos[2 * b]) / 1e7, (lon0 + pos[2 * b + 1]) / 1e7
                 kx = math.cos(math.radians(alat))
-                for plat, plon, pid in near:
+                for plat, plon, pid, reach, tracks in near:
+                    if hw == "track" and not tracks:
+                        continue
                     # Project in local meters.
                     ax, ay = (alon - plon) * kx * M_PER_DEG, (plat - alat) * M_PER_DEG
                     bx, by = (blon - plon) * kx * M_PER_DEG, (plat - blat) * M_PER_DEG
@@ -165,7 +175,7 @@ def _entries_row(job):
                     t = max(0.0, min(1.0, -(ax * dx + ay * dy) / ll))
                     qx, qy = ax + dx * t, ay + dy * t
                     d = math.hypot(qx, qy)
-                    if d > ENTRY_MAX_M or (pid in best and best[pid][0] <= d):
+                    if d > reach or (pid in best and best[pid][0] <= d):
                         continue
                     best[pid] = (d, plat - qy / M_PER_DEG, plon + qx / (kx * M_PER_DEG), math.atan2(-(blat - alat), (blon - alon) * kx))
     return best
@@ -269,12 +279,14 @@ def main(argv):
         for part in ex.map(_scan_row, rows, chunksize=4):
             found.extend(part)
     garages, towns = select(found)
+    garages.append(dict(region_makers.OSTRO))
     # Entry points: the nearest drivable road, searched in the rows around each place.
-    places = [(g["lat"], g["lon"], g["id"]) for g in garages]
+    places = [(g["lat"], g["lon"], g["id"], region_makers.OSTRO_REACH_M if g.get("hidden") else ENTRY_MAX_M, bool(g.get("hidden")))
+              for g in garages]
     jobs = []
     for r in rows:
         iy = int(os.path.basename(r))
-        near = [p for p in places if abs(p[0] * 1e7 / CHUNK_E7 - (iy + 0.5)) < 1.6]
+        near = [p for p in places if abs(p[0] * 1e7 / CHUNK_E7 - (iy + 0.5)) < 1.6 + p[3] / 500]
         if near:
             jobs.append((r, near))
     best = {}
@@ -289,7 +301,10 @@ def main(argv):
         if not e:
             continue  # no road to stop on
         g["entry"] = [round(e[1], 6), round(e[2], 6), round(e[3], 3)]
+        if g.get("hidden"):
+            g["lat"], g["lon"] = g["entry"][0], g["entry"][1]  # the dealer at the end of the track
         kept.append(g)
+    makers = region_makers.assign(kept, towns)
     with open(os.path.join(region_dir, "garages.json"), "w", encoding="utf-8") as f:
         json.dump({"format": GARAGES_FORMAT, "garages": kept}, f, separators=(",", ":"), ensure_ascii=False)
     with open(os.path.join(region_dir, "towns.json"), "w", encoding="utf-8") as f:
@@ -297,6 +312,8 @@ def main(argv):
     count = {k: sum(1 for g in kept if g["kind"] == k) for k in ("dealer", "workshop")}
     print(f"garages: {count['dealer']} dealers, {count['workshop']} workshops "
           f"({sum(1 for g in kept if g.get('tuning'))} tuning), {len(towns)} towns ({time.time() - t0:.1f} s)")
+    print("makers: " + ", ".join(f"{k} {v}" for k, v in sorted(makers.items()))
+          + f", used lots {sum(1 for g in kept if g.get('used'))}")
     return 0
 
 

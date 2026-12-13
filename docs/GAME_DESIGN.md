@@ -114,7 +114,7 @@ garages → unlock harder races elsewhere on the island.
 ### Map screen
 - A light map of the whole island (`M` or a click on the minimap; the game pauses):
   coastline, main roads, towns, and the points of interest: races and tours (locked
-  ones in grey), garages for sale and the player's own (with the dealer inside).
+  ones in grey), homes for sale and the player's own, dealers and workshops found.
 - The player sets a marker (click, or Enter at the crosshair; it snaps to a point of
   interest): in the game an arrow around the car points at it as the crow flies, with
   the distance, and the minimap shows it. No GPS route: finding the roads is the game.
@@ -183,20 +183,24 @@ garages → unlock harder races elsewhere on the island.
   Races come in three tiers: a tier opens after podiums in the tier below. Tier-1 prizes
   $2,000 / $1,300 / $900 / $600 / $400: five tier-1 races at mixed positions, repairs
   paid, always leave the player richer. Gold medal times are about the best rival's.
-- **Cars**: buy new cars, each with its own tuning; sell them. Eight invented car
-  makers (`docs/CARS.md`, accepted 2026-12-13), each with a story, a customer segment,
+- **Cars**: buy cars at the dealers, each with its own tuning; sell them there (60 %
+  of what they cost). Eight invented car makers (`docs/CARS.md`), each with a story, a customer segment,
   a price band, its own dealers and a design language recognisable from above (lamp
   shape and one recurring cue across its range): Aphra (cheap and cheerful), Karavi
   (rugged), Meridian (comfort), Halcyon (light and sporty), Talos (muscle and drift),
   Aetos (exotic precision), Elaia (electric) and Ostro (two hypercars, one hidden
   dealer). 29 models from $1,600 to $390,000, every career tier covered by at least
   three makers; every model in its maker's six colours, with cosmetic options (livery,
-  wheels). Pre-owned cars at used lots. Until the makers milestone the game sells 16
-  plain models.
+  wheels). A maker's dealer shows its models (stat bars against the car being driven:
+  green gains, red losses) and sends the bought car to the nearest home with a free
+  place. Pre-owned cars at four used lots, three a session, worn and cheaper. Ostro's
+  dealer hides at the end of the Akamas track, found only by driving there. Electric
+  Elaia cars launch hard and whine instead of roaring. Rivals and traffic drive the
+  makers' models in their colours.
 - **Upgrades**: engine, gearbox, tyres (grip), brakes, weight reduction, visuals.
 - **Properties**: buy properties in towns around the island; each property is a garage
   that stores a number of cars and acts as a home base (start there, fast travel there,
-  switch to a car parked there, buy cars: the garage screen). More properties means a bigger
+  switch to a car parked there, repaint the car free: the garage screen). More properties means a bigger
   collection and more starting points.
 - Damage costs money to repair, at a workshop (see Discovery); fines when busted. A full wreck slows the car by 30 %. Every career owns a free two-car
   home in Limassol: no career can get stuck with a wrecked car and no garage.

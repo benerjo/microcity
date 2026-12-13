@@ -44,9 +44,10 @@ export const DISCOVERY = {
 
 /**
  * @typedef {{ id: string, kind: 'home' | 'dealer' | 'workshop' | 'race' | 'town', x: number, y: number,
- *   label: string, town?: string, city?: boolean }} Place
+ *   label: string, town?: string, city?: boolean, hidden?: boolean, colour?: string }} Place
  *   id: unique on the map ("home:<property id>", "race:<race id>", "g:<garage id>",
- *   "town:<name>"); city: a town that is a district capital
+ *   "town:<name>"); city: a town that is a district capital; hidden: only found by
+ *   driving past (never revealed); colour: a dealer's flags
  */
 
 /** Saved text <-> set of ids ("id1|id2|..."). */
@@ -100,7 +101,7 @@ export function createDiscovery(places, saved = '', config = DISCOVERY) {
     reveal(x, y, radius) {
       const out = [];
       for (const p of places) {
-        if (found.has(p.id) || p.kind === 'town') continue;
+        if (found.has(p.id) || p.kind === 'town' || p.hidden) continue;
         if (Math.hypot(p.x - x, p.y - y) > radius) continue;
         found.add(p.id);
         dirty = true;

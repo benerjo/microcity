@@ -19,7 +19,8 @@
  */
 /**
  * Procedural car sounds with Web Audio (no audio files): engine (two detuned oscillators
- * through a low-pass, pitch from a simple gearbox model), tire screech (band-passed
+ * through a low-pass, pitch from a simple gearbox model; an electric car whines instead,
+ * pitch from the speed), tire screech (band-passed
  * noise, by sideways slip), crash (noise burst + low thump, by impact strength), police
  * siren (a wailing oscillator, louder when the nearest chasing police car is close).
  * The AudioContext starts on the first key press (browser autoplay rules).
@@ -29,6 +30,8 @@ import { createRng } from '../core/rng.js';
 export const AUDIO_CONFIG = {
   volume: 0.45,
   engine: { idleRpm: 900, redlineRpm: 6500, gears: 5, baseHz: 28, volume: 0.22 },
+  /** Electric cars (Elaia, car.electric): a whine rising with the speed, no gears. */
+  whine: { idleHz: 160, perMS: 21, volume: 0.07, filterHz: 4200 },
   screech: { slip: 3, fullSlip: 9, volume: 0.18, hz: 1900 },
   crash: { minImpact: 2.5, fullImpact: 14, volume: 0.9, cooldownS: 0.18 },
   /** Wail between hz ± sweepHz, sweepS per cycle; full volume within nearM. */
@@ -56,6 +59,8 @@ export function createCarAudio(config = AUDIO_CONFIG) {
   /** @type {AudioContext | null} */
   let ctx = null;
   let nodes = null;
+  /** The voices are set for an electric car (switched when the car changes). */
+  let electric = false;
   let muted = false;
   /** Player volume (settings), 0..1, on top of config.volume. */
   let volume = 1;
@@ -215,13 +220,29 @@ export function createCarAudio(config = AUDIO_CONFIG) {
         nodes.screechGain.gain.setTargetAtTime(0, now, 0.05);
         return;
       }
-      const { rpm } = engineRpm(car.speed, car.tuning.maxSpeed, E);
       const throttle = car.controls.throttle;
-      const hz = E.baseHz * (rpm / 1000);
-      nodes.osc1.frequency.setTargetAtTime(hz, now, 0.04);
-      nodes.osc2.frequency.setTargetAtTime(hz, now, 0.04);
-      nodes.filter.frequency.setTargetAtTime(350 + 900 * throttle + rpm * 0.12, now, 0.05);
-      nodes.engineGain.gain.setTargetAtTime(E.volume * (0.55 + 0.45 * throttle), now, 0.05);
+      if (!!car.electric !== electric) {
+        // Switch voices: a motor's pure whine (an octave above) or the engine's rough tone.
+        electric = !!car.electric;
+        nodes.osc1.type = electric ? 'sine' : 'sawtooth';
+        nodes.osc2.type = electric ? 'triangle' : 'square';
+        nodes.osc2.detune.value = electric ? 1200 + 6 : -1200 + 8;
+      }
+      if (electric) {
+        const W = config.whine;
+        const hz = W.idleHz + W.perMS * Math.abs(car.speed);
+        nodes.osc1.frequency.setTargetAtTime(hz, now, 0.04);
+        nodes.osc2.frequency.setTargetAtTime(hz, now, 0.04);
+        nodes.filter.frequency.setTargetAtTime(W.filterHz, now, 0.05);
+        nodes.engineGain.gain.setTargetAtTime(W.volume * (0.35 + 0.65 * throttle), now, 0.05);
+      } else {
+        const { rpm } = engineRpm(car.speed, car.tuning.maxSpeed, E);
+        const hz = E.baseHz * (rpm / 1000);
+        nodes.osc1.frequency.setTargetAtTime(hz, now, 0.04);
+        nodes.osc2.frequency.setTargetAtTime(hz, now, 0.04);
+        nodes.filter.frequency.setTargetAtTime(350 + 900 * throttle + rpm * 0.12, now, 0.05);
+        nodes.engineGain.gain.setTargetAtTime(E.volume * (0.55 + 0.45 * throttle), now, 0.05);
+      }
 
       const S = config.screech;
       const slip = Math.abs(car.slip);

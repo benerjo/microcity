@@ -92,6 +92,15 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     minimap.invalidate();
   }
 
+  /** Look, paint and options of the player's car (an Elaia whines instead of roaring). */
+  function dress(car, v) {
+    car.look = v.look;
+    car.color = v.color || 'red';
+    car.livery = !!v.livery;
+    car.wheels = !!v.wheels;
+    car.electric = !!v.electric;
+  }
+
   /** The car to drive: ?vehicle= (tests) or the career's current car. */
   function playerVehicle() {
     const p = map.vehicleParam;
@@ -108,10 +117,8 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     if (!car || map.vehicleParam) return;
     const v = careerControls.vehicle();
     if (what === 'tuning' && v.type === car.type) Object.assign(car.tuning, v.tuning);
-    else {
-      state.player = createVehicle(v.type, car.x, car.y, car.angle, v.tuning);
-      state.player.look = v.look;
-    }
+    else state.player = createVehicle(v.type, car.x, car.y, car.angle, v.tuning);
+    dress(state.player, v);
   }
 
   /** Heading (radians) the car should face at the start, or null (along the road). */
@@ -130,7 +137,7 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     let angle = spot.angle;
     if (startHeading !== null && !spot.oneway && Math.cos(startHeading - angle) < 0) angle += Math.PI;
     state.player = createVehicle(v.type, spot.x, spot.y, angle, t);
-    state.player.look = v.look;
+    dress(state.player, v);
     camera.snapTo(spot.x, spot.y, ui.viewH());
   }
 

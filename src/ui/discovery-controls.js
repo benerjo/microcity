@@ -69,10 +69,20 @@ export function createDiscoveryControls({ career, careerControls, region, races,
     return found;
   }
 
-  /** Homes owned but never revealed (the starter home of a new career). */
+  /** Homes owned but never revealed (the starter home of a new career): the places
+   * around, and the nearest Aphra dealer (the dealer known from the start). */
   function revealOwned() {
     for (const p of places) {
-      if (p.kind === 'home' && career.owns(p.property.id) && !disc.has(p.id)) revealAround(p.x, p.y);
+      if (p.kind !== 'home' || !career.owns(p.property.id) || disc.has(p.id)) continue;
+      revealAround(p.x, p.y);
+      let best = null, bestD = Infinity;
+      for (const d of places) {
+        if (d.kind !== 'dealer' || d.garage?.maker !== 'aphra') continue;
+        const dist = Math.hypot(d.x - p.x, d.y - p.y);
+        if (dist < bestD) { best = d; bestD = dist; }
+      }
+      if (best) disc.reveal(best.x, best.y, 1);
+      save();
     }
   }
 
@@ -149,12 +159,12 @@ export function createDiscoveryControls({ career, careerControls, region, races,
       return nearestService(places, (p) => (p.kind === 'workshop' && !!disc?.has(p.id)) || (p.kind === 'home' && career.owns(p.property.id)), x, y);
     },
 
-    /** The found workshop whose forecourt the car is stopped on, or null. */
-    workshopAt(car) {
+    /** The found workshop (or dealer: kind) whose forecourt the car is stopped on, or null. */
+    workshopAt(car, kind = 'workshop') {
       if (!disc || !car || Math.abs(car.speed) > DISCOVERY_UI.forecourtMaxSpeed) return null;
       const r = DISCOVERY_UI.forecourtM;
       for (const p of places) {
-        if (p.kind !== 'workshop' || !disc.has(p.id)) continue;
+        if (p.kind !== kind || !disc.has(p.id)) continue;
         if (Math.abs(p.x - car.x) < r && Math.abs(p.y - car.y) < r && Math.hypot(p.x - car.x, p.y - car.y) < r) return p;
       }
       return null;

@@ -43,7 +43,7 @@ export const ECONOMY = {
   /** A podium pays at least the repair of this much damage on the car of its tier
    * (finishing on the podium of a hard race never leaves the player poorer). */
   podiumRepairDamage: 0.4,
-  tierCar: ['hatch', 'hatch', 'saloon', 'coupe'],
+  tierCar: ['aphra-strada', 'aphra-strada', 'meridian-corsa', 'halcyon-vela'],
   /** Races in the town of a property the player owns cost this share of the fee. */
   homeTownFeeShare: 0.5,
   /** ...and pay this much more prize money. */
@@ -81,7 +81,7 @@ export function prizeFor(def, position, homeTown = false) {
  * @param {{ tier?: number }} def
  */
 export function typicalRepair(def) {
-  const model = modelOf(ECONOMY.tierCar[raceTier(def)] || 'hatch');
+  const model = modelOf(ECONOMY.tierCar[raceTier(def)] || 'aphra-strada');
   return Math.ceil((model.price * CARS_CONFIG.repairShare * ECONOMY.podiumRepairDamage) / 50) * 50;
 }
 

@@ -18,7 +18,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 import { test, assert, assertEqual, assertClose } from './runner.js';
-import { CAR_MODELS, UPGRADES, tuningOf, noUpgrades, upgradeCost, carValue, sellPrice, repairCost, impactDamage, CARS_CONFIG, modelOf } from '../src/gameplay/cars.js';
+import { CAR_MODELS, UPGRADES, tuningOf, noUpgrades, upgradeCost, carValue, sellPrice, repairCost, impactDamage, CARS_CONFIG, modelOf, migrateCar, usedStock } from '../src/gameplay/cars.js';
+import { makerOf, paintHex, SPECIAL_PAINTS } from '../src/gameplay/makers.js';
 import { prizeFor, entryFee, fineFor, openTier, formatMoney, ECONOMY, winBonus, typicalRepair, unlockNeed } from '../src/gameplay/economy.js';
 import { createCareer, newCareer, CAREER_KEY } from '../src/gameplay/career.js';
 import { PROPERTIES, propertiesFor } from '../src/gameplay/properties.js';
@@ -35,9 +36,9 @@ test('cars: every model has a vehicle type; upgrades and damage change the tunin
   assertEqual(new Set(CAR_MODELS.map((m) => m.id)).size, CAR_MODELS.length, 'unique ids');
   const top = (id) => tuningOf({ model: id, upgrades: noUpgrades(), damage: 0 }).maxSpeed;
   const fastest = CAR_MODELS.reduce((a, m) => (top(m.id) > top(a.id) ? m : a));
-  assertEqual(fastest.id, 'super', 'the most expensive car is the fastest');
-  assert(top('citycar') < top('hatch') && top('gt') > top('coupe'), 'city car below the hatchback, GT above the coupé');
-  const car = { model: 'hatch', upgrades: noUpgrades(), damage: 0 };
+  assertEqual(fastest.id, 'ostro-tramontana', 'the most expensive car is the fastest');
+  assert(top('aphra-pulce') < top('aphra-strada') && top('meridian-orizzonte') > top('halcyon-vela'), 'city car below the hatchback, GT above the coupé');
+  const car = { model: 'aphra-strada', upgrades: noUpgrades(), damage: 0 };
   const base = tuningOf(car);
   assertEqual(base.maxSpeed, VEHICLE_TUNING.compact.maxSpeed);
   car.upgrades.engine = 2;
@@ -52,8 +53,8 @@ test('cars: every model has a vehicle type; upgrades and damage change the tunin
 });
 
 test('cars: prices of upgrades, selling and repairs', () => {
-  assertEqual(upgradeCost('hatch', 0), CARS_CONFIG.upgradeMin[0], 'floor for a cheap car');
-  assertEqual(upgradeCost('coupe', 2), Math.round((38000 * CARS_CONFIG.upgradeShare[2]) / 100) * 100);
+  assertEqual(upgradeCost('hatch', 0), CARS_CONFIG.upgradeMin[0], 'floor for a cheap car (an old id still works)');
+  assertEqual(upgradeCost('halcyon-vela', 2), Math.round((40000 * CARS_CONFIG.upgradeShare[2]) / 100) * 100);
   assert(upgradeCost('hatch', 0) <= ECONOMY.prizes[2], 'a first upgrade costs about a tier-1 podium');
   assertEqual(upgradeCost('hatch', CARS_CONFIG.upgradeMax), null);
   const car = { model: 'saloon', upgrades: { ...noUpgrades(), brakes: 2 }, damage: 0 };
@@ -114,18 +115,18 @@ test('career: buy a garage, buy and switch cars, upgrade, repair, sell; saved', 
   const store = memStorage();
   const c = createCareer(store);
   assertEqual(c.money, ECONOMY.startMoney);
-  assertEqual(c.current.model, 'hatch', 'the cheapest model to start');
+  assertEqual(c.current.model, 'aphra-strada', 'the starter car');
   assertEqual(c.buyProperty('larnaca-garage').startsWith('Not enough money'), true);
   c.finishRace({ tier: 3, tour: true, id: 'cyprus-tour' }, 1); // a big prize
   assertEqual(c.buyProperty('larnaca-garage'), '');
   assertEqual(c.buyProperty('larnaca-garage'), 'Already yours');
   assertEqual(c.space('larnaca-garage'), 2);
-  assertEqual(c.buyCar('saloon', 'larnaca-garage'), '');
+  assertEqual(c.buyCar('meridian-corsa', 'larnaca-garage'), '');
   assertEqual(c.space('larnaca-garage'), 1);
-  const saloon = c.cars.find((car) => car.model === 'saloon');
+  const saloon = c.cars.find((car) => car.model === 'meridian-corsa');
   assertEqual(c.switchTo(saloon.id), '');
-  assertEqual(c.current.model, 'saloon');
-  assertEqual(c.carsIn('larnaca-garage')[0].model, 'hatch', 'the hatchback parked instead');
+  assertEqual(c.current.model, 'meridian-corsa');
+  assertEqual(c.carsIn('larnaca-garage')[0].model, 'aphra-strada', 'the hatchback parked instead');
   assertEqual(c.sellCar(c.current.id), 'You are driving it');
   const before = c.money;
   assertEqual(c.upgrade('engine'), '');
@@ -144,7 +145,7 @@ test('career: buy a garage, buy and switch cars, upgrade, repair, sell; saved', 
   assertEqual(c.money, m + sellPrice(hatch));
   // Reloaded from the storage.
   const again = createCareer(store);
-  assertEqual(again.current.model, 'saloon');
+  assertEqual(again.current.model, 'meridian-corsa');
   assertEqual(again.current.upgrades.engine, 1);
   assertEqual(again.properties.join(), 'limassol-starter,larnaca-garage');
   assertEqual(again.money, c.money);
@@ -250,18 +251,43 @@ test('economy: first win bonus once, podium pays a typical repair, half fee in a
   assert(c.prizeFor(home, 2) > prizeFor(home, 2));
 });
 
-test('cars: the ladder: each step faster and dearer than the one before; the starter stays the hatchback', () => {
-  const used = modelOf('used-saloon');
-  const t = tuningOf({ model: 'used-saloon', upgrades: noUpgrades(), damage: 0 });
-  assertClose(t.maxSpeed, VEHICLE_TUNING.sedan.maxSpeed * used.wear, 1e-9);
-  const ladder = ['hatch', 'used-saloon', 'saloon', 'used-coupe', 'coupe'];
-  for (let i = 1; i < ladder.length; i++) {
-    const [a, b] = [ladder[i - 1], ladder[i]].map((id) => tuningOf({ model: id, upgrades: noUpgrades(), damage: 0 }));
-    assert(b.maxSpeed > a.maxSpeed && b.accel > a.accel, `${ladder[i]} faster than ${ladder[i - 1]}`);
-    assert(modelOf(ladder[i]).price > modelOf(ladder[i - 1]).price, `${ladder[i]} dearer`);
+test('cars: the makers\' models, old saves mapped, used lots worn and cheaper', () => {
+  for (const m of CAR_MODELS) assertEqual(makerOf(m.maker).palette.length, 6, m.id);
+  assertEqual(CAR_MODELS.length, 29);
+  assertEqual(newCareer().cars[0].model, 'aphra-strada');
+  const old = migrateCar({ model: 'used-saloon', upgrades: noUpgrades(), damage: 0 });
+  assertEqual(old.model, 'meridian-corsa');
+  assertEqual(old.wear, 0.97);
+  assertClose(tuningOf(old).maxSpeed, VEHICLE_TUNING.sedan.maxSpeed * 0.97, 1e-9);
+  assertEqual(carValue(old), 5000, 'what was paid');
+  const stock = usedStock('lot', 7);
+  assertEqual(stock.length, CARS_CONFIG.usedStock);
+  assertEqual(JSON.stringify(usedStock('lot', 7)), JSON.stringify(stock), 'the same stock all session');
+  for (const c of stock) {
+    const m = modelOf(c.model);
+    assert(c.price < m.price * 0.66 && c.wear >= 0.9 && c.wear <= 0.97 && m.maker !== 'ostro', c.model);
   }
   assert(modelOf('van').price < modelOf('hatch').price, 'the van is the cheap one');
-  assertEqual(newCareer().cars[0].model, 'hatch');
+  assertEqual(paintHex(modelOf('aphra-strada'), 2), '#3aa0a8');
+  assertEqual(paintHex(modelOf('aphra-strada'), 'Explorer gold'), SPECIAL_PAINTS['Explorer gold']);
+});
+
+test('career: buying with options, a used car, repainting', () => {
+  const c = createCareer(memStorage());
+  c.finishRace({ tier: 1 }, 1);
+  const before = c.money;
+  assertEqual(c.buyCar('aphra-pulce', 'limassol-starter', { paint: 3, livery: true }), '');
+  assertEqual(before - c.money, 1600 + CARS_CONFIG.liveryPrice);
+  const car = c.cars.find((k) => k.model === 'aphra-pulce');
+  assert(car.paint === 3 && car.livery && !car.wheels);
+  assertEqual(c.freeHome(), 'limassol-starter', 'one place left');
+  assertEqual(c.buyCar('aphra-furgo', 'limassol-starter', { used: { wear: 0.92, price: 1200 } }), '');
+  assertEqual(c.freeHome(), null, 'full');
+  assertEqual(c.cars.at(-1).price, 1200);
+  assertEqual(c.repaint('Explorer gold'), 'Not earned yet');
+  c.reward(0, 'Explorer gold');
+  assertEqual(c.repaint('Explorer gold'), '');
+  assertEqual(c.current.paint, 'Explorer gold');
 });
 
 test('career: five tier-1 races at mixed positions leave more money than at the start', () => {

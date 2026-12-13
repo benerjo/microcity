@@ -74,7 +74,7 @@ export function idealTime(route, laps, t, config = MEDALS) {
  */
 export function medalTargets(def, route, laps, config = MEDALS) {
   if (def.tour || !route || !route.length) return null;
-  const model = ECONOMY.tierCar[raceTier(def)] || 'hatch';
+  const model = ECONOMY.tierCar[raceTier(def)] || 'aphra-strada';
   const ideal = idealTime(route, laps, tuningOf({ model, upgrades: noUpgrades(), damage: 0 }), config)
     / (RIVAL_CONFIG.tierSkill[raceTier(def)] || 1);
   return config.factors.map((f) => Math.round(ideal * f * 10) / 10);

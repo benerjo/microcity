@@ -26,7 +26,8 @@
  * garage the player stands in, and switching swaps the driven car with a parked one.
  * Operations return '' or the reason they were refused.
  */
-import { CAR_MODELS, UPGRADES, CARS_CONFIG, modelOf, noUpgrades, upgradeCost, sellPrice, repairCost, impactDamage, tuningOf } from './cars.js';
+import { CAR_MODELS, UPGRADES, CARS_CONFIG, modelOf, noUpgrades, upgradeCost, sellPrice, repairCost, impactDamage, tuningOf, migrateCar } from './cars.js';
+import { SPECIAL_PAINTS } from './makers.js';
 import { ECONOMY, prizeFor, entryFee, fineFor, openTier, raceTier, winBonus, unlockNeed } from './economy.js';
 import { propertyOf, PROPERTIES, starterProperties } from './properties.js';
 import { medalFor, medalReward } from './medals.js';
@@ -70,6 +71,11 @@ export function newCareer() {
  * @param {{ getItem: (k: string) => string|null, setItem: (k: string, v: string) => void } | null} [storage]
  * @param {import('./properties.js').Property[]} [properties]
  */
+/** Price of a car at a dealer: the model (or the used car) and its options. */
+export function carPrice(model, opts = {}) {
+  return (opts.used ? opts.used.price : model.price) + (opts.livery ? CARS_CONFIG.liveryPrice : 0) + (opts.wheels ? CARS_CONFIG.wheelsPrice : 0);
+}
+
 export function createCareer(storage = globalThis.localStorage || null, properties = PROPERTIES) {
   let data = load();
 
@@ -88,6 +94,7 @@ export function createCareer(storage = globalThis.localStorage || null, properti
         d.found ??= {};
         d.exploreSteps ??= {};
         d.paints ??= [];
+        for (const c of d.cars) migrateCar(c);
         return d;
       }
     } catch { /* new career */ }
@@ -201,13 +208,36 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       return '';
     },
 
-    /** Buy a new car, parked in property `pid`. */
-    buyCar(modelId, pid) {
+    /**
+     * Buy a car, parked in property `pid`: new, or a used lot's (its wear and price).
+     * @param {string} modelId @param {string} pid
+     * @param {{ paint?: number, livery?: boolean, wheels?: boolean, used?: { wear: number, price: number } }} [opts]
+     */
+    buyCar(modelId, pid, opts = {}) {
       const m = modelOf(modelId);
       if (this.space(pid) <= 0) return 'No free place in this garage';
-      const why = pay(m.price);
+      const why = pay(carPrice(m, opts));
       if (why) return why;
-      data.cars.push({ id: data.nextCarId++, model: m.id, upgrades: noUpgrades(), damage: 0, garage: pid });
+      const car = { id: data.nextCarId++, model: m.id, upgrades: noUpgrades(), damage: 0, garage: pid, paint: opts.paint || 0 };
+      if (opts.livery) car.livery = true;
+      if (opts.wheels) car.wheels = true;
+      if (opts.used) { car.wear = opts.used.wear; car.price = opts.used.price; }
+      data.cars.push(car);
+      save();
+      return '';
+    },
+
+    /** An owned home with a free place, the nearest first by `order`, or null. @param {(pid: string) => number} [order] */
+    freeHome(order = () => 0) {
+      const homes = data.properties.filter((pid) => this.space(pid) > 0);
+      homes.sort((a, b) => order(a) - order(b));
+      return homes[0] || null;
+    },
+
+    /** Repaint the car being driven (free): a palette index or an earned special paint. */
+    repaint(paint) {
+      if (typeof paint === 'string' && (!SPECIAL_PAINTS[paint] || !data.paints.includes(paint))) return 'Not earned yet';
+      this.current.paint = paint;
       save();
       return '';
     },

@@ -486,6 +486,18 @@ body.overlay #race-prompt, body.overlay #race-keys, body.overlay #turn-cue { vis
 .garage .row { display: flex; align-items: center; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--c-control); }
 .garage .row span:first-child { min-width: 120px; font-weight: bold; }
 .garage .row span:nth-child(2) { flex: 1; color: var(--c-muted); font-size: 12px; }
+.garage .row .buttons { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.garage button.swatch { width: 26px; height: 26px; padding: 0; overflow: hidden; color: transparent; background: var(--swatch); border: 2px solid rgba(0, 0, 0, 0.5); border-radius: 50%; }
+.garage button.swatch.on { border-color: var(--c-accent); box-shadow: 0 0 0 2px var(--c-accent); }
+.garage button.swatch:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.garage .stats { margin: 4px 0 8px; font-size: 12px; }
+.garage .stats div { display: flex; align-items: center; gap: 8px; padding: 1px 0; }
+.garage .stats div span:first-child { width: 90px; color: var(--c-muted); }
+.garage .stats .bar { position: relative; flex: 1; height: 8px; border-radius: 4px; background: var(--c-control); overflow: hidden; }
+.garage .stats .bar i { position: absolute; top: 0; bottom: 0; left: 0; background: #c9ced6; }
+.garage .stats .bar i.gain { background: #4ec06a; }
+.garage .stats .bar i.loss { background: #e0544a; }
+.garage .stats div span:last-child { width: 60px; text-align: right; font-variant-numeric: tabular-nums; }
 .garage .buttons { display: flex; gap: 6px; }
 .garage button { padding: 4px 10px; font-size: 13px; cursor: pointer; color: var(--c-text); background: var(--c-control); border: 1px solid var(--c-line); border-radius: var(--r-s); }
 .garage button:focus { outline: 2px solid var(--c-accent); }

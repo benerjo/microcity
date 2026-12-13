@@ -18,10 +18,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 /**
- * The car makers and their models (accepted design, docs/CARS.md), as data for the dev
- * pages: tools/showroom.html (the makers' showroom) and tools/car-pictures.html (the
- * pictures of docs/cars/). Until the catalogue moves into src/gameplay/cars.js, this
- * is the source of the names, looks, sizes, top speeds and prices.
+ * The car makers and their models (docs/CARS.md), as data for the dev pages:
+ * tools/showroom.html (the makers' showroom) and tools/car-pictures.html (the pictures
+ * of docs/cars/), with the longer texts. The game's catalogue is src/gameplay/makers.js:
+ * keep the names, prices and palettes of both in step.
  */
 import { VEHICLE_TUNING as T } from '../src/entities/vehicle-physics.js';
 

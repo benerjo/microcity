@@ -44,11 +44,11 @@ test('discovery: places found within reach, farther on open roads, saved as text
   assertEqual(encodeFound(decodeFound('b|a')), 'a|b');
 });
 
-test('discovery: a bought home reveals around it, not the towns', () => {
-  const d = createDiscovery(PLACES);
+test('discovery: a bought home reveals around it, not the towns nor a hidden dealer', () => {
+  const d = createDiscovery([...PLACES, { id: 'g:ostro', kind: 'dealer', x: 1100, y: 0, label: 'Ostro dealer', hidden: true }]);
   const found = d.reveal(1000, 0, DISCOVERY.revealM).map((p) => p.id).sort();
   assertEqual(found.join(), 'g:d1,g:w1,home:h1', 'within 1.5 km, the town left for its visit');
-  assert(!d.has('town:A'));
+  assert(!d.has('town:A') && !d.has('g:ostro'));
 });
 
 test('discovery: town and exploration rewards', () => {
@@ -71,8 +71,10 @@ test('garages: the fixture places in world meters, real names never shown', () =
   const homes = [{ id: 'h', name: 'Home', town: 'Marais', lat: 48.857, lon: 2.365 }];
   const races = [{ id: 'r', town: 'Marais', waypoints: [[48.858, 2.366]] }];
   const places = placesOf(FIXTURE_GARAGES['fixture:paris-small'], homes, races, proj);
-  assertEqual(places.map((p) => p.kind).join(), 'workshop,dealer,home,race,town');
+  assertEqual(places.map((p) => p.kind).join(), 'workshop,dealer,dealer,home,race,town');
   assertEqual(places.find((p) => p.kind === 'workshop').label, 'Tuning shop');
+  assertEqual(places.filter((p) => p.kind === 'dealer').map((p) => p.label).join(), 'Aphra dealer,Used cars');
+  assertEqual(places.find((p) => p.kind === 'dealer').colour, '#e85d3a', 'flags in the maker\'s first colour');
   assertEqual(garageLabel({ kind: 'dealer', name: 'Real Motors' }), 'Car dealer');
   assertEqual(garageLabel({ kind: 'workshop' }), 'Workshop');
 });

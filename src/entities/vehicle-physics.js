@@ -74,6 +74,22 @@ export const VEHICLE_TUNING = {
   muscle: { ...SEDAN, length: 4.9, width: 1.95, wheelBase: 2.9, maxSpeed: 61, accel: 12.5, brake: 16, grip: 9.5, handbrakeGrip: 0.9, steerFalloff: 19 },
   gt: { ...SEDAN, length: 4.7, width: 1.95, maxSpeed: 63, accel: 13, brake: 20, grip: 12.5, steerFalloff: 21 },
   super: { ...COMPACT, length: 4.5, width: 2, wheelBase: 2.7, maxSpeed: 68, accel: 15, brake: 22, grip: 14, steerFalloff: 23 },
+  // The makers' new models (M22, docs/CARS.md "New handling types").
+  warmhatch: { ...COMPACT, maxSpeed: 46, accel: 10, brake: 16, grip: 11, steerFalloff: 17 },
+  jeep: { ...COMPACT, length: 3.9, width: 1.8, wheelBase: 2.35, maxSpeed: 37, accel: 8, grip: 9.5, offroad: 0.6, restitution: 0.18 },
+  rallyevo: { ...COMPACT, length: 4.35, width: 1.95, maxSpeed: 58, accel: 13.5, brake: 19, grip: 12.5, handbrakeGrip: 1.4, handbrakeYaw: 1.9, steerFalloff: 20, offroad: 0.3 },
+  luxury: { ...SEDAN, length: 5.1, width: 1.95, wheelBase: 3.1, maxSpeed: 57, accel: 11, brake: 17, grip: 10.5, restitution: 0.18, impactSpin: 0.05 },
+  track: { ...COMPACT, length: 3.9, width: 1.8, wheelBase: 2.35, maxSpeed: 60, accel: 13, brake: 22, grip: 14, steerFalloff: 22 },
+  pony: { ...SEDAN, length: 4.6, width: 1.85, wheelBase: 2.75, maxSpeed: 49, accel: 10.5, brake: 16, grip: 9.5, handbrakeGrip: 0.8, steerFalloff: 18 },
+  supersaloon: { ...SEDAN, length: 5, width: 1.95, wheelBase: 3, maxSpeed: 64, accel: 14, brake: 18, grip: 11, handbrakeGrip: 0.9, steerFalloff: 20 },
+  berlinetta: { ...SEDAN, length: 4.5, width: 1.95, wheelBase: 2.7, maxSpeed: 64, accel: 13.5, brake: 21, grip: 13.5, steerFalloff: 22 },
+  superR: { ...COMPACT, length: 4.6, width: 2, wheelBase: 2.7, maxSpeed: 72, accel: 16, brake: 23, grip: 15, steerFalloff: 24 },
+  evmicro: { ...COMPACT, length: 3.4, width: 1.6, wheelBase: 2.2, maxSpeed: 36, accel: 10, grip: 10.5, maxSteer: 0.65, accelFade: 0.6 },
+  ev: { ...COMPACT, length: 4.2, maxSpeed: 47, accel: 11.5, grip: 10.5, accelFade: 0.7 },
+  evsport: { ...SEDAN, maxSpeed: 55, accel: 14, grip: 11.5, steerFalloff: 19, accelFade: 0.7 },
+  evperf: { ...COMPACT, length: 4.6, width: 1.95, wheelBase: 2.7, maxSpeed: 62, accel: 16, brake: 19, grip: 12.5, steerFalloff: 20, accelFade: 0.7 },
+  hyper: { ...COMPACT, length: 4.6, width: 2.05, wheelBase: 2.75, maxSpeed: 76, accel: 17, brake: 24, grip: 15.5, steerFalloff: 23 },
+  hyperX: { ...COMPACT, length: 4.8, width: 2.05, wheelBase: 2.8, maxSpeed: 82, accel: 18.5, brake: 25, grip: 16, steerFalloff: 24 },
   // Heavy traffic: slow, heavy (mass is the footprint, world/vehicle-contacts.js), wide turns.
   bus: { ...COMPACT, length: 12, width: 2.55, wheelBase: 6.2, maxSpeed: 26, accel: 4.5, rolling: 0.35, airDrag: 0.0016, brake: 8, grip: 7, maxSteer: 0.6, steerFalloff: 10, restitution: 0.1, impactSpin: 0.02 },
   truck: { ...COMPACT, length: 8.5, width: 2.5, wheelBase: 4.8, maxSpeed: 27, accel: 5, rolling: 0.35, airDrag: 0.0016, brake: 8.5, grip: 7, maxSteer: 0.6, steerFalloff: 10, restitution: 0.1, impactSpin: 0.02 },
@@ -117,6 +133,11 @@ export function stepVehicle(car, dt) {
   const c = car.controls;
   // What the wheels are on (world/surface.js): grip, traction, extra rolling resistance.
   const s = car.surface || ASPHALT;
+  // offroad (a 4x4, a rally car): this share of a loose surface's grip and traction loss is
+  // ignored.
+  const off = t.offroad || 0;
+  const sGrip = s.grip + (1 - s.grip) * off;
+  const sTraction = s.traction + (1 - s.traction) * off;
   const cos = Math.cos(car.angle);
   const sin = Math.sin(car.angle);
   let vf = car.vx * cos + car.vy * sin;
@@ -125,19 +146,21 @@ export function stepVehicle(car, dt) {
   // Longitudinal: engine / brakes / reverse.
   let a = 0;
   if (c.throttle > 0) {
-    a += vf < -0.5 ? t.brake * c.throttle : t.accel * c.throttle * Math.max(0, 1 - vf / t.maxSpeed);
+    // accelFade < 1 (electric cars): the push stays strong up to the top speed.
+    a += vf < -0.5 ? t.brake * c.throttle
+      : vf >= t.maxSpeed ? 0 : t.accel * c.throttle * Math.max(0, 1 - (t.accelFade ?? 1) * vf / t.maxSpeed);
   }
   if (c.brake > 0) {
     a -= vf > 0.5 ? t.brake * c.brake : t.reverseAccel * c.brake * Math.max(0, 1 + vf / t.maxReverse);
   }
-  vf += a * s.traction * dt;
+  vf += a * sTraction * dt;
 
   // Resistances never reverse the direction of travel.
   const resist = (t.airDrag * vf * vf + t.rolling + s.rolling + (c.handbrake ? t.handbrakeDecel : 0)) * dt;
   vf = Math.abs(vf) <= resist ? 0 : vf - Math.sign(vf) * resist;
 
   // Lateral grip.
-  vr *= Math.exp(-(c.handbrake ? t.handbrakeGrip : t.grip) * s.grip * dt);
+  vr *= Math.exp(-(c.handbrake ? t.handbrakeGrip : t.grip) * sGrip * dt);
 
   // Steering: less wheel angle at speed, wheels turn at a finite rate.
   const target = c.steer * t.maxSteer / (1 + Math.abs(vf) / t.steerFalloff);

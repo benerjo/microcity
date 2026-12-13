@@ -5,13 +5,12 @@ customers, its dealers and a design language you can recognise from above: the s
 shape and the same cue on every model of its range. In total there are 29 models,
 from a $1,600 city car to a $390,000 hypercar, plus pre-owned cars at used lots.
 
-**Status.** This catalogue is the accepted design (2026-12-13). The drawings already
-exist in the game's renderer (`src/render/brand-looks.js`, `car-brand-details.js`,
-`car-lamps.js`), and the data lives in `tools/car-makers.js` for the dev pages
-`tools/showroom.html` (the makers' showroom) and `tools/car-pictures.html`. Moving the
-catalogue into the career (`src/gameplay/cars.js`, the new handling types, paint and
-options, makers' dealers) is a roadmap milestone. Until then the game sells the 16
-plain models listed under [Current models](#current-models-until-the-makers-milestone).
+**Status.** In the game since M22 (2026-12-13): the catalogue is
+`src/gameplay/makers.js` (makers, models, paints), the handling types are in
+`src/entities/vehicle-physics.js`, the drawings in `src/render/brand-looks.js`,
+`car-brand-details.js` and `car-lamps.js`. `tools/car-makers.js` keeps the longer texts
+for the dev pages `tools/showroom.html` (the makers' showroom) and
+`tools/car-pictures.html`.
 
 Pictures: the in-game vector drawings, seen from above with the nose to the right, in
 the maker's first signature colour. Buses and trucks only appear in the traffic: the
@@ -274,7 +273,9 @@ and acceleration × wear), cheaper than new.
 | Meridian Corsa, pre-owned | Saloon | $5,000 | 0.97 |
 | Halcyon Vela, pre-owned | Sports coupé | $22,000 | 0.9 |
 
-These replace the "Used saloon" and "Used sports coupé" of the current dealer list.
+In the game the used lots (four on Cyprus, near Nicosia, Limassol, Larnaca and Paphos)
+have three cars a session, drawn among the makers' models up to $60,000 (not Aetos nor
+Ostro): wear 0.90–0.97, 45–65 % of the new price (the more worn, the cheaper).
 
 ## All models by price
 
@@ -342,44 +343,25 @@ the acceleration stays strong near the top speed:
 
 ## Money
 
-These are today's rules. The discovery career moves repairs to workshops and upgrades
-to tuning shops; this section changes with it.
+- **Upgrades** (tuning shops, one per city): engine, gearbox, tyres (grip), brakes,
+  weight reduction; levels 1, 2 and 3 cost 10, 20 and 35 % of the price, with a floor
+  of $400, $900 and $1,800.
+- **Repair** (any workshop): 10 % of the price × the damage, at least $150; partial when
+  the money is short; broke with one car, half the damage for free once a session.
+- **Selling** (any dealer or used lot): 60 % of what was paid (price and upgrades), less
+  any repairs needed.
+- Full damage costs 30 % of the top speed and acceleration.
+- **Paint and options**: every model comes in its maker's six colours at no cost; a
+  livery (two bands along the sides) costs $300, a wheel style (bright rims) $200.
+  Options are cosmetic only. The car being driven can be repainted free at home, in
+  its maker's colours or a special paint earned by exploring.
 
-- **Upgrades**: engine, gearbox, tyres (grip), brakes, weight reduction; levels 1, 2
-  and 3 cost 10, 20 and 35 % of the price, with a floor of $400, $900 and $1,800.
-- **Full repair**: 20 % of the price for a wrecked car; a roadside mechanic costs 1.5
-  times as much.
-- **Selling**: 60 % of what was paid (price and upgrades), less any repairs needed.
-- Full damage costs 25 % of the top speed and acceleration.
-- **Paint and options** (with the makers' milestone): every model comes in its maker's
-  six colours at no cost; a stripe or two-tone livery costs $300, a wheel style $200.
-  Options are cosmetic only.
+## Old saves
 
-## Current models (until the makers milestone)
-
-The game still sells these 16 plain models, drawn without the makers' cues, in any
-garage the player owns. Their numbers (`src/gameplay/cars.js`, `VEHICLE_TUNING`):
-
-| Car | Becomes | Price | Top speed | Accel. | Brakes | Grip | Damage taken |
-|---|---|---:|---:|---:|---:|---:|---:|
-| City car | Aphra Pulce | $1,800 | 137 km/h | 8.0 | 16 | 10.5 | 100 % |
-| Panel van | Aphra Furgo | $2,500 | 130 km/h | 6.0 | 12 | 8.0 | 50 % |
-| Hatchback | Aphra Strada | $4,000 | 151 km/h | 9.0 | 16 | 10.0 | 100 % |
-| Used saloon | used Meridian Corsa | $5,000 | 168 km/h | 9.5 | 16 | 10.5 | 100 % |
-| Pickup | Karavi Mulo | $6,500 | 144 km/h | 7.5 | 13 | 8.5 | 60 % |
-| Estate | Meridian Viaggio | $9,000 | 166 km/h | 9.4 | 16 | 10.5 | 100 % |
-| Saloon | Meridian Corsa | $15,000 | 173 km/h | 9.8 | 16 | 10.5 | 100 % |
-| Hot hatch | Halcyon Zefiro | $19,000 | 180 km/h | 11.0 | 18 | 11.5 | 100 % |
-| Used sports coupé | used Halcyon Vela | $22,000 | 188 km/h | 10.8 | 19 | 12.0 | 100 % |
-| SUV | Karavi Atlas | $24,000 | 169 km/h | 9.5 | 15 | 9.5 | 70 % |
-| Rally car | Karavi Skiron | $30,000 | 191 km/h | 11.5 | 18 | 11.0 | 100 % |
-| Roadster | Halcyon Brisa | $33,000 | 194 km/h | 11.0 | 19 | 12.5 | 100 % |
-| Sports coupé | Halcyon Vela | $38,000 | 209 km/h | 12.0 | 19 | 12.0 | 100 % |
-| Muscle car | Talos Brontes | $48,000 | 220 km/h | 12.5 | 16 | 9.5 | 100 % |
-| Grand tourer | Meridian Orizzonte | $72,000 | 227 km/h | 13.0 | 20 | 12.5 | 100 % |
-| Supercar | Aetos Aquila | $125,000 | 245 km/h | 15.0 | 22 | 14.0 | 100 % |
-
-Saves keep the old model ids: the makers milestone maps them to the new models.
+Careers saved before the makers keep their cars: the 16 plain models become the
+makers' models they were drawn from (Hatchback → Aphra Strada, Saloon → Meridian Corsa,
+…, `LEGACY_MODELS` in `src/gameplay/makers.js`); the used saloon and used sports coupé
+become a pre-owned Corsa and Vela with their wear and the price paid.
 
 ## Keeping this page up to date
 

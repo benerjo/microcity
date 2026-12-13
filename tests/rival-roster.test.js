@@ -44,6 +44,6 @@ test('rival roster: drivers carry their car and skill; more asked than the tier 
     assertEqual(d.look, m.look);
     assertEqual(d.skill, STYLES[d.style].skill);
   }
-  assertEqual(driverLabel({ name: 'Andreas', modelName: 'Saloon', style: 'aggressive' }), 'Andreas (saloon, aggressive)');
+  assertEqual(driverLabel({ name: 'Andreas', modelName: 'Meridian Corsa', style: 'aggressive' }), 'Andreas (Meridian Corsa, aggressive)');
   assertEqual(rosterFor({ id: 'y' }, 2).length, 2, 'no tier: tier 1');
 });

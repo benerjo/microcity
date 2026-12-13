@@ -29,6 +29,7 @@
  * road graph can be rebuilt when chunks load and unload. Buses and trucks (heavy) spawn
  * on main roads only, keep to them at junctions and wear a livery or a body. No DOM.
  */
+import { TRAFFIC_LOOKS, makerOf } from '../gameplay/makers.js';
 import { createVehicle, stepVehicle } from '../entities/vehicle-physics.js';
 import { resolveVehicleCollisions, boxHitsGrid } from '../world/collision.js';
 import { buildRoadGraph, routable } from '../osm/roadgraph.js';
@@ -144,9 +145,16 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
     car.vx = Math.cos(angle) * speed;
     car.vy = Math.sin(angle) * speed;
     car.speed = speed;
-    const color = config.colors[Math.floor(rng.next() * config.colors.length)];
+    // The makers' models (M22): one of the type's looks in its maker's palette.
+    // One draw picks both (the same draws as before: spawns stay reproducible).
+    const looks = TRAFFIC_LOOKS[type];
+    const r = rng.next() * (looks ? looks.length : 1);
     if (heavy) dress(car);
-    else if (color && type !== 'taxi' && type !== 'police') car.color = color;
+    else if (looks) {
+      car.look = looks[Math.floor(r)];
+      const palette = makerOf(car.look.slice(0, car.look.indexOf('-'))).palette;
+      car.color = palette[Math.floor((r % 1) * palette.length)];
+    }
     if (heavy) heavyCount++;
     car.traffic = true;
     agent.car = car;

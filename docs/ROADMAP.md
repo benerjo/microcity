@@ -29,27 +29,7 @@ Map data (world-designer census of the extract): 293 `shop=car`, 246
 road and already in the chunks (no format bump). `place=*` nodes (6 cities, 39 towns,
 465 villages) are not in the chunks: extract them into a region-level `towns.json`.
 
-## M22 — Car makers and dealers (design accepted 2026-12-13, docs/CARS.md)  ← next
-- [ ] Catalogue by maker in `src/gameplay/cars.js`: the 29 models (names, looks,
-      prices, damage factors), the two pre-owned cars of the used lots, old model ids
-      of existing saves mapped to the new models
-- [ ] The 13 new handling types in `VEHICLE_TUNING` (docs/CARS.md "New handling
-      types"), with `accelFade` for the electric cars, and the Brisa / Vela / Pulce
-      price changes
-- [ ] Paint: each model in its maker's six colours (free), livery (+$300) and wheel
-      style (+$200) as cosmetic options, saved with the car; the car drawn in its paint
-      in the game, the garage and the results
-- [ ] Dealers in the world (from `garages.json`, a maker per dealer chosen from its
-      OSM id, a real premium `brand=` steering it); Ostro's single dealer hidden at the
-      end of the Akamas peninsula, never pre-revealed; 3-4 used lots whose stock
-      rotates each session (0.90-0.97 wear, 45-65 % of the price)
-- [ ] Dealer screen in the shop shell: maker → model → colour → option, stat bars
-      against the current car (green gain, red loss), "need $x" when too expensive;
-      buying and selling (60 %) only at a dealer; the bought car goes to a home slot
-- [ ] Electric whine for Elaia cars instead of the engine sound
-- [ ] Rivals and traffic drive makers' models (their race balance kept)
-
-## M23 — Races across the island
+## M23 — Races across the island  ← next
 - [ ] A race generator in the deploy-time tools only (world-designer, Python stdlib,
       like `tools/region_races.py`): it proposes races for the whole island, the studio
       checks and keeps them, and they are written to the region data. The game never

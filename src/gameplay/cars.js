@@ -18,45 +18,27 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 /**
- * Car models of the dealer, upgrades and damage: what a car the player owns costs and
- * how it drives. Pure (no DOM, no storage).
+ * Car models (the makers' catalogue, gameplay/makers.js), upgrades, damage, used cars:
+ * what a car the player owns costs and how it drives. Pure (no DOM, no storage).
  *
- * An owned car: { id, model, upgrades: { engine, gearbox, tyres, brakes, weight }, damage }
- * with upgrade levels 0..UPGRADE_MAX and damage in [0, 1].
+ * An owned car: { id, model, upgrades: { engine, gearbox, tyres, brakes, weight }, damage,
+ * garage, paint?, livery?, wheels?, wear?, price? } with upgrade levels 0..UPGRADE_MAX and
+ * damage in [0, 1]; paint: an index in the maker's palette or a special paint's name;
+ * livery / wheels: the cosmetic options; wear and price: a used car (its tired engine and
+ * what was paid for it).
  */
 import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
+import { MAKER_MODELS, LEGACY_MODELS } from './makers.js';
+import { createRng } from '../core/rng.js';
 
 /**
- * @typedef {{ id: string, name: string, type: keyof typeof VEHICLE_TUNING, look: string, price: number,
- *   wear?: number, damageFactor?: number }} CarModel
+ * @typedef {import('./makers.js').MakerModel & { wear?: number }} CarModel
  * type: physics (vehicle-physics.js VEHICLE_TUNING); look: silhouette (render/sprites.js SHAPES)
- * wear: a used car: top speed and acceleration × wear (a tired engine), cheap to buy
  * damageFactor: impacts do this share of the usual damage (a sturdy van)
  */
 
 /** @type {CarModel[]} */
-export const CAR_MODELS = [
-  { id: 'hatch', name: 'Hatchback', type: 'compact', look: 'hatch', price: 4000 },
-  // Each step of the ladder is about 4-8 % faster for about twice the price; used cars
-  // sit between the new ones. The van is slow but cheap and takes half the damage.
-  { id: 'van', name: 'Panel van', type: 'van', look: 'panel', price: 2500, damageFactor: 0.5 },
-  { id: 'used-saloon', name: 'Used saloon', type: 'sedan', look: 'saloon', price: 5000, wear: 0.97 },
-  { id: 'saloon', name: 'Saloon', type: 'sedan', look: 'saloon', price: 15000 },
-  { id: 'used-coupe', name: 'Used sports coupé', type: 'sports', look: 'coupe', price: 22000, wear: 0.9 },
-  { id: 'coupe', name: 'Sports coupé', type: 'sports', look: 'coupe', price: 38000 },
-  // More choice at every step: a city car below the hatchback, sturdy pickups and SUVs,
-  // driver's cars (rally, roadster) next to the coupé, then muscle, GT and supercar.
-  { id: 'citycar', name: 'City car', type: 'micro', look: 'citycar', price: 1800 },
-  { id: 'pickup', name: 'Pickup', type: 'pickup', look: 'pickup', price: 6500, damageFactor: 0.6 },
-  { id: 'estate', name: 'Estate', type: 'estate', look: 'estate', price: 9000 },
-  { id: 'hothatch', name: 'Hot hatch', type: 'hothatch', look: 'hothatch', price: 19000 },
-  { id: 'suv', name: 'SUV', type: 'suv', look: 'suv', price: 24000, damageFactor: 0.7 },
-  { id: 'rally', name: 'Rally car', type: 'rally', look: 'rally', price: 30000 },
-  { id: 'roadster', name: 'Roadster', type: 'roadster', look: 'roadster', price: 33000 },
-  { id: 'muscle', name: 'Muscle car', type: 'muscle', look: 'muscle', price: 48000 },
-  { id: 'gt', name: 'Grand tourer', type: 'gt', look: 'gt', price: 72000 },
-  { id: 'super', name: 'Supercar', type: 'super', look: 'super', price: 125000 },
-];
+export const CAR_MODELS = MAKER_MODELS;
 
 /** Upgrade kinds: tuning multipliers per level (1 + value × level). */
 export const UPGRADES = {
@@ -69,7 +51,7 @@ export const UPGRADES = {
 
 export const CARS_CONFIG = {
   /** The car of a new career. */
-  starterModel: 'hatch',
+  starterModel: 'aphra-strada',
   /** ...an old one: top speed and acceleration × this (a tired engine). */
   starterWear: 0.95,
   upgradeMax: 3,
@@ -89,11 +71,20 @@ export const CARS_CONFIG = {
   repairMin: 150,
   /** Broke with one car: a workshop repairs this much damage for free, once a session. */
   charityRepair: 0.5,
+  /** Cosmetic options at the dealer: a stripe or two-tone livery, a wheel style. */
+  liveryPrice: 300,
+  wheelsPrice: 200,
+  /** Used lots: cars in stock, the price limit of their models, wear and price share
+   * (the more worn, the cheaper). */
+  usedStock: 3,
+  usedMaxPrice: 60000,
+  usedWear: [0.9, 0.97],
+  usedShare: [0.45, 0.65],
 };
 
-/** @param {string} id @returns {CarModel} */
+/** @param {string} id a model id (or an old one, gameplay/makers.js LEGACY_MODELS) @returns {CarModel} */
 export function modelOf(id) {
-  const m = CAR_MODELS.find((c) => c.id === id);
+  const m = CAR_MODELS.find((c) => c.id === (LEGACY_MODELS[id]?.[0] || id));
   if (!m) throw new Error(`Unknown car model "${id}"`);
   return m;
 }
@@ -136,9 +127,9 @@ export function upgradeCost(model, level) {
   return Math.max(CARS_CONFIG.upgradeMin[level], roundTo(price * CARS_CONFIG.upgradeShare[level], 100));
 }
 
-/** What the car was paid: model price and every upgrade level bought. */
+/** What the car was paid: its price (a used car: what it cost) and every upgrade level bought. */
 export function carValue(car) {
-  let v = modelOf(car.model).price;
+  let v = car.price ?? modelOf(car.model).price;
   for (const kind of Object.keys(UPGRADES)) {
     for (let l = 0; l < (car.upgrades[kind] || 0); l++) v += upgradeCost(car.model, l);
   }
@@ -161,6 +152,39 @@ export function repairCost(car) {
 export function impactDamage(speed, model = null) {
   const f = model ? modelOf(model).damageFactor ?? 1 : 1;
   return Math.max(0, speed - CARS_CONFIG.damageFromMS) * CARS_CONFIG.damagePerMS * f;
+}
+
+/**
+ * The stock of a used lot this session: pre-owned cars of the makers (not the exotic
+ * ones), worn and cheap.
+ * @param {string} lotId @param {number} seed changes every session
+ * @returns {{ model: string, wear: number, price: number }[]}
+ */
+export function usedStock(lotId, seed, config = CARS_CONFIG) {
+  let h = seed >>> 0;
+  for (let i = 0; i < lotId.length; i++) h = Math.imul(h ^ lotId.charCodeAt(i), 16777619);
+  const rng = createRng(h);
+  const pool = CAR_MODELS.filter((m) => m.price <= config.usedMaxPrice && m.maker !== 'ostro' && m.maker !== 'aetos');
+  const out = [];
+  while (out.length < config.usedStock && out.length < pool.length) {
+    const m = pool[Math.floor(rng.next() * pool.length)];
+    if (out.some((c) => c.model === m.id)) continue;
+    const k = rng.next();
+    const [w0, w1] = config.usedWear;
+    const [s0, s1] = config.usedShare;
+    out.push({ model: m.id, wear: Math.round((w0 + (w1 - w0) * k) * 100) / 100, price: roundTo(m.price * (s0 + (s1 - s0) * k), 100) });
+  }
+  return out.sort((a, b) => a.price - b.price);
+}
+
+/** An old save's car on the makers' models (gameplay/makers.js LEGACY_MODELS), in place. */
+export function migrateCar(car) {
+  const old = LEGACY_MODELS[car.model];
+  if (!old) return car;
+  car.model = old[0];
+  if (old[1]) car.wear ??= old[1];
+  if (old[2]) car.price ??= old[2];
+  return car;
 }
 
 function roundTo(v, step) {

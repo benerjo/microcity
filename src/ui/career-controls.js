@@ -23,6 +23,7 @@
  * fines, car damage from impacts, medals, the money line of the HUD and the texts that
  * tell the player what a race pays or why it is locked.
  */
+import { paintHex } from '../gameplay/makers.js';
 import { modelOf } from '../gameplay/cars.js';
 import { createExplored, EXPLORED_CONFIG } from '../gameplay/explored.js';
 import { formatMoney, raceTier } from '../gameplay/economy.js';
@@ -153,10 +154,12 @@ export function createCareerControls({ career, properties, races, input, flash, 
       career.setLastPlace(region, g.lat, g.lon, car.angle, resume || (racing || stop.wanted ? 'home' : 'here'));
     },
 
-    /** The car the player drives: its vehicle type, its look and its own tuning. */
+    /** The car the player drives: its vehicle type, look, paint, options and its own tuning. */
     vehicle() {
-      const model = modelOf(career.current.model);
-      return { type: model.type, look: model.look, tuning: career.tuning() };
+      const car = career.current;
+      const model = modelOf(car.model);
+      return { type: model.type, look: model.look, color: paintHex(model, car.paint), livery: !!car.livery, wheels: !!car.wheels,
+        electric: model.maker === 'elaia', tuning: career.tuning() };
     },
 
     /** Damage of the car being driven, 0..1 (drawn on the car). */

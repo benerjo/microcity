@@ -95,6 +95,21 @@ const GLASS = '#22303c';
 const GLASS_SHINE = 'rgba(255, 255, 255, 0.18)';
 const OUTLINE = 'rgba(0, 0, 0, 0.45)';
 const HEX = /^#[0-9a-f]{6}$/i;
+/** Dealer options (gameplay/cars.js): rims, livery bands on a dark / light body. */
+const RIMS = '#d9dde2';
+const LIVERY_LIGHT = 'rgba(245, 245, 240, 0.9)';
+const LIVERY_DARK = 'rgba(25, 27, 32, 0.85)';
+/** A light body colour (the livery is dark on it), cached. */
+const lightness = new Map();
+function light(hex) {
+  let v = lightness.get(hex);
+  if (v === undefined) {
+    const n = parseInt(hex.slice(1), 16);
+    v = 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255) > 150;
+    lightness.set(hex, v);
+  }
+  return v;
+}
 
 /** Lighter and darker tones of a body color, cached. */
 const tones = new Map();
@@ -152,9 +167,17 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
   // Tyres peeking out at the four corners.
   ctx.fillStyle = '#15171a';
   const wx = L * 0.3;
-  for (const x of [-wx, wx]) {
-    ctx.fillRect(x - 0.36, -hw - 0.05, 0.72, 0.3);
-    ctx.fillRect(x - 0.36, hw - 0.25, 0.72, 0.3);
+  for (let k = -1; k <= 1; k += 2) {
+    ctx.fillRect(k * wx - 0.36, -hw - 0.05, 0.72, 0.3);
+    ctx.fillRect(k * wx - 0.36, hw - 0.25, 0.72, 0.3);
+  }
+  if (vehicle.wheels) {
+    // The dealer's wheel style: bright rims at the tyres' outer edge.
+    ctx.fillStyle = RIMS;
+    for (let k = -1; k <= 1; k += 2) {
+      ctx.fillRect(k * wx - 0.2, -hw - 0.05, 0.4, 0.09);
+      ctx.fillRect(k * wx - 0.2, hw - 0.04, 0.4, 0.09);
+    }
   }
 
   // Body with an outline; darker hood when the type has one (police).
@@ -186,6 +209,12 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
   ctx.fill();
   ctx.globalAlpha = 1;
 
+  if (vehicle.livery) {
+    // The dealer's livery: two bands along the sides in a contrasting colour.
+    ctx.fillStyle = light(t.body) ? LIVERY_DARK : LIVERY_LIGHT;
+    ctx.fillRect(-hl + 0.2, -hw + 0.12, L - 0.4, 0.2);
+    ctx.fillRect(-hl + 0.2, hw - 0.32, L - 0.4, 0.2);
+  }
   if (shape.stripes) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.fillRect(-hl + 0.1, -0.32, L - 0.2, 0.18);

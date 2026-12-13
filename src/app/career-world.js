@@ -19,11 +19,13 @@
  */
 /**
  * The discovery career's parts in the running game (M21), wired together: discovery
- * (ui/discovery-controls.js), workshops, the tow, and the landmarks drawn on the ground.
+ * (ui/discovery-controls.js), workshops, dealers (M22), the tow, and the landmarks drawn
+ * on the ground.
  */
 import { createDiscoveryControls } from '../ui/discovery-controls.js';
 import { createWorkshopControls } from '../ui/workshop-controls.js';
 import { createTowControls } from '../ui/tow-controls.js';
+import { createDealerControls } from '../ui/dealer-controls.js';
 import { drawLandmarks } from '../render/landmarks-render.js';
 
 /**
@@ -35,6 +37,7 @@ import { drawLandmarks } from '../render/landmarks-render.js';
 export function createCareerWorld({ state, career, careerControls, input, loader, races, properties, region, raceTitle, flash, shop, onCarChanged }) {
   const discovery = createDiscoveryControls({ career, careerControls, region, races, properties, raceTitle, flash });
   const workshops = createWorkshopControls({ shop, career, discovery, input, onCarChanged });
+  const dealers = createDealerControls({ shop, career, discovery, input, properties });
   const tow = createTowControls({ state, loader, career, discovery, toast: flash });
   const owns = (id) => career.owns(id);
 
@@ -45,6 +48,7 @@ export function createCareerWorld({ state, career, careerControls, input, loader
     newSession(projection, source) {
       discovery.setSession(projection, source);
       workshops.newSession();
+      dealers.newSession(Date.now() / 1000); // the used lots' stock changes every session
     },
     /** Every simulation step while a car is driven (not paused). */
     update(car, dt) {
@@ -52,9 +56,10 @@ export function createCareerWorld({ state, career, careerControls, input, loader
       if (state.races?.mode && state.races.mode !== 'free') return;
       discovery.update(car, dt);
       workshops.update(car);
+      dealers.update(car);
     },
     /** The prompt on a forecourt, or ''. */
-    hint: (car) => workshops.hint(car),
+    hint: (car) => workshops.hint(car) || dealers.hint(car),
     /** The landmarks (camera transform applied). */
     drawWorld(ctx, rect, t) {
       drawLandmarks(ctx, discovery.places, owns, rect, t);

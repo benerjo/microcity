@@ -3,6 +3,34 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M22 — Car makers and dealers (2026-12-13)
+
+- The makers' catalogue in the game (`src/gameplay/makers.js`): 8 makers, 29 models,
+  their six-colour palettes; `CAR_MODELS` is it. Old saves map to the makers' models
+  (`LEGACY_MODELS`: Hatchback -> Aphra Strada ..., used saloon / coupé -> a pre-owned
+  Corsa / Vela with their wear and price paid). Price changes: Pulce $1,600, Brisa
+  $28,000, Vela $40,000.
+- 15 new handling types in `VEHICLE_TUNING` (docs/CARS.md), `accelFade` for the
+  electric cars, `offroad` for the Petra and the Skiron Evo (less grip lost on loose
+  surfaces).
+- Dealers by maker (`tools/region_makers.py`): Aphra 5, Elaia 6, Meridian 6, Talos 6,
+  Halcyon 5, Karavi 5, Aetos 2 (the two marinas), 4 used lots, and Ostro's hidden
+  dealer at the end of the Akamas track (never revealed by a home). The dealer flags fly
+  the maker's first colour; the places are named "Aphra dealer", "Used cars".
+- Dealer screen (`ui/dealer-controls.js`): models, a model page with stat bars against
+  the current car (green gain, red loss), six colours, livery (+$300) and wheel style
+  (+$200), "Need $x more" or "No room"; the bought car goes to the nearest home with a
+  free place. Used lots: three cars a session (seeded), worn 0.90–0.97, 45–65 % of the
+  price. Selling (60 %) only at dealers; the home garage keeps driving a parked car and
+  a free repaint (palette and the special paints earned by exploring).
+- The player's car drawn in its paint, with the livery bands and bright rims.
+- Elaia cars whine (sine + triangle, pitch from the speed) instead of the engine.
+- Rivals drive the makers' models in their maker's colours (tiers keep their types:
+  race balance unchanged); traffic cars take the makers' looks of their type in the
+  maker's palette (the same random draws as before).
+- A new career also knows the Aphra dealer nearest its starter home (Limassol: Mesa
+  Geitonia).
+
 ## M21 — Discovery and workshops (2026-12-13)
 
 - `tools/region_garages.py` (run by `fetch_region.py`): `garages.json` (dealers one per

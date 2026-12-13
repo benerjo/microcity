@@ -19,12 +19,13 @@
  */
 /**
  * Home garage screen (ui/shop-screen.js shell), opened at a home the player owns: the
- * car being driven, the cars parked here (drive one: the current car takes its place;
- * sell), and the dealer (buy a car into this home) until the dealers of the makers
- * milestone. Repairs and upgrades are at the workshops (ui/workshop-controls.js).
+ * car being driven (repaint it free: its maker's colours and the special paints
+ * earned), the cars parked here (drive one: the current car takes its place). Cars are
+ * bought and sold at the dealers (ui/dealer-controls.js), repaired and upgraded at the
+ * workshops (ui/workshop-controls.js).
  */
-import { CAR_MODELS, modelOf, sellPrice, tuningOf, noUpgrades } from '../gameplay/cars.js';
-import { formatMoney } from '../gameplay/economy.js';
+import { modelOf, tuningOf } from '../gameplay/cars.js';
+import { makerOf, paintName, SPECIAL_PAINTS } from '../gameplay/makers.js';
 
 /** "150 km/h · accel 9.0 · grip 16.0" for a car's tuning. */
 export function specs(t) {
@@ -44,18 +45,22 @@ export function createGarage({ shop, career, onCarChanged }) {
         const cur = career.current;
         const driving = ui.section(`Driving: ${modelOf(cur.model).name}`,
           ui.row([specs(tuningOf(cur)), cur.damage > 0 ? `${Math.round(cur.damage * 100)}% damage: repair it at a workshop` : 'no damage']));
+        const model = modelOf(cur.model);
+        const maker = makerOf(model.maker);
+        const paints = [...maker.palette.map((hex, i) => [i, hex]), ...career.paints.map((name) => [name, SPECIAL_PAINTS[name]])];
+        const swatches = paints.filter(([, hex]) => hex).map(([paint, hex]) => {
+          const b = ui.button(paintName(model, paint), () => ui.act(() => career.repaint(paint), `Repainted ${paintName(model, paint)}`, () => onCarChanged('switch')));
+          b.className = `swatch${(cur.paint ?? 0) === paint ? ' on' : ''}`;
+          b.style.setProperty('--swatch', hex);
+          return b;
+        });
+        const paint = ui.section('Paint (free)', ui.row([paintName(model, cur.paint)], ...swatches));
         const parked = career.carsIn(property.id);
-        const space = career.space(property.id);
         const here = ui.section(`Parked here (${parked.length}/${property.capacity})`,
           ...(parked.length ? parked.map((c) => ui.row([modelOf(c.model).name, specs(tuningOf(c))],
-            ui.button('Drive', () => ui.act(() => career.switchTo(c.id), `Now driving the ${modelOf(c.model).name}`, () => onCarChanged('switch'))),
-            ui.button(`Sell ${formatMoney(sellPrice(c))}`, () => ui.act(() => career.sellCar(c.id), `${modelOf(c.model).name} sold`)))) : [ui.row(['No car parked here'])]));
-        const dealer = ui.section('Dealer',
-          ...[...CAR_MODELS].sort((a, b) => a.price - b.price).map((m) => ui.row([m.name, specs(tuningOf({ model: m.id, upgrades: noUpgrades(), damage: 0 }))],
-            ui.button(`Buy ${formatMoney(m.price)}`, () => ui.act(() => career.buyCar(m.id, property.id), `${m.name} bought, parked here`),
-              space <= 0 || m.price > career.money))));
-        return [driving, here, dealer];
-      }, () => (career.space(property.id) <= 0 ? 'Home full: sell a car to buy another one here.' : ''));
+            ui.button('Drive', () => ui.act(() => career.switchTo(c.id), `Now driving the ${modelOf(c.model).name}`, () => onCarChanged('switch'))))) : [ui.row(['No car parked here'])]));
+        return [driving, paint, here];
+      }, () => 'Cars are bought and sold at the dealers.');
     },
   };
 }

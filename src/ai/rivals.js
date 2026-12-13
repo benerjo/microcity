@@ -172,7 +172,7 @@ export function createRivals({ route, checkpoints, laps, vehicleType, slots, tie
     const car = createVehicle(d ? d.type : vehicleType, s.x, s.y, s.angle);
     const skill = Math.min(1.05, (d ? d.skill : config.skills[i % config.skills.length]) * config.tierSkill[t]);
     car.tuning = { ...car.tuning }; // own copy: rubber banding changes it
-    car.color = config.colors[i % config.colors.length];
+    car.color = d?.color || config.colors[i % config.colors.length];
     if (d) car.look = d.look;
     rivals.push({
       index: i,
