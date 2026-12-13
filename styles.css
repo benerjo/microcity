@@ -541,6 +541,18 @@ body.overlay #race-prompt, body.overlay #race-keys, body.overlay #turn-cue { vis
   background: rgba(20, 22, 27, 0.88); font: 12px/1.7 var(--font); pointer-events: none;
 }
 .map-screen .legend i { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border-radius: 50%; border: 1px solid #000; vertical-align: -1px; }
+.map-screen .map-list {
+  position: absolute; right: 14px; top: 56px; max-height: calc(100% - 130px); width: 260px; display: flex; flex-direction: column;
+  padding: 8px 10px; border-radius: 6px; background: rgba(20, 22, 27, 0.88); font: 12px/1.6 var(--font);
+}
+.map-screen .map-list .tabs { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.map-screen .map-list .tabs span { color: var(--c-muted); }
+.map-screen .map-list .tabs span.on { color: var(--c-accent); font-weight: bold; }
+.map-screen .map-list ul { margin: 6px 0; padding: 0; list-style: none; overflow-y: auto; }
+.map-screen .map-list li { padding: 1px 6px; border-radius: 4px; }
+.map-screen .map-list li.sel { background: var(--c-control-hi); outline: 2px solid var(--c-accent); }
+.map-screen .map-list li.none { color: var(--c-muted); }
+.map-screen .map-list .hint { color: var(--c-muted); }
 .map-screen .legend i.line { width: 16px; height: 4px; border-radius: 2px; border: 0; vertical-align: 2px; }
 
 /* ---------------------------------------------------------------- OSM notice */

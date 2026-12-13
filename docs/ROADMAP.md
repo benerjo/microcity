@@ -29,34 +29,7 @@ Map data (world-designer census of the extract): 293 `shop=car`, 246
 road and already in the chunks (no format bump). `place=*` nodes (6 cities, 39 towns,
 465 villages) are not in the chunks: extract them into a region-level `towns.json`.
 
-## M21 — Discovery and workshops  ← next
-- [ ] `tools/region_garages.py` (like `region_stations.py`) writes `garages.json`:
-      dealers (`shop=car`) and workshops (`shop=car_repair`, `shop=tyres`) thinned to
-      one per 2 km in cities, one per brand per town, the north capped; each with id,
-      kind, town, lat/lon and an entry point projected on the nearest drivable edge
-      (with its heading); a fuel station as the village workshop where there is none
-      within 5 km; `towns.json` from the `place` nodes
-- [ ] Places discovered by driving within 80 m of them (150 m on open roads), with a
-      toast ("Discovered: Meridian dealer, Nicosia"); the chunk fog stays
-- [ ] Vector landmarks in place of the signs: forecourt flags in the maker's colour
-      (dealer), a wrench pad on the road (workshop), a "for sale" board (home)
-- [ ] Map screen (`M`) as the discovery log: fog, homes, dealers, workshops, race
-      flags, a faint "?" over a town with something left to find; a filtered list with
-      counts ("Dealers 1/7"), Enter sets a waypoint; undiscovered places not drawn
-- [ ] Workshops: stop on the forecourt, Enter opens the workshop screen (shared shop
-      shell `src/ui/shop-screen.js`): repair at the top (10 % of the price, at least
-      $150, partial if money is short), upgrades only at the tuning shops (one per
-      district town), so `garage.js` keeps only switching cars
-- [ ] Roadside and home repairs removed (pause menu "Repair the car" goes); the tow
-      (`G`) goes to the nearest discovered workshop or home, $100 + $8/km, at most
-      $400; with $0 and one car a workshop repairs up to 50 % once per session
-- [ ] Stored cars stay in the home where they were parked; switching car happens there
-- [ ] Rewards: first visit of a town $250 ($500 for a district capital); island
-      explored at 10 / 25 / 50 / 75 %: $1,000 / $2,500 / $5,000 / $10,000 and a special
-      paint; buying a home reveals 1.5 km around it; a home is bought only after its
-      "for sale" board was found
-
-## M22 — Car makers and dealers (design accepted 2026-12-13, docs/CARS.md)
+## M22 — Car makers and dealers (design accepted 2026-12-13, docs/CARS.md)  ← next
 - [ ] Catalogue by maker in `src/gameplay/cars.js`: the 29 models (names, looks,
       prices, damage factors), the two pre-owned cars of the used lots, old model ids
       of existing saves mapped to the new models

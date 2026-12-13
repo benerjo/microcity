@@ -46,13 +46,11 @@ export const MAP_STYLE = {
   police: '#3d5fa8',
   player: '#ff4030',
   waypoint: '#ff4fd8',
-  /** Start menu race pins: fill by tier (index = tier), ring by state, focus ring. */
-  tiers: ['#a9a9a9', '#46b4f0', '#f0a030', '#e8483c'],
-  won: '#ffd640',
-  podium: '#d8dce4',
-  focus: '#ffd640',
-  /** Medal badges (index 1 = gold, 2 = silver, 3 = bronze). */
-  medals: ['', '#ffd640', '#d8dce4', '#cd7f32'],
+  /** Discovery career (M21): dealers, workshops (tuning shops), towns with places left. */
+  dealer: '#e05a8a',
+  workshop: '#2f6fd6',
+  tuning: '#e07a2e',
+  unknown: 'rgba(40, 40, 40, 0.45)',
 };
 
 const pt = { x: 0, y: 0 };
@@ -261,6 +259,42 @@ function drawPoi(ctx, poi, x, y, hover) {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+  } else if (poi.kind === 'dealer') {
+    // A car seen from above on a pink disc.
+    ctx.fillStyle = MAP_STYLE.dealer;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.roundRect(-3, -6, 6, 12, 2);
+    ctx.fill();
+  } else if (poi.kind === 'workshop') {
+    // A wrench on a square.
+    ctx.fillStyle = poi.tuning ? MAP_STYLE.tuning : MAP_STYLE.workshop;
+    ctx.beginPath();
+    ctx.roundRect(-8, -8, 16, 16, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.rotate(-Math.PI / 4);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 5);
+    ctx.lineTo(0, -1);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -3, 2.6, Math.PI * 0.25, Math.PI * 1.75, true);
+    ctx.stroke();
+  } else if (poi.kind === 'unknown') {
+    // A faint question mark: something left to find in this town.
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = MAP_STYLE.unknown;
+    ctx.fillText('?', 0, 18);
   } else {
     // Chequered flag on a disc.
     ctx.fillStyle = poi.kind === 'tour' ? MAP_STYLE.tour : poi.locked ? MAP_STYLE.raceLocked : MAP_STYLE.race;

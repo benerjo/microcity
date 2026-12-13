@@ -29,7 +29,6 @@
  * back one level (or resume), P resume.
  */
 import { SETTINGS_CONFIG, SCENERY_OPTIONS } from './settings.js';
-import { formatMoney } from '../gameplay/economy.js';
 import { REBINDABLE, FIXED_KEYS, rebind, keyLabel } from '../core/input.js';
 
 const CREDITS = `Map data © OpenStreetMap contributors (ODbL), Cyprus extract by Geofabrik,
@@ -41,15 +40,13 @@ address search by Nominatim. Cars, map and sound are drawn and synthesized in co
  *   audio: { setVolume: (v: number) => void, setMuted: (m: boolean) => void, setPaused: (p: boolean) => void },
  *   onQuit: () => void, onMap?: () => void,
  *   bindings: Record<string, string[]>, defaults: Record<string, string[]>,
- *   roadside?: { cost: () => number, money: () => number, run: () => string },
  *   race?: { kind: () => '' | 'race' | 'tour', restart: () => void, leave: () => void },
  *   onZoom?: () => void, onScenery?: (key: string) => void }} deps
  *   onZoom: the zoom settings changed (applied to the camera); onScenery: a scenery option changed
  *   bindings: the object the input reads (changed in place); defaults: core/input.js BINDINGS;
- *   roadside: a mechanic called on the spot (free driving only), cost 0 when not offered;
  *   race: restart / leave the race being driven
  */
-export function createPauseMenu({ el, settings, audio, onQuit, bindings, defaults, roadside, race, onZoom, onScenery, onMap }) {
+export function createPauseMenu({ el, settings, audio, onQuit, bindings, defaults, race, onZoom, onScenery, onMap }) {
   let open = false;
   /** Opened from the start menu (settings only): Back and Esc close it. */
   let fromMenu = false;
@@ -283,21 +280,6 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
     if (view === 'settings') return renderSettings();
     const title = document.createElement('h2');
     title.textContent = 'Paused';
-    const repairCost = roadside ? roadside.cost() : 0;
-    const repairs = [];
-    if (repairCost > 0) {
-      // The one place the pause menu shows money: when it can be spent.
-      const money = roadside.money();
-      const have = ` · you have ${formatMoney(money)}`;
-      const label = money >= repairCost ? `Repair the car: ${formatMoney(repairCost)}${have}`
-        : money > 0 ? `Repair what ${formatMoney(Math.floor(money))} pays for (full: ${formatMoney(repairCost)})` : `Repair: ${formatMoney(repairCost)}${have}`;
-      const b = button('repair', label, () => {
-        note = roadside.run() || 'Repaired';
-        render();
-      });
-      b.disabled = money <= 0;
-      repairs.push(b);
-    }
     const status = document.createElement('p');
     status.className = 'credits';
     status.textContent = note;
@@ -310,7 +292,6 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
       title,
       button('resume', 'Resume', close, 'primary', 'Esc'),
       ...raceButtons,
-      ...repairs,
       ...(note ? [status] : []),
       ...(onMap ? [button('map', 'Map', () => { close(); onMap(); }, '', 'M')] : []),
       button('settings', 'Settings', () => { view = 'settings'; note = ''; focusKey = 'volume-up'; render(); }, 'more'),

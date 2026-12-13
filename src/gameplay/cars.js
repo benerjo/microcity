@@ -83,11 +83,12 @@ export const CARS_CONFIG = {
   damagePerMS: 0.008,
   /** Fully damaged: top speed and acceleration lose this share. */
   damageSlowdown: 0.3,
-  /** Full repair: this share of the model price (a fully wrecked hatchback: $800). */
-  repairShare: 0.2,
-  repairMin: 0,
-  /** A mechanic called to the roadside (pause menu) costs this much more. */
-  roadsideMarkup: 1.5,
+  /** Workshop repair: this share of the model price × the damage, at least repairMin
+   * (a fully wrecked hatchback: $400). */
+  repairShare: 0.1,
+  repairMin: 150,
+  /** Broke with one car: a workshop repairs this much damage for free, once a session. */
+  charityRepair: 0.5,
 };
 
 /** @param {string} id @returns {CarModel} */
@@ -152,8 +153,8 @@ export function sellPrice(car) {
 /** Cost to repair all the damage of a car. */
 export function repairCost(car) {
   if (car.damage <= 0) return 0;
-  const full = Math.max(CARS_CONFIG.repairMin, modelOf(car.model).price * CARS_CONFIG.repairShare);
-  return Math.max(50, roundTo(full * Math.min(1, car.damage), 10));
+  const full = modelOf(car.model).price * CARS_CONFIG.repairShare;
+  return Math.max(CARS_CONFIG.repairMin, roundTo(full * Math.min(1, car.damage), 10));
 }
 
 /** Damage done by an impact of `speed` m/s (on a car of `model`, when given). */

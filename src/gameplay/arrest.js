@@ -47,9 +47,9 @@ export const ARREST_CONFIG = {
   /** After a release in free driving: G tows the car to the nearest garage the player
    * owns, offered this long (s), for base + perKm, at most max ($). */
   towOfferS: 10,
-  towBase: 150,
-  towPerKm: 10,
-  towMax: 500,
+  towBase: 100,
+  towPerKm: 8,
+  towMax: 400,
 };
 
 /**

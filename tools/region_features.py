@@ -46,9 +46,14 @@ WANTED_BARRIER_NODES = ("bollard",)
 WANTED_HIGHWAY_NODES = ("street_lamp", "stop", "give_way", "traffic_signals", "crossing")
 
 
+# Towns and villages (tools/region_garages.py: towns.json, the town of each garage).
+WANTED_PLACE_NODES = ("city", "town", "village")
+
+
 def wanted_node(tags):
     return (tags.get("natural") == "tree" or "amenity" in tags or "shop" in tags
             or tags.get("barrier") in WANTED_BARRIER_NODES
             or tags.get("highway") in WANTED_HIGHWAY_NODES
             or tags.get("power") in ("tower", "pole")
-            or tags.get("man_made") == "flagpole")
+            or tags.get("man_made") == "flagpole"
+            or tags.get("place") in WANTED_PLACE_NODES)

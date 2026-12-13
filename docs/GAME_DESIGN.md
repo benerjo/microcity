@@ -43,6 +43,28 @@ garages → unlock harder races elsewhere on the island.
 - The first chunks load in ~0.1 s; later chunks stream invisibly.
 - Between races the player drives freely: a race starts at its start flag.
 
+### Discovery
+- The island's places are found by driving within 80 m of them (150 m when driving
+  fast on an open road): race starts, homes for sale ("for sale" board), car dealers
+  (forecourt flags) and workshops (a wrench pad on the road, orange at a tuning shop),
+  each with a toast ("Discovered: Workshop, Limassol"). The real shops of the OSM data
+  (`shop=car`, `shop=car_repair`, `shop=tyres`), thinned to one per 2 km and one dealer
+  per brand per town; a fuel station is the village workshop where no workshop is
+  within 5 km. Their real names are never shown.
+- Rewards: the first visit of a town $250 (a district capital $500); the island
+  explored at 10 / 25 / 50 / 75 %: $1,000 / $2,500 / $5,000 / $10,000 and a special
+  paint. Buying a home reveals the map and the places within 1.5 km (the starter home
+  too, at the first drive); a home is bought only once its board was found.
+- The map screen is the discovery log: only what was found is drawn, a faint "?" over
+  a town with something left to find, and a list of the places (`L`) filtered by kind
+  with counts ("Dealers 1/7"); Enter sets the marker on one.
+- Workshops: stop on the forecourt, Enter opens the workshop: the repair (10 % of the
+  car's price × the damage, at least $150; partly when the money is short; broke with
+  one car, half the damage for free once a session), and the upgrades at the tuning
+  shops only (one per city). No repairs anywhere else.
+- Tow (`G`): to the nearest found workshop or owned home, $100 + $8/km, at most $400;
+  not during a race nor with the police after you.
+
 ### Map
 - Roads drawn with width from OSM tags (`highway`, `lanes`, `width`), lane markings on major
   roads, sidewalks along residential/urban roads.
@@ -173,12 +195,10 @@ garages → unlock harder races elsewhere on the island.
   plain models.
 - **Upgrades**: engine, gearbox, tyres (grip), brakes, weight reduction, visuals.
 - **Properties**: buy properties in towns around the island; each property is a garage
-  that stores a number of cars and acts as a home base (start races from there, switch
-  cars, buy cars, upgrade and repair: the garage screen). More properties means a bigger
+  that stores a number of cars and acts as a home base (start there, fast travel there,
+  switch to a car parked there, buy cars: the garage screen). More properties means a bigger
   collection and more starting points.
-- Damage costs money to repair (a share of the car's price; whatever the money pays for
-  when short), at a garage or, 50% dearer, by the roadside from the pause menu; fines
-  when busted. A full wreck slows the car by 30 %. Every career owns a free two-car
+- Damage costs money to repair, at a workshop (see Discovery); fines when busted. A full wreck slows the car by 30 %. Every career owns a free two-car
   home in Limassol: no career can get stuck with a wrecked car and no garage.
 - Stuck or lost: B puts the car back on the road (in a race: on the route, +3 s). A race
   ends as did-not-finish 45 s after the last rival finished.
@@ -201,7 +221,7 @@ garages → unlock harder races elsewhere on the island.
   Money only where it can be spent: prompts to buy or pay an entry fee ("you have
   $X"), garage, repair, race results, start menu; earning or spending shows "+$X" /
   "−$X" for a moment. Pause menu (`Esc` / `P`): Resume, Restart / Leave (racing),
-  Repair, Map, Settings (sound, camera, scenery, controls, credits), Quit; arrows to
+  Map, Settings (sound, camera, scenery, controls, credits), Quit; arrows to
   move, ← → to change a setting; `M` opens the map from it. The controls screen lists
   the rebindable keys and the fixed ones. The start screen has Options (the same
   settings) and New career. Pause, garage and results dim the scene.
@@ -219,6 +239,8 @@ garages → unlock harder races elsewhere on the island.
 | Pause menu | `Esc` or `P` |
 | Map screen (also a click on the minimap, or `M` in the pause menu) | `M` |
 | Fast travel to a home (map screen) | `T` |
+| List of the places found (map screen) | `L` |
+| Tow to a workshop or home | `G` |
 | Mute sound | `N` |
 
 Key bindings use `KeyboardEvent.code` (physical keys) so they work on QWERTY and AZERTY.

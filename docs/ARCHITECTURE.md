@@ -12,6 +12,7 @@ deploy: Geofabrik cyprus-latest.osm.pbf ──tools/fetch_region.py──▶ dat
                                           (region_races.py, town_races.json) races.json
                                           (region_overview.py)             overview.json
                                           (region_stations.py)             stations.json
+                                          (region_garages.py)              garages.json, towns.json
 
 town button / address ──Nominatim (bounded to the island)──▶ lat/lon (origin)
                           │
@@ -315,6 +316,18 @@ including default road widths per `highway` value.
   90 stations for Cyprus): `amenity=police` nodes and way centroids, merged within
   150 m (a named one wins), UN posts dropped. `source.loadStations()` (missing: `[]`);
   fixtures: `FIXTURE_STATIONS` in `gameplay/arrest.js`.
+- Dealers, workshops and towns (`tools/region_garages.py`, M21): `garages.json`
+  `{format: 1, garages: [{ id, kind: 'dealer' | 'workshop', name, town, lat, lon, entry:
+  [lat, lon, heading], brand?, tuning? }]}` and `towns.json` `{format: 1, towns: [{ name,
+  kind: 'city' | 'town' | 'village', lat, lon }]}` (the chunks keep `place` nodes for it,
+  `region_features.py WANTED_PLACE_NODES`). Dealers (`shop=car`): one per brand per town;
+  workshops (`shop=car_repair`, `shop=tyres`); each kind thinned to one per 2 km, at most
+  10 north of a coarse Green Line; a fuel station is the village workshop where no
+  workshop is within 5 km; one tuning shop per city (its nearest workshop). `entry` =
+  the place projected on the nearest drivable road within 120 m, with its heading
+  (x east, y south). Cyprus (2026-12-13): 39 dealers, 121 workshops (6 tuning), 510
+  towns, 4.5 s. `source.loadGarages()` (missing: none); fixtures: `FIXTURE_GARAGES` in
+  `gameplay/garages.js`.
 - Tours (`tools/region_tours.py`, run by `fetch_region.py` after the chunks): routes too
   long to compute in the browser, from the waypoints in `tools/tours.json`. It reads every
   chunk (main road classes only, mirroring `classify.js` / `roadgraph.js`, plus
@@ -433,8 +446,11 @@ including default road widths per `highway` value.
   `{ id, model, upgrades, damage, garage }` (`garage: null` = the car being driven, else
   the property it is parked in), properties, best position per race, best medal and
   medal targets per race (`awardMedal`, `setTargets`). Operations (buy a
-  property or a car, sell, switch, upgrade, repair (partial when the money is short; ×1.5
-  by the roadside from the pause menu), race fee (`feeFor`, `homeTown`) and prize
+  property or a car, sell, switch, upgrade, repair (at a workshop: 10 % of the price ×
+  the damage, at least $150, partial when the money is short; `charityRepair`: broke
+  with one car, half the damage for free), discovery rewards (`reward`: money, a special
+  paint, exploration steps paid per map), places found per map (`foundOf`, `setFound`),
+  race fee (`feeFor`, `homeTown`) and prize
   (`finishRace` pays the first-win bonus, `winBonus` tells it beforehand), fine (at most half the race's
   first prize, never more than the money: no debt) return ''
   or the reason they are refused, and save. Impact damage is saved by `flush()` (every
@@ -450,9 +466,25 @@ including default road widths per `highway` value.
   object, updated in place on damage and upgrades, a new vehicle on a switch); rivals
   drive the player's vehicle type. Owned properties are start places in the menu and
   houses on the minimap (`minimapHomes`); the car's damage is drawn on it.
-- `ui/garage.js`: the garage screen (DOM, game paused): driven car (repair, upgrades),
-  cars parked here (drive, sell), dealer (buy into this garage). Keyboard: Tab, Enter,
-  Esc / Backspace; its keydown events do not reach the game's input.
+- `ui/shop-screen.js`: the shell of the shop screens (DOM, game paused): title, money,
+  message line, the screen's sections rebuilt after each action (`ui.act`), Close.
+  Keyboard: Tab / Up / Down, Enter, Esc / Backspace; its keydown events do not reach the
+  game's input. `ui/garage.js` on it: the driven car, cars parked in this home (drive,
+  sell), dealer (buy into this home) until the makers' dealers (M22).
+- Discovery career (M21, `app/career-world.js` wires it): `gameplay/garages.js`
+  (pure: `placesOf` turns garages, towns (cities and towns), homes and race starts into
+  places in world meters, `garageLabel`: never the real shop's name),
+  `gameplay/discovery.js` (pure: `createDiscovery` finds places within 80 m, 150 m on
+  open roads, towns within 1 / 2 km; `reveal` around a point; saved as "id|id|..." per
+  map; `townReward`, `exploredRewards`, `nearestService`), `ui/discovery-controls.js`
+  (the session's places once `loadGarages` answers, toasts, rewards, the reveal of an
+  owned or bought home: places and explored chunks within 1.5 km; the map's POIs and
+  counts; the forecourt test), `ui/workshop-controls.js` (Enter on a found workshop's
+  forecourt: repair, free repair once a session, upgrades at tuning shops),
+  `ui/tow-controls.js` (`G`: `loader.travel` to the nearest found workshop or owned
+  home, `towFee` $100 + $8/km ≤ $400, refunded when no road is found; offered by a toast
+  after an arrest), `render/landmarks-render.js` (dealer flags, wrench pads, "for sale"
+  boards, owned homes), `ui/map-list.js` (the map's list of places, `L`).
 
 ## AI cars (`src/ai/`)
 
@@ -525,10 +557,8 @@ including default road widths per `highway` value.
   30 km, then the nearest owned garage, else the car stays. The race result gets
   `releasedAt`; the next `lastPlace` save (150 m moved) makes Continue start there.
   Stations show on the map screen (kind `police`) and the minimap in free driving
-  (`drawPoliceBadge`). Released in free driving with a garage 300 m away or more, a
-  toast offers `G` (action `tow`): a tow there for $150 + $10/km (at most $500,
-  `towFee`), paid with `career.pay` (refunded when no road is found), offered 10 s and
-  only when affordable; `toasts.dismiss` takes the offer away once taken.
+  (`drawPoliceBadge`). Released in free driving, a toast offers the tow (`G`,
+  ui/tow-controls.js) when it is affordable.
 - Frame step (`gameplay/drive-step.js`): player physics (`entities/player.js`: keys →
   controls, held during a countdown) → race (rivals) → pedestrians, police, wanted →
   traffic (suspended in closed-road races) → all car pairs → crash heat, busted /

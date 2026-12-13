@@ -34,6 +34,7 @@
 import { createMapView, decodeOverview, landRects, pickPoi, WORLD_MAP_CONFIG } from '../gameplay/world-map.js';
 import { chunkBBox, parseChunkKey, chunkKey } from '../geo/chunks.js';
 import { drawMap, MAP_STYLE } from '../render/map-render.js';
+import { createMapList } from './map-list.js';
 
 export const MAP_SCREEN = {
   /** Keyboard pan per key press (px), ×3 with Shift. */
@@ -44,7 +45,7 @@ export const MAP_SCREEN = {
 };
 
 const HELP = '<b>Arrows</b> move · <b>+ / −</b> zoom · <b>Enter</b> or click: marker · '
-  + '<b>T</b> travel to a home · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
+  + '<b>T</b> travel to a home · <b>L</b> places found · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
 
 /**
  * @param {{ el: HTMLElement, waypoint: ReturnType<import('../gameplay/world-map.js').createWaypoint>,
@@ -57,9 +58,10 @@ const HELP = '<b>Arrows</b> move · <b>+ / −</b> zoom · <b>Enter</b> or click
  *   ({ kind: 'race' | 'tour' | 'garage' | 'police', x, y, label, detail, locked?, mine? });
  *   explored: the places seen (gameplay/explored.js); travel: check gives '' or why
  *   travelling is not possible now, home the player's home at a place (null: none
- *   there), go moves the car ('' or why it failed)
+ *   there), go moves the car ('' or why it failed); counts: found / total places per
+ *   kind (the discovery log, ui/map-list.js)
  */
-export function createMapScreen({ el, waypoint, context, pois, onClose = () => {}, explored = () => null, travel = null }) {
+export function createMapScreen({ el, waypoint, context, pois, onClose = () => {}, explored = () => null, travel = null, counts = () => ({}) }) {
   const canvas = document.createElement('canvas');
   const info = document.createElement('div');
   info.className = 'info';
@@ -78,8 +80,11 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     [(d) => d.pois.some((p) => p.kind === 'race' && !p.locked), S.race, 'Race'],
     [(d) => d.pois.some((p) => p.kind === 'race' && p.locked), S.raceLocked, 'Race (locked)'],
     [(d) => d.pois.some((p) => p.kind === 'tour'), S.tour, 'Tour'],
-    [(d) => d.pois.some((p) => p.kind === 'garage' && !p.mine), S.garage, 'Garage for sale'],
-    [(d) => d.pois.some((p) => p.kind === 'garage' && p.mine), S.myGarage, 'Your garage'],
+    [(d) => d.pois.some((p) => p.kind === 'garage' && !p.mine), S.garage, 'Home for sale'],
+    [(d) => d.pois.some((p) => p.kind === 'garage' && p.mine), S.myGarage, 'Your home'],
+    [(d) => d.pois.some((p) => p.kind === 'dealer'), S.dealer, 'Car dealer'],
+    [(d) => d.pois.some((p) => p.kind === 'workshop' && !p.tuning), S.workshop, 'Workshop'],
+    [(d) => d.pois.some((p) => p.kind === 'workshop' && p.tuning), S.tuning, 'Tuning shop'],
     [(d) => d.pois.some((p) => p.kind === 'police'), S.police, 'Police station'],
     [(d) => !!d.waypoint, S.waypoint, 'Marker'],
   ];
@@ -88,7 +93,17 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       + (data.route ? `<div><i class="line" style="background:${S.route}"></i>Race route</div>` : '')
       + (data.seen ? '<div><i style="background:#6d7178"></i>Not explored yet</div>' : '');
   }
-  el.append(canvas, title, legend, info, help);
+  // The discovery log: Enter on a place sets the marker there and centres the map on it.
+  const list = createMapList({
+    onPick(poi) {
+      const geo = game.projection.toGeo(poi.x, poi.y);
+      waypoint.set(geo.lat, geo.lon, poi.label);
+      view.x = poi.x;
+      view.y = poi.y;
+      draw();
+    },
+  });
+  el.append(canvas, title, legend, info, help, list.el);
   el.tabIndex = 0;
   const ctx = canvas.getContext('2d');
   const view = createMapView();
@@ -153,6 +168,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       decode(projection);
     }
     data.pois = pois(projection);
+    list.set(data.pois, counts());
     data.player = player ? { x: player.x, y: player.y, angle: player.angle } : null;
     data.route = game.route || null;
     data.seen = seenRects(projection);
@@ -260,6 +276,8 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       return;
     }
     travelNote = '';
+    if (list.key(e.code)) { e.preventDefault(); return; }
+    if (e.code === 'KeyL') { e.preventDefault(); list.toggle(); return; }
     const step = MAP_SCREEN.panPx * (e.shiftKey ? 3 : 1);
     const keys = {
       ArrowLeft: () => view.pan(-step, 0), KeyA: () => view.pan(-step, 0),
@@ -321,6 +339,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
   function close() {
     if (!open || travelling) return;
     open = false;
+    if (list.active) list.toggle();
     confirm = null;
     travelNote = '';
     el.hidden = true;

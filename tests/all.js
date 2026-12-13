@@ -49,6 +49,7 @@ import './scenery.test.js';
 import './birds.test.js';
 import './roof-look.test.js';
 import './explored.test.js';
+import './discovery.test.js';
 import './arrest.test.js';
 import './harbour-energy.test.js';
 import './route-turns.test.js';

@@ -83,7 +83,7 @@ test('M19: police cars at the kerb in front of a station', () => {
 
 test('M19: the tow to a garage costs base + per km, capped', () => {
   assertEqual(towFee(0), ARREST_CONFIG.towBase);
-  assertEqual(towFee(10000), 250);
+  assertEqual(towFee(10000), 180);
   assertEqual(towFee(100000), ARREST_CONFIG.towMax);
   const c = createCareer(null);
   const m = c.money;

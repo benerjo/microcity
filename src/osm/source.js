@@ -36,12 +36,16 @@ export const STATIC_CONFIG = {
  * Offline source backed by a fixture file: { name, center: {lat, lon}, chunks: { key: raw } }.
  * Chunks not in the fixture are empty.
  */
-export function createFixtureSource(fixture, stations = []) {
+export function createFixtureSource(fixture, stations = [], garages = { garages: [], towns: [] }) {
   return {
     kind: 'fixture',
     center: fixture.center,
+    /** Chunks of land (the explored share). */
+    landChunks: Object.keys(fixture.chunks).length,
     /** Police stations (gameplay/arrest.js FIXTURE_STATIONS). */
     async loadStations() { return stations; },
+    /** Dealers, workshops and towns (gameplay/garages.js FIXTURE_GARAGES). */
+    async loadGarages() { return garages; },
     async loadChunks(keys, onChunk) {
       for (const key of keys) onChunk(key, fixture.chunks[key] || { elements: [] });
     },
@@ -102,9 +106,13 @@ export async function createStaticSource(name, { fetchFn = fetch.bind(globalThis
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return r.json();
   }
+  let land = 0;
+  for (const runs of Object.values(region.rows || {})) for (const [a, b] of runs) land += b - a + 1;
   return {
     kind: 'static',
     region,
+    /** Chunks of land (the explored share). */
+    landChunks: land,
     /** Is a point inside the region's bounding box? */
     contains: (lat, lon) => lat >= b.south && lat <= b.north && lon >= b.west && lon <= b.east,
     center: region.start || { lat: (b.south + b.north) / 2, lon: (b.west + b.east) / 2 },
@@ -122,6 +130,22 @@ export async function createStaticSource(name, { fetchFn = fetch.bind(globalThis
       } catch {
         return [];
       }
+    },
+    /**
+     * Dealers, workshops and towns (tools/region_garages.py): { garages, towns }; none
+     * if not built.
+     */
+    async loadGarages() {
+      const get = async (file, key) => {
+        try {
+          const r = await fetchFn(new URL(file, base));
+          return r.ok ? (await r.json())[key] || [] : [];
+        } catch {
+          return [];
+        }
+      };
+      const [garages, towns] = await Promise.all([get('garages.json', 'garages'), get('towns.json', 'towns')]);
+      return { garages, towns };
     },
     /** Town races generated at build time (tools/region_races.py): races.json, or none. */
     async loadRaces() {

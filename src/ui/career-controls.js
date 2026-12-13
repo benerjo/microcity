@@ -48,11 +48,12 @@ export const CAREER_UI = {
  * @param {{ career: ReturnType<import('../gameplay/career.js').createCareer>,
  *   properties: import('../gameplay/properties.js').Property[], races: any[],
  *   input: ReturnType<import('../core/input.js').createInput>,
- *   flash: (text: string, s?: number, cls?: string) => void, garageEl: HTMLElement, onCarChanged: (what: 'switch' | 'tuning') => void,
- *   region: string }} deps
- *   region: the map ("cyprus", "fixture:<name>"): the last place driven is kept per map
+ *   flash: (text: string, s?: number, cls?: string) => void, shop: any, onCarChanged: (what: 'switch' | 'tuning') => void,
+ *   region: string, onHomeBought?: (p: import('../gameplay/properties.js').Property) => void }} deps
+ *   region: the map ("cyprus", "fixture:<name>"): the last place driven is kept per map;
+ *   shop: the shop screen shell (ui/shop-screen.js); onHomeBought: reveal around it
  */
-export function createCareerControls({ career, properties, races, input, flash, garageEl, onCarChanged, region }) {
+export function createCareerControls({ career, properties, races, input, flash, shop, onCarChanged, region, onHomeBought = () => {} }) {
   /** Property markers in world meters (set for each game session). */
   let markers = [];
   let projection = null;
@@ -68,7 +69,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
   /** Chunks of this map the camera has shown (gameplay/explored.js), and the mark timer. */
   let explored = createExplored(career.exploredOf(region));
   let markIn = 0;
-  const garage = createGarage({ el: garageEl, career, onCarChanged, onClose: () => {} });
+  const garage = createGarage({ shop, career, onCarChanged });
   window.addEventListener('pagehide', () => { controls.saveStop(); career.flush(); });
 
   function markerAt(car) {
@@ -110,7 +111,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
   }
 
   const controls = {
-    get paused() { return garage.open; },
+    get paused() { return shop.open; },
 
     /** Place the property markers for a game session. @param {{ toWorld: (lat: number, lon: number) => { x: number, y: number } }} projection */
     setProjection(p) {
@@ -193,6 +194,9 @@ export function createCareerControls({ career, properties, races, input, flash, 
       });
     },
 
+    /** Property markers in world meters ({ p, x, y }), for the landmarks. */
+    get markers() { return markers; },
+
     /** Property markers for the minimap: { x, y, mine } (same objects every call). */
     minimapHomes() {
       for (const m of markers) m.mine = career.owns(m.p.id);
@@ -231,7 +235,8 @@ export function createCareerControls({ career, properties, races, input, flash, 
         return;
       }
       const why = career.buyProperty(m.p.id);
-      flash(why || `${m.p.name} is yours: a garage for ${m.p.capacity} cars`, 3);
+      flash(why || `${m.p.name} is yours: a home for ${m.p.capacity} cars`, 3);
+      if (!why) onHomeBought(m.p);
     },
 
     /** Busted with `stars`: pay the fine (shown on the race results when racing). */
@@ -296,31 +301,6 @@ export function createCareerControls({ career, properties, races, input, flash, 
     /** Owned properties, as start menu places ("start from there"). */
     homes() {
       return properties.filter((p) => career.owns(p.id)).map((p) => ({ label: p.name, lat: p.lat, lon: p.lon }));
-    },
-
-    /** Property markers (camera transform applied). */
-    drawWorld(ctx, rect) {
-      const R = 6;
-      for (const m of markers) {
-        if (m.x + R < rect.minX || m.x - R > rect.maxX || m.y + R < rect.minY || m.y - R > rect.maxY) continue;
-        const mine = career.owns(m.p.id);
-        ctx.fillStyle = mine ? 'rgba(80, 200, 120, 0.25)' : 'rgba(70, 150, 255, 0.25)';
-        ctx.strokeStyle = mine ? '#50c878' : '#4696ff';
-        ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y, R, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        // House: walls and roof.
-        ctx.fillStyle = mine ? '#50c878' : '#4696ff';
-        ctx.fillRect(m.x - 1.6, m.y - 0.6, 3.2, 2.4);
-        ctx.beginPath();
-        ctx.moveTo(m.x - 2.2, m.y - 0.5);
-        ctx.lineTo(m.x, m.y - 2.6);
-        ctx.lineTo(m.x + 2.2, m.y - 0.5);
-        ctx.closePath();
-        ctx.fill();
-      }
     },
 
     /**

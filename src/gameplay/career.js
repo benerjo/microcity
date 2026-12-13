@@ -58,6 +58,11 @@ export function newCareer() {
     targets: {},
     /** map ("cyprus", "fixture:<name>") -> explored chunks (gameplay/explored.js runs). */
     explored: {},
+    /** map -> places found (gameplay/discovery.js ids); map -> exploration steps paid. */
+    found: {},
+    exploreSteps: {},
+    /** Special paints earned (exploration rewards). */
+    paints: [],
   };
 }
 
@@ -80,6 +85,9 @@ export function createCareer(storage = globalThis.localStorage || null, properti
         d.targets ??= {};
         d.explored ??= {};
         d.introSeen ??= true;
+        d.found ??= {};
+        d.exploreSteps ??= {};
+        d.paints ??= [];
         return d;
       }
     } catch { /* new career */ }
@@ -139,6 +147,27 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       };
       save();
     },
+    /** Places found on a map (gameplay/discovery.js text), '' when none. */
+    foundOf(region) { return data.found[region] || ''; },
+    setFound(region, text) {
+      data.found[region] = text;
+      save();
+    },
+    /** Exploration reward steps paid on a map. */
+    exploreStepsOf(region) { return data.exploreSteps[region] || 0; },
+    /**
+     * A discovery reward: money (and a special paint).
+     * @param {number} money @param {string} [paint] @param {{ region: string, step: number }} [explore]
+     */
+    reward(money, paint = '', explore = null) {
+      data.money += money;
+      data.earned += money;
+      if (paint && !data.paints.includes(paint)) data.paints.push(paint);
+      if (explore) data.exploreSteps[explore.region] = Math.max(this.exploreStepsOf(explore.region), explore.step);
+      save();
+    },
+    /** Special paints earned. */
+    get paints() { return data.paints; },
     /** Has the arrival card been shown? */
     get introSeen() { return !!data.introSeen; },
     seeIntro() {
@@ -218,13 +247,10 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       return '';
     },
 
-    /**
-     * Repair the car being driven, all of it, or as much as the money pays for.
-     * @param {number} [markup] price factor (a roadside mechanic: CARS_CONFIG.roadsideMarkup)
-     */
-    repair(markup = 1) {
+    /** Repair the car being driven (at a workshop), all of it, or as much as the money pays for. */
+    repair() {
       const car = this.current;
-      const cost = Math.round(repairCost(car) * markup);
+      const cost = repairCost(car);
       if (!cost) return 'Nothing to repair';
       if (data.money <= 0) return 'No money for repairs';
       const share = Math.min(1, data.money / cost);
@@ -234,9 +260,18 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       return '';
     },
 
-    /** Cost of repairing the driven car by the roadside. */
-    get roadsideRepairCost() {
-      return Math.round(repairCost(this.current) * CARS_CONFIG.roadsideMarkup);
+    /**
+     * Broke with one car: a workshop repairs up to CARS_CONFIG.charityRepair of the
+     * damage for free (once per session: the caller keeps count).
+     * @returns {string} '' when done, else why not
+     */
+    charityRepair() {
+      if (data.money > 0 || data.cars.length > 1) return 'Only when you have no money and one car';
+      const car = this.current;
+      if (car.damage <= 0) return 'Nothing to repair';
+      car.damage = Math.max(0, car.damage - CARS_CONFIG.charityRepair);
+      save();
+      return '';
     },
 
     /**

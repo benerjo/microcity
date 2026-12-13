@@ -23,6 +23,7 @@
  * chunk is in), streaming chunks around the car, and stopping back to the start menu.
  */
 import { FIXTURE_STATIONS } from '../gameplay/arrest.js';
+import { FIXTURE_GARAGES } from '../gameplay/garages.js';
 import { createProjection } from '../geo/projection.js';
 import { createFixtureSource, createStaticSource, loadFixture } from '../osm/source.js';
 import { createParser } from '../osm/parser-client.js';
@@ -57,7 +58,7 @@ export const TRAVEL = {
   maxRoadM: 250,
 };
 
-export function createLoader({ state, config, map, careerControls, camera, groundTiles, effects, minimap, ui }) {
+export function createLoader({ state, config, map, careerControls, camera, groundTiles, effects, minimap, ui, onSession = () => {} }) {
   let sourcePromise = null;
   /** The map source once loaded (the map screen reads its region and overview). */
   let source = null;
@@ -65,7 +66,8 @@ export function createLoader({ state, config, map, careerControls, camera, groun
   function getSource() {
     sourcePromise ||= (async () => {
       const src = map.fixtureName
-        ? createFixtureSource(await loadFixture(map.fixtureName), FIXTURE_STATIONS[`fixture:${map.fixtureName}`] || [])
+        ? createFixtureSource(await loadFixture(map.fixtureName), FIXTURE_STATIONS[`fixture:${map.fixtureName}`] || [],
+          FIXTURE_GARAGES[`fixture:${map.fixtureName}`])
         : await createStaticSource(map.regionName);
       if (src.loadRaces) {
         try {
@@ -188,6 +190,7 @@ export function createLoader({ state, config, map, careerControls, camera, groun
       ui.showMenu(source, `This place is outside ${source.region.title || source.region.name}.`);
       return;
     }
+    onSession(state.projection, source);
     const parser = (state.parser = createParser({ lat, lon }));
     let lastError = '';
     let startKey = '';

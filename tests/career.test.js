@@ -184,24 +184,25 @@ test('career: a broken save starts a new career', () => {
   assertEqual(createCareer(store).cars.length, 1);
 });
 
-test('career: a wrecked starter car can be repaired, partly when money is short', () => {
+test('career: a wrecked starter car is repaired at a workshop, partly when money is short; broke, half for free', () => {
   const store = memStorage();
   const c = createCareer(store);
   c.damage(200);
   assertEqual(c.current.damage, 1);
-  assertEqual(repairCost(c.current), Math.round(modelOf('hatch').price * CARS_CONFIG.repairShare / 10) * 10, 'no floor: a share of the price');
-  assertEqual(c.roadsideRepairCost, Math.round(repairCost(c.current) * CARS_CONFIG.roadsideMarkup));
-  // Money left after a bad race: not enough for the whole roadside repair.
-  const short = c.roadsideRepairCost / 2;
+  assertEqual(repairCost(c.current), Math.round(modelOf(c.current.model).price * CARS_CONFIG.repairShare / 10) * 10, 'a share of the price');
+  c.current.damage = 0.05;
+  assertEqual(repairCost(c.current), CARS_CONFIG.repairMin, 'at least the minimum');
+  c.current.damage = 1;
   c.busted(5);
   c.busted(5);
   assertEqual(c.money, 0, 'the fine took everything, no debt');
-  assertEqual(c.repair(CARS_CONFIG.roadsideMarkup), 'No money for repairs');
-  c.finishRace({ tier: 1 }, 4); // $350
-  assertEqual(c.repair(CARS_CONFIG.roadsideMarkup), '');
-  assertEqual(c.money, 0);
-  assert(c.current.damage > 0 && c.current.damage < 1, `partly repaired: ${c.current.damage}`);
-  assert(short > 0);
+  assertEqual(c.repair(), 'No money for repairs');
+  assertEqual(c.charityRepair(), '', 'broke with one car: a free repair');
+  assertClose(c.current.damage, 1 - CARS_CONFIG.charityRepair, 1e-9);
+  c.finishRace({ tier: 1 }, 5); // $400
+  assert(c.charityRepair() !== '', 'not with money');
+  assertEqual(c.repair(), '');
+  assert(c.current.damage < 1 - CARS_CONFIG.charityRepair, `repaired: ${c.current.damage}`);
 });
 
 test('career: every career owns the starter garage, old saves get it on load', () => {

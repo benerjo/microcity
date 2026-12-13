@@ -52,7 +52,7 @@ import { raceLog, formatRaceLog } from './gameplay/race-log.js';
 import { createFreeCamera } from './ui/free-camera.js';
 import { createCareer } from './gameplay/career.js';
 import { propertiesFor } from './gameplay/properties.js';
-import { CARS_CONFIG } from './gameplay/cars.js';
+import { formatMoney } from './gameplay/economy.js';
 import { createCareerControls } from './ui/career-controls.js';
 import { createSettings, SCENERY_OPTIONS } from './ui/settings.js';
 import { createToasts } from './ui/toasts.js';
@@ -63,6 +63,8 @@ import { createLoader } from './app/loader.js';
 import { createFrame } from './app/frame.js';
 import { exposeDebug } from './app/debug-hooks.js';
 import { createStartMenuFlow } from './app/start-menu.js';
+import { createCareerWorld } from './app/career-world.js';
+import { createShopScreen } from './ui/shop-screen.js';
 import { createMapScreen } from './ui/map-screen.js';
 import { createWaypoint } from './gameplay/world-map.js';
 import { createWorld } from './world/world.js';
@@ -151,15 +153,18 @@ const state = {
 const bindings = settings.applyBindings(BINDINGS);
 const input = createInput(window, bindings);
 const wantedHud = createWantedHud(document.getElementById('wanted'));
+// The shop screens (home garage, workshop) share one shell; the game pauses while open.
+const shop = createShopScreen({ el: document.getElementById('garage'), money: () => career.money });
 const careerControls = createCareerControls({
   career,
   properties: propertiesFor(mapKey),
   races,
   input,
   flash: (text, s, cls) => raceControls.flash(text, s, cls),
-  garageEl: document.getElementById('garage'),
+  shop,
   onCarChanged: (what) => loader.replaceCar(what),
   region: mapKey,
+  onHomeBought: (p) => careerWorld.discovery.homeBought(p),
 });
 const toasts = createToasts(document.getElementById('toasts'));
 const raceControls = createRaceControls({
@@ -176,7 +181,7 @@ const raceControls = createRaceControls({
   }, {
     keyName: (action) => keyLabel(bindings[action]?.[0] || ''),
     raceInfo: (def) => careerControls.raceInfo(def),
-    hint: (car) => careerControls.hint(car),
+    hint: (car) => careerControls.hint(car) || careerWorld.hint(car),
     locked: (def) => careerControls.canRace(def).startsWith('Locked'),
   }),
   // Debug: rival tuning numbers in the console (gameplay/race-log.js).
@@ -210,6 +215,7 @@ const groundTiles = createGroundTiles({
 
 const loader = createLoader({
   state,
+  onSession: (projection, source) => careerWorld.newSession(projection, source),
   config: CONFIG,
   map: { fixtureName, regionName, trafficOn: params.get('traffic') !== '0', races, records,
     tourSaves: createTourSaves(), vehicleParam: VEHICLE_TUNING[params.get('vehicle')] ? params.get('vehicle') : '' },
@@ -270,36 +276,36 @@ const pause = createPauseMenu({
     restart: () => raceControls.restart(state.races),
     leave: () => raceControls.leave(state.races),
   },
-  roadside: {
-    /** Cost of a roadside repair, or 0 (no damage, or not now). */
-    cost: () => (state.player && state.races?.mode === 'free' ? career.roadsideRepairCost : 0),
-    money: () => career.money,
-    run() {
-      const why = career.repair(CARS_CONFIG.roadsideMarkup);
-      if (!why) loader.replaceCar('tuning');
-      return why;
-    },
-  },
 });
 
 const waypoint = createWaypoint();
+const careerWorld = createCareerWorld({ state, career, careerControls, input, loader, races, properties: propertiesFor(mapKey),
+  region: mapKey, raceTitle, flash: (text, s, cls) => raceControls.flash(text, s, cls), shop, onCarChanged: (what) => loader.replaceCar(what) });
 // Busted: taken to the nearest police station (M18).
 const arrestControls = createArrestControls({ el: document.getElementById('arrest'), state, loader, careerControls, career,
-  toast: (t, s, c) => toasts.show(t, s, c), dismiss: (t) => toasts.dismiss(t) });
+  toast: (t, s, c) => toasts.show(t, s, c), onReleased: () => careerWorld.tow.offer() });
 const mapScreen = createMapScreen({
   el: document.getElementById('map-screen'),
   waypoint,
   context: () => ({ source: loader.source, projection: state.projection, player: state.player, roads: state.world.list('roads'),
     route: state.races?.mode === 'racing' ? state.races.active?.route : null }),
-  pois: (projection) => [
-    ...races.map((def) => ({
-      kind: def.tour ? 'tour' : 'race',
-      ...projection.toWorld(def.waypoints[0][0], def.waypoints[0][1]),
-      label: raceTitle(def),
-      detail: `${raceKind(def)} · ${careerControls.menuInfo(def)}`,
-      locked: careerControls.canRace(def).startsWith('Locked'),
-    })),
-    ...careerControls.mapPois(),
+  // The discovery log: only what the player has found (M21), and the police stations.
+  pois: () => [
+    ...careerWorld.discovery.mapPois().map((p) => {
+      if (p.kind === 'race') {
+        const def = p.race;
+        return { kind: def.tour ? 'tour' : 'race', x: p.x, y: p.y, label: raceTitle(def),
+          detail: `${raceKind(def)} · ${careerControls.menuInfo(def)}`, locked: careerControls.canRace(def).startsWith('Locked') };
+      }
+      if (p.kind === 'home') {
+        const h = p.property;
+        return { kind: 'garage', mine: p.mine, x: p.x, y: p.y, label: h.name,
+          detail: p.mine ? `your home · ${career.carsIn(h.id).length}/${h.capacity} cars` : `${h.town} · for sale ${formatMoney(h.price)} · ${h.capacity} cars` };
+      }
+      if (p.kind === 'workshop') return { kind: 'workshop', tuning: !!p.garage?.tuning, x: p.x, y: p.y, label: `${p.label}, ${p.town}`, detail: p.garage?.tuning ? 'repairs and upgrades' : 'repairs' };
+      if (p.kind === 'dealer') return { kind: 'dealer', x: p.x, y: p.y, label: `${p.label}, ${p.town}`, detail: 'new cars' };
+      return { kind: p.kind, x: p.x, y: p.y, label: p.label, detail: p.detail || '' };
+    }),
     ...arrestControls.stations().map((st) => ({ kind: 'police', x: st.x, y: st.y, label: st.name, detail: 'Police station' })),
   ],
   // Fast travel to the player's homes, free, not while racing or wanted.
@@ -313,6 +319,7 @@ const mapScreen = createMapScreen({
       return why;
     },
   },
+  counts: () => careerWorld.discovery.counts(),
 });
 // A click on the minimap opens the map screen (M from the keyboard).
 minimapCanvas.addEventListener('click', () => { if (state.player && !pause.open && !careerControls.paused) mapScreen.show(); });
@@ -321,7 +328,7 @@ const freeCamera = createFreeCamera({ canvas, camera, input, active: () => state
 
 const frame = createFrame({
   state, config: CONFIG, debug, input, canvas, ctx, view, camera, effects, audio, settings, groundTiles,
-  minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader, mapScreen, waypoint,
+  minimap, minimapCanvas, raceControls, careerControls, careerWorld, wantedHud, freeCamera, pause, loader, mapScreen, waypoint,
   roadInfo: createRoadInfo(), roadHud: createRoadHud(document.getElementById('road')),
   carHud: createCarHud(document.getElementById('car-hud')),
   hudLayer: document.getElementById('hud-layer'), dim: document.getElementById('dim'),

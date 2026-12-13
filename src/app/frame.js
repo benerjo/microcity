@@ -50,7 +50,7 @@ const NO_CARS = [];
  * @param {{ w: number, h: number }} deps.view CSS pixel size of the canvas
  * @param {any} deps.camera @param {any} deps.effects @param {any} deps.audio @param {any} deps.settings
  * @param {any} deps.groundTiles @param {any} deps.minimap @param {HTMLElement} deps.minimapCanvas
- * @param {any} deps.raceControls @param {any} deps.careerControls @param {any} deps.wantedHud
+ * @param {any} deps.raceControls @param {any} deps.careerControls @param {any} deps.careerWorld @param {any} deps.wantedHud
  * @param {any} deps.freeCamera @param {any} deps.pause @param {any} deps.loader
  * @param {ReturnType<import('../gameplay/road-info.js').createRoadInfo>} deps.roadInfo
  * @param {ReturnType<import('../ui/road-hud.js').createRoadHud>} deps.roadHud
@@ -63,7 +63,7 @@ const NO_CARS = [];
  */
 export function createFrame(deps) {
   const { state, config, debug, input, canvas, ctx, view, camera, effects, audio, settings, groundTiles,
-    minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader, roadInfo, roadHud, mapScreen, waypoint,
+    minimap, minimapCanvas, raceControls, careerControls, careerWorld, wantedHud, freeCamera, pause, loader, roadInfo, roadHud, mapScreen, waypoint,
     carHud, hudLayer, dim, arrestControls } = deps;
   /** Debug timings (ms, smoothed): where the frame goes. */
   /** Smoothed render costs (ms) shown by the debug overlay; `last`: the last frame's raw
@@ -115,7 +115,6 @@ export function createFrame(deps) {
     if (state.phase !== 'menu' && !pause.open && !careerControls.paused && !mapScreen.open) {
       if (debug && input.actionPressed('freeCamera')) state.freeCamera = !state.freeCamera;
       if (state.player) arrestControls.update(dt); // busted: fade, tow, release (M18)
-      if (arrestControls.towOffered && input.actionPressed('tow')) arrestControls.acceptTow(); // paid tow to a garage
       if (state.player) state.clock.step(dt); // the time of day runs while driving
       if (state.player && !arrestControls.frozen) {
         // Grip of what the wheels are on, before the car moves.
@@ -126,6 +125,7 @@ export function createFrame(deps) {
           locked: arrestControls.locked, onBusted });
         if (impact > 0) state.lastImpact = impact;
         careerControls.update(state.races, state.player, dt, impact, (state.life?.wanted.stars || 0) > 0);
+        if (!arrestControls.locked) careerWorld.update(state.player, dt); // discovery, workshops, tow (M21)
         roadInfo.update(state.world.list('roads'), state.player, dt);
         toWaypoint = waypoint.from(state.projection, state.player);
         if (toWaypoint?.arrived) raceControls.flash(`Arrived${toWaypoint.label ? `: ${toWaypoint.label}` : ''}`, 2);
@@ -185,7 +185,7 @@ export function createFrame(deps) {
     const races = state.races;
     const now = performance.now() / 1000;
     raceControls.drawWorld(ctx, races, rect, now);
-    if (races?.mode === 'free') careerControls.drawWorld(ctx, rect);
+    careerWorld.drawWorld(ctx, rect, now);
     const world = state.world;
     if (sc.terraces && state.props) drawTerraceFloor(ctx, state.props.list, rect);
     if (state.props) drawProps(ctx, state.props.list, alpha, rect);

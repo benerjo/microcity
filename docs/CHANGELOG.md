@@ -3,6 +3,36 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M21 — Discovery and workshops (2026-12-13)
+
+- `tools/region_garages.py` (run by `fetch_region.py`): `garages.json` (dealers one per
+  brand per town, workshops, each thinned to one per 2 km, the north capped at 10 a
+  kind, fuel stations as village workshops 5 km from any workshop, one tuning shop per
+  city, an entry point on the nearest drivable road with its heading) and `towns.json`
+  (the chunks now keep `place=city|town|village` nodes). Cyprus: 39 dealers, 121
+  workshops (6 tuning), 510 towns, in 4.5 s.
+- Places found by driving within 80 m (150 m fast on open roads), with a toast; the
+  chunk fog stays. Real shop names and brands are never shown ("Car dealer",
+  "Workshop", "Tuning shop").
+- Landmarks drawn on the ground: dealer forecourt flags, workshop wrench pads (orange
+  at tuning shops), "for sale" boards at homes, the green house at owned ones.
+- Map screen as the discovery log: only found places, a faint "?" over a town with
+  something left to find, a list (`L`) filtered by kind with counts, Enter sets the
+  marker; dealers and workshops in the legend.
+- Workshops (`ui/workshop-controls.js` on the new shop shell `ui/shop-screen.js`):
+  repair at the top (10 % of the price × damage, at least $150, partial when short;
+  broke with one car, half the damage free once a session), upgrades only at tuning
+  shops. The home garage keeps switching and selling cars (and buying until M22).
+- Roadside and home repairs removed (the pause menu's repair is gone); the tow (`G`,
+  `ui/tow-controls.js`) goes to the nearest found workshop or home for $100 + $8/km,
+  at most $400; after an arrest a toast offers it.
+- Stored cars already stay in the home they were parked in; switching happens there.
+- Rewards: first visit of a town $250 (a city $500); island explored at 10 / 25 / 50 /
+  75 %: $1,000 / $2,500 / $5,000 / $10,000 and a special paint (saved in the career);
+  buying a home reveals the map and places within 1.5 km (the starter home at the
+  first drive: in Limassol 3 races, a workshop and the villa); a home is bought only
+  once its board was found.
+
 ## M20 — Homes and last stop (2026-12-13)
 
 - Start screen: one vertical keyboard list over the dimmed island map (Continue with
