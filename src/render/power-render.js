@@ -54,6 +54,8 @@ export const POWER_STYLE = {
   /** Thinnest drawn line, in device pixels: cables must still read at race zoom. */
   minPx: 0.9,
   shadow: 'rgba(25, 25, 25, 0.16)',
+  /** Shadow length on the ground per meter of height. */
+  shadowPerM: 0.22,
   /** Spans longer than this are not drawn (a line crossing a chunk gap). */
   maxSpanM: 900,
 };
@@ -304,7 +306,7 @@ export function drawPowerShadows(ctx, lines, rect, style = POWER_STYLE) {
     const p = f.points;
     const n = p.length / 2;
     const big = f.kind === 'line';
-    const d = heightOf(f, style) * BUILDING_STYLE.shadowPerM;
+    const d = heightOf(f, style) * style.shadowPerM;
     const half = big ? style.lineArm : style.minorArm;
     // Supports: a stroke from the foot to the shadow of the arm.
     ctx.lineWidth = big ? 0.9 : 0.35;

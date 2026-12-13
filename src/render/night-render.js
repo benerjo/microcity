@@ -33,6 +33,9 @@ import { insideRings } from '../world/scenery.js';
 
 export const NIGHT_STYLE = {
   veil: [8, 14, 36],
+  /** The veil is soft: drawn at this share of the screen resolution and scaled up (a
+   * full-resolution veil filled, cut and blended every frame is costly in Firefox). */
+  veilScale: 0.5,
   lampR: 11,
   lampGlow: 'rgba(255, 196, 110, 0.16)',
   headR: 16,
@@ -123,18 +126,21 @@ export function createNight(style = NIGHT_STYLE) {
       if (darkness <= 0.001) return;
       if (!lightsOn) { lamps = NONE; cars = NONE; }
       const W = ctx.canvas.width, H = ctx.canvas.height;
+      const s = style.veilScale;
+      const VW = Math.ceil(W * s), VH = Math.ceil(H * s);
       if (!veil) veil = document.createElement('canvas');
-      if (veil.width !== W || veil.height !== H) { veil.width = W; veil.height = H; }
+      if (veil.width !== VW || veil.height !== VH) { veil.width = VW; veil.height = VH; }
       const v = veil.getContext('2d');
       v.setTransform(1, 0, 0, 1, 0, 0);
       v.globalCompositeOperation = 'source-over';
-      v.clearRect(0, 0, W, H);
+      v.clearRect(0, 0, VW, VH);
       const [r, g, b] = style.veil;
       v.fillStyle = `rgba(${r}, ${g}, ${b}, ${darkness})`;
-      v.fillRect(0, 0, W, H);
+      v.fillRect(0, 0, VW, VH);
       // Holes where the light falls.
       v.globalCompositeOperation = 'destination-out';
-      v.setTransform(ctx.getTransform());
+      const m = ctx.getTransform();
+      v.setTransform(m.a * s, m.b * s, m.c * s, m.d * s, m.e * s, m.f * s);
       for (const l of lamps) hole(v, l.x, l.y, style.lampR, 0.85);
       for (const c of cars) {
         if (!near(c, rect)) continue;
@@ -143,7 +149,7 @@ export function createNight(style = NIGHT_STYLE) {
       }
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(veil, 0, 0);
+      ctx.drawImage(veil, 0, 0, W, H);
       ctx.restore();
 
       // Glows on top, in world units (the caller's camera transform is on ctx).

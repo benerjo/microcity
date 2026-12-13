@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!--
+  MicroCity: a top-down racing game on the real streets of Cyprus.
+  Copyright (C) 2026 benerjo
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Render bench</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 12px sans-serif; overflow: hidden; }
+  iframe { border: 0; width: 100%; height: calc(100% - 22px); display: block; }
+  #status { height: 22px; line-height: 22px; padding: 0 8px; }
+  #results { display: none; flex-direction: column; height: calc(100% - 22px); padding: 8px; box-sizing: border-box; gap: 8px; }
+  #results textarea { flex: 1; background: #000; color: #ddd; font: 13px monospace; border: 1px solid #444; padding: 8px; }
+  #results button { align-self: flex-start; font: 14px sans-serif; padding: 4px 14px; }
+</style>
+</head>
+<body>
+<div id="status">Loading…</div>
+<iframe id="game"></iframe>
+<div id="results"><button id="copy">Copy the results</button><textarea id="text" readonly></textarea></div>
+<script type="module" src="render-bench.js"></script>
+</body>
+</html>

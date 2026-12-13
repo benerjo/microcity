@@ -23,6 +23,24 @@ lives in `ROADMAP.md`; when a milestone is done and verified, its items move her
   (`roof-look.js` `heaterSpots`) and dropped where they would stick out of a concave
   footprint (L, U, courtyard blocks: they floated over streets in Famagusta old town);
   no ridge or dome on a roof that does not fill its box (`minBoxFill` 0.8).
+- Firefox frame rate (slowdowns to 20 FPS reported in Famagusta): the brake lights glow
+  with two drawn halos instead of a `shadowBlur` per braking car (a blur pass each, slow
+  in Firefox), and the night veil is drawn at half resolution then scaled up (4 times
+  fewer pixels filled, cut and blended every frame; it is soft anyway). Name signs are
+  drawn once into a small canvas per name and zoom step, then copied: Firefox
+  re-rasterised their text every frame (the user's bench: turning signs off alone
+  lifted it to 50 FPS, p95 22 ms). Measured in
+  Chromium: 3 ms of JS per frame in the old town, chunk loads cost under 10 ms of cache
+  rebuilds, every layer is culled to the view. `tools/render-bench.html` measures it
+  in the browser it runs in; a Firefox window in the background caps itself (an empty
+  page fell from 49 to 31 FPS), so run it in front. It runs every lap in one go and
+  ends with the whole table as text to copy.
+- Building shadows on the ground removed: each was the footprint stamped twice along
+  the light, which read as two shadows of two greys and, with gaps at the corners, made
+  the buildings look afloat. The walls drawn in perspective already give the height.
+- Street lamps are lit at night only: by day their glass is grey and the warm halo under
+  the head is gone (it was drawn at every hour; the night layer already lit them only
+  after dusk).
 - `docs/CARS.md`: every car the player can drive, with its in-game picture
   (`docs/cars/*.png`) and its numbers (price, speeds, handling, damage, upgrades).
 - Fixture check: heavy vehicles move as fast as the rest of the traffic, never stuck,

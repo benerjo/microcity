@@ -567,9 +567,9 @@ including default road widths per `highway` value.
   gain did not justify it.
 - **Ground content** (`ground.js`): areas, waterways, then roads layer by layer (bridge
   shadow, sidewalks, footways, casing or bridge parapets, surface, dashed lane markings
-  from `lanes`, tunnel walls), rails and tree rows, building shadows, then barriers
-  (solid: a light core in a dark edge, at least 0.4 m and 2 device px wide, above the
-  shadows that run along them; a thin dark line vanished on dark ground), tree shadows.
+  from `lanes`, tunnel walls), rails and tree rows, then barriers (solid: a light core
+  in a dark edge, at least 0.4 m and 2 device px wide; a thin dark line vanished on dark
+  ground), tree shadows. Buildings cast no shadow on the ground.
   Draw order per
   frame: ground tiles → skid marks → vehicles → smoke/sparks → tree crowns → buildings →
   debug.
@@ -636,6 +636,12 @@ including default road widths per `highway` value.
   `tools/junction-sheet.html` (dev only, not in the site build) draws a contact sheet
   of random junctions and roundabouts of the region with the ground renderer
   (`?count=&size=&m=&seed=`, `?only=roundabouts`, or `?lat=&lon=` for one view).
+  `tools/render-bench.html` (dev only) runs the game in an iframe at `?lat=&lon=`,
+  pans the free camera around a square and measures the real frame rate
+  (requestAnimationFrame intervals, so the browser's rasterizing counts) with every
+  scenery option on, then each one off, plus an empty-page control (the browser's own
+  cap); `&hour=` holds the game clock, `&post=` sends the summary as JSON. Debug mode
+  keeps the last frame's raw render costs in `timing.last` (ground, middle, buildings).
 - **Surface** (`world/surface.js`, pure): what the player's car is on: the OSM `surface`
   of the road or path under it (untagged: by class, tracks unpaved), else a sidewalk
   (paved) within 4 m of a road edge, else the smallest ground area (grass, sand,

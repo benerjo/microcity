@@ -19,7 +19,7 @@
  */
 /**
  * Static ground layer: areas (textured: ground-detail.js), water, roads (with manholes and
- * patches), barriers, building shadows, tree shadows, drawn
+ * patches), barriers, tree shadows, drawn
  * with a cached Path2D per feature. Rendered into tiles by ground-tiles.js.
  * Must be called with the camera transform applied (units = meters).
  */
@@ -75,7 +75,6 @@ export const STYLE = {
 /** Areas are drawn in this order (later on top). */
 const AREA_ORDER = ['sea', 'landuse', 'grass', 'forest', 'park', 'pitch', 'sand', 'parking', 'pedestrian', 'marketplace', 'water'];
 const CASING = 1.2; // meters added around drivable roads
-const SHADOW_STEPS = [0.5, 1];
 const SIDEWALK = 2;     // meters of sidewalk on each side
 const BRIDGE_EDGE = 0.8; // meters of parapet on each side
 const MARK_WIDTH = 0.15;
@@ -402,25 +401,9 @@ export function drawGround(ctx, world, rect, opts = {}) {
 
   if (opts.scenery?.powerLines !== false) drawPowerShadows(ctx, lines, rect);
 
-  // Buildings themselves are drawn above vehicles (buildings.js); the ground only gets
-  // their shadow, cast away from the light, longer for taller buildings.
-  const S = BUILDING_STYLE;
-  ctx.fillStyle = S.shadow;
-  for (const f of world.list('buildings')) {
-    if ((f.layer || 0) < 0 || !visible(f.bbox, rect, S.maxShadowM)) continue;
-    const d = Math.min(f.height * S.shadowPerM, S.maxShadowM);
-    const p = ringsPath(f);
-    // Footprint swept along the shadow direction (two steps are enough at this length).
-    for (const t of SHADOW_STEPS) {
-      ctx.save();
-      ctx.translate(-S.light.x * d * t, -S.light.y * d * t);
-      ctx.fill(p, 'evenodd');
-      ctx.restore();
-    }
-    drawn++;
-  }
-
-  drawn += drawBarriers(ctx, lines, rect); // above the building shadows that run along them
+  // Buildings cast no shadow on the ground (removed: a footprint stamped twice read as
+  // two shadows and made the buildings look afloat); they are drawn above the vehicles.
+  drawn += drawBarriers(ctx, lines, rect);
 
   const points = world.list('points');
   drawn += drawTreeShadows(ctx, points, rect); // crowns: trees.js, above the cars
@@ -438,7 +421,7 @@ export function drawGround(ctx, world, rect, opts = {}) {
 
 /**
  * Walls, fences and hedges: solid for the car, so drawn to be seen (a light core in a
- * dark edge, a minimum on-screen width), above the building shadows.
+ * dark edge, a minimum on-screen width).
  * @param {CanvasRenderingContext2D} ctx @param {any[]} lines @param {any} rect
  * @returns {number} features drawn
  */

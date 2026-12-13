@@ -19,8 +19,8 @@
  */
 /**
  * Street furniture seen from above (world/street-layout.js, world/props.js):
- * lamp posts with their arm over the road (outlined, with a warm halo so they read at
- * race speed; a knocked-down lamp lies on the ground), stop signs, traffic lights with an arm over
+ * lamp posts with their arm over the road (outlined so they read at race speed; at night
+ * only, the glass lit and a warm halo; a knocked-down lamp lies on the ground), stop signs, traffic lights with an arm over
  * the lane and the light they show now, zebra beacons (black and white posts with a
  * flashing orange globe), flags on their poles (flags-render.js). Each stands on a base
  * plate and casts a long thin shadow away from the light, so it reads as tall and set in
@@ -41,6 +41,8 @@ export const FURNITURE_STYLE = {
   poleTop: '#b4b9bd',
   lampHead: '#3b3e42',
   lampGlass: '#ffe9a8',
+  /** The glass of a lamp by day (switched off). */
+  lampGlassOff: '#9a978d',
   /** Lamps: drawn pole radius (the hitbox is smaller: forgiving), outline, halo under the
    * head, a darker and longer shadow, and a minimum pole radius in device pixels. */
   lampPoleR: 0.22,
@@ -66,8 +68,9 @@ export const FURNITURE_STYLE = {
  * @param {any[]} props every prop (only the street furniture is drawn)
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect
  * @param {number} time seconds (traffic lights, beacons)
+ * @param {boolean} lit street lamps switched on (night, daylight.js lightsOn)
  */
-export function drawFurniture(ctx, props, rect, time, style = FURNITURE_STYLE) {
+export function drawFurniture(ctx, props, rect, time, lit, style = FURNITURE_STYLE) {
   const lx = -BUILDING_STYLE.light.x, ly = -BUILDING_STYLE.light.y;
   const t = ctx.getTransform();
   const minR = style.lampMinPx / (Math.hypot(t.a, t.b) || 1);
@@ -90,7 +93,7 @@ export function drawFurniture(ctx, props, rect, time, style = FURNITURE_STYLE) {
     ctx.translate(p.x, p.y);
     if (p.loose) { drawFallenLamp(ctx, p, style); ctx.restore(); continue; }
     ctx.rotate(p.angle);
-    if (p.cls === 'lamp') drawLamp(ctx, p, Math.max(style.lampPoleR, minR), style);
+    if (p.cls === 'lamp') drawLamp(ctx, p, Math.max(style.lampPoleR, minR), lit, style);
     else if (p.cls === 'stop_sign') drawStopSign(ctx, p, style);
     else if (p.cls === 'signal') drawSignal(ctx, p, time, style);
     else if (p.cls === 'flagpole') drawFlag(ctx, p, time);
@@ -119,12 +122,14 @@ function post(ctx, r, style) {
 }
 
 /** Local +x points towards the road (the arm). r: drawn pole radius. */
-function drawLamp(ctx, p, r, style) {
+function drawLamp(ctx, p, r, lit, style) {
   const arm = p.feature.armM || 1.6;
-  ctx.fillStyle = style.lampHalo;
-  ctx.beginPath();
-  ctx.arc(arm, 0, style.lampHaloR, 0, Math.PI * 2);
-  ctx.fill();
+  if (lit) {
+    ctx.fillStyle = style.lampHalo;
+    ctx.beginPath();
+    ctx.arc(arm, 0, style.lampHaloR, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = style.lampOutline;
   const o = style.lampOutlineW;
   ctx.fillRect(-r * 2 - o, -r * 2 - o, (r * 2 + o) * 2, (r * 2 + o) * 2);
@@ -152,7 +157,7 @@ function drawLamp(ctx, p, r, style) {
   ctx.beginPath();
   ctx.ellipse(arm, 0, 0.38, 0.2, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = style.lampGlass;
+  ctx.fillStyle = lit ? style.lampGlass : style.lampGlassOff;
   ctx.beginPath();
   ctx.ellipse(arm + 0.05, 0, 0.24, 0.11, 0, 0, Math.PI * 2);
   ctx.fill();

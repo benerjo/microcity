@@ -56,9 +56,7 @@ export const BUILDING_STYLE = {
   wallLight: 0.8,
   /** Number of wall shade buckets (walls are batched per bucket). */
   shades: 4,
-  /** Ground shadow offset per meter of height (drawn in the ground tiles). */
-  shadowPerM: 0.22,
-  maxShadowM: 8,
+  /** Shadow of the bridges on the ground (ground.js). */
   shadow: 'rgba(30, 28, 26, 0.32)',
 };
 

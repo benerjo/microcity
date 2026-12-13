@@ -82,6 +82,8 @@ const DAMAGE = { scuffs: 0.12, crack: 0.4, crumple: 0.7 };
 /** Scuff spots on the body, in shares of the length and width (fixed, so they do not flicker). */
 const SCUFFS = [[0.42, -0.38], [-0.4, 0.36], [0.15, 0.42], [-0.12, -0.42], [0.36, 0.3], [-0.3, -0.3]];
 
+/** Brake light glow: halo radius (m) and opacity, widest first. */
+const BRAKE_GLOW = [[0.55, 0.18], [0.38, 0.3]];
 const GLASS = '#22303c';
 const GLASS_SHINE = 'rgba(255, 255, 255, 0.18)';
 const OUTLINE = 'rgba(0, 0, 0, 0.45)';
@@ -245,15 +247,22 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
   ctx.roundRect(hl - 0.2, hw - 0.62, 0.16, 0.42, 0.06);
   ctx.fill();
   if (state.braking) {
-    ctx.shadowColor = 'rgba(255, 40, 20, 0.9)';
-    ctx.shadowBlur = 6;
+    // Glow as two soft halos behind the lamps (a shadowBlur costs a blur pass per car,
+    // slow in Firefox when many cars brake at once).
+    for (const [r, a] of BRAKE_GLOW) {
+      ctx.fillStyle = `rgba(255, 40, 20, ${a})`;
+      ctx.beginPath();
+      ctx.ellipse(-hl + 0.1, -hw + 0.41, r * 0.6, r, 0, 0, Math.PI * 2);
+      ctx.moveTo(-hl + 0.1 + r * 0.6, hw - 0.41);
+      ctx.ellipse(-hl + 0.1, hw - 0.41, r * 0.6, r, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   ctx.fillStyle = state.braking ? '#ff3a24' : '#8a1d14';
   ctx.beginPath();
   ctx.roundRect(-hl + 0.03, -hw + 0.2, 0.15, 0.42, 0.05);
   ctx.roundRect(-hl + 0.03, hw - 0.62, 0.15, 0.42, 0.05);
   ctx.fill();
-  ctx.shadowBlur = 0;
   if (state.damage > DAMAGE.scuffs) drawDamage(ctx, state.damage, L, W, c1, screen, inset);
   ctx.restore();
 }

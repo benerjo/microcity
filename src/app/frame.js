@@ -67,7 +67,9 @@ export function createFrame(deps) {
     minimap, minimapCanvas, raceControls, careerControls, wantedHud, freeCamera, pause, loader, roadInfo, roadHud, mapScreen, waypoint,
     carHud, hudLayer, dim, arrestControls } = deps;
   /** Debug timings (ms, smoothed): where the frame goes. */
-  const timing = { update: 0, ground: 0, buildings: 0, hud: 0, frame: 0 };
+  /** Smoothed render costs (ms) shown by the debug overlay; `last`: the last frame's raw
+   * costs (ground tiles, what lies between them and the buildings, buildings and roofs). */
+  const timing = { update: 0, ground: 0, buildings: 0, hud: 0, frame: 0, last: { ground: 0, middle: 0, buildings: 0, frame: 0 } };
   const smooth = (key, ms) => { timing[key] += (ms - timing[key]) * 0.1; };
   const rect = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   const pose = { x: 0, y: 0, angle: 0 };
@@ -200,7 +202,8 @@ export function createFrame(deps) {
     }
     if (state.props?.moving.length) drawProps(ctx, state.props.moving, alpha, rect, true);
     // Lamp posts, signs and traffic lights stand taller than the cars.
-    if (state.props) drawFurniture(ctx, state.props.list, rect, now);
+    // Street lamps lit at night only (always off when the day-night cycle is switched off).
+    if (state.props) drawFurniture(ctx, state.props.list, rect, now, !!(sc.dayNight && state.clock?.lightsOn));
     effects.drawParticles(ctx);
     const b0 = performance.now();
     // Tree crowns over the cars (their shadows are in the ground tiles), under the buildings.
@@ -284,6 +287,11 @@ export function createFrame(deps) {
       smooth('buildings', b1 - b0);
       smooth('hud', h1 - b1);
       smooth('frame', h1 - r0);
+      const last = timing.last;
+      last.ground = g1 - g0;
+      last.middle = b0 - g1;
+      last.buildings = b1 - b0;
+      last.frame = h1 - r0;
       drawDebugText(ctx, debugLines({ state, camera, loop: deps.loop(), groundTiles, timing, car }));
     }
   }
