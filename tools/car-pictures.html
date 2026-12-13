@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!--
+  MicroCity: a top-down racing game on the real streets of Cyprus.
+  Copyright (C) 2026 benerjo
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MicroCity car pictures</title>
+<style>
+  html, body { margin: 0; background: #1b1d22; color: #ddd; font: 12px sans-serif; }
+  .grid { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
+  .one canvas { display: block; }
+  figure { margin: 0; }
+</style>
+</head>
+<body>
+<!-- Dev page (not shipped): the pictures of docs/cars/. Without parameters, every maker's
+     model in a grid; with ?look=<look id>, that car alone at the top left, for a headless
+     screenshot of 280 x 140 px (tools/car_pictures.py). -->
+<div id="out"></div>
+<script type="module">
+import { drawVehicle } from '../src/render/sprites.js';
+import { BRANDS } from './car-makers.js';
+
+/** Picture layout of docs/CARS.md: 280 x 140 px at 40 px/m, car at (3.5, 1.65) m. */
+const PIC = { w: 280, h: 140, scale: 40, x: 3.5, y: 1.65, ground: '#4a4d52' };
+
+function picture(model, color) {
+  const c = document.createElement('canvas');
+  c.width = PIC.w;
+  c.height = PIC.h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = PIC.ground;
+  ctx.fillRect(0, 0, PIC.w, PIC.h);
+  ctx.setTransform(PIC.scale, 0, 0, PIC.scale, 0, 0);
+  const car = { type: 'compact', color, look: model.look, tuning: { length: model.L, width: model.W } };
+  drawVehicle(ctx, { x: PIC.x, y: PIC.y, angle: 0 }, car, {});
+  return c;
+}
+
+const only = new URLSearchParams(location.search).get('look');
+const out = document.getElementById('out');
+out.className = only ? 'one' : 'grid';
+for (const brand of BRANDS) {
+  for (const model of brand.models) {
+    if (only && model.look !== only) continue;
+    const c = picture(model, brand.palette[0]);
+    if (only) out.append(c);
+    else {
+      const f = document.createElement('figure');
+      f.append(c, document.createElement('br'), `${brand.name} ${model.n} (${model.look})`);
+      out.append(f);
+    }
+  }
+}
+document.title = only ? 'ready' : document.title;
+</script>
+</body>
+</html>

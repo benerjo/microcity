@@ -767,6 +767,17 @@ including default road widths per `highway` value.
   `roadster`, `muscle`, `gt`, `super`) that replaces the type's silhouette; the extra
   details of those looks (pickup bed, bonnet scoop, roof rails, rally number and lamps,
   open roadster cabin, engine louvres, spare wheel) are in `car-details.js`.
+  The car makers' looks (docs/CARS.md, accepted 2026-12-13, not yet sold in the game)
+  are 29 more `SHAPES` entries named `maker-model` (`brand-looks.js`): a reused model
+  keeps its base silhouette and adds its maker's cue set, a new model has its own; a
+  `profile` gives a shaped body outline (flared, wedge, hyper, longtail) instead of the
+  rounded box. Only looks with `brand: true` call the extra hooks: `car-brand-details.js`
+  (stripes, trim, arches, scoops, louvres, canopy, fins, wings) and `car-lamps.js`
+  (eight lamp shapes, placed from half-width tables of the body outline so that no lamp
+  ever crosses it). `vehicle.color` may also be a `#rrggbb` hex paint. Dev pages:
+  `tools/showroom.html` (every maker and model, large, in several colours) and
+  `tools/car-pictures.html` (one picture per model, saved to `docs/cars/` by
+  `tools/car_pictures.py`), both fed by `tools/car-makers.js`.
   `state.damage` adds scuffs, a cracked windscreen, a crumpled nose. Buses and trucks
   are drawn by `heavy-sprites.js`: bus liveries (`BUS_LIVERIES`: green town bus, orange
   coast bus, white and blue intercity coach, painted village bus with a loaded roof

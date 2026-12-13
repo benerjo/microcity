@@ -25,10 +25,15 @@
  * have their own looks (`vehicle.look`), so a saloon or a van bought at the dealer does
  * not look like the AI traffic. Damage shows as scuffs, a cracked windscreen and a
  * crumpled nose. Buses and trucks are drawn by render/heavy-sprites.js, the extra
- * details of the dealer looks by render/car-details.js.
+ * details of the dealer looks by render/car-details.js. The car makers' models
+ * (render/brand-looks.js) add their cues through render/car-brand-details.js and
+ * render/car-lamps.js; `vehicle.color` may also be a '#rrggbb' paint.
  */
 import { drawHeavy } from './heavy-sprites.js';
 import { drawBodyDetails, drawOpenCabin, drawRoofDetails } from './car-details.js';
+import { brandLooks } from './brand-looks.js';
+import { drawBrandAero, drawBrandBody, drawBrandTop, drawCanopy, traceProfile } from './car-brand-details.js';
+import { drawBrandLamps } from './car-lamps.js';
 
 /** Body colors by name (rivals and traffic pick a name; the player is red). */
 export const CAR_PAINT = {
@@ -76,6 +81,8 @@ const SHAPES = {
 
 // The small cars of the traffic and the car parks look like the dealer's models.
 for (const [type, look] of [['micro', 'citycar'], ['pickup', 'pickup'], ['estate', 'estate'], ['suv', 'suv']]) SHAPES[type] = SHAPES[look];
+// The makers' models (render/brand-looks.js), drawn with their cues by car-brand-details.js.
+Object.assign(SHAPES, brandLooks(SHAPES));
 
 /** Damage marks: from this damage (0..1) on, scuffs; a cracked windscreen; a crumpled nose. */
 const DAMAGE = { scuffs: 0.12, crack: 0.4, crumple: 0.7 };
@@ -87,6 +94,7 @@ const BRAKE_GLOW = [[0.55, 0.18], [0.38, 0.3]];
 const GLASS = '#22303c';
 const GLASS_SHINE = 'rgba(255, 255, 255, 0.18)';
 const OUTLINE = 'rgba(0, 0, 0, 0.45)';
+const HEX = /^#[0-9a-f]{6}$/i;
 
 /** Lighter and darker tones of a body color, cached. */
 const tones = new Map();
@@ -122,7 +130,9 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
   const hw = W / 2;
   const shape = SHAPES[vehicle.look] || SHAPES[vehicle.type] || SHAPES.compact;
   // Taxis and police cars keep their livery.
-  const paint = vehicle.type === 'taxi' || vehicle.type === 'police' ? null : CAR_PAINT[vehicle.color];
+  // The color is a CAR_PAINT name or a '#rrggbb' paint (the makers' palettes).
+  const paint = vehicle.type === 'taxi' || vehicle.type === 'police' ? null
+    : CAR_PAINT[vehicle.color] || (HEX.test(vehicle.color) ? vehicle.color : null);
   const t = toneOf(paint || CAR_PAINT[TYPE_COLOR[vehicle.type]] || CAR_PAINT.red);
 
   // Shadow, offset towards the bottom-right of the screen (same light as the buildings).
@@ -131,7 +141,7 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
   ctx.rotate(pose.angle);
   ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
   ctx.beginPath();
-  ctx.roundRect(-hl, -hw, L, W, [shape.back, shape.front, shape.front, shape.back]);
+  traceBody(ctx, shape, L, W);
   ctx.fill();
   ctx.restore();
 
@@ -149,7 +159,7 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
 
   // Body with an outline; darker hood when the type has one (police).
   ctx.beginPath();
-  ctx.roundRect(-hl, -hw, L, W, [shape.back, shape.front, shape.front, shape.back]);
+  traceBody(ctx, shape, L, W);
   ctx.fillStyle = t.body;
   ctx.fill();
   ctx.lineWidth = 0.08;
@@ -162,6 +172,11 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
     ctx.fillRect(L * shape.cabin[1], -hw, hl, W);
     ctx.fillRect(-hl, -hw, hl + L * shape.cabin[0], W);
     ctx.restore();
+  }
+  // A shaped body (profile) keeps its paintwork inside the outline.
+  if (shape.profile) {
+    ctx.save();
+    ctx.clip();
   }
   // Light from the top-left: a darker band along the right side.
   ctx.fillStyle = t.shade;
@@ -187,6 +202,7 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
     ctx.fillRect(-hl + 0.4, hw - 0.13, L - 0.8, 0.07);
   }
 
+  if (shape.brand) drawBrandBody(ctx, shape, t, L, W);
   drawBodyDetails(ctx, shape, t, L, W);
   // Cabin: windscreen, rear window, roof (and side windows as a glass frame).
   const c0 = L * shape.cabin[0];
@@ -194,9 +210,12 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
   const inset = W * 0.1;
   const screen = L * shape.screen;
   const rear = L * shape.rear;
-  if (shape.open) drawOpenCabin(ctx, c0, c1, W);
+  if (shape.open) drawOpenCabin(ctx, c0, c1, W, shape.seats);
+  else if (shape.canopy) drawCanopy(ctx, c0, c1, hw, inset);
   else drawCabin(ctx, t, c0, c1, hw, W, inset, screen, rear);
   drawRoofDetails(ctx, shape, L, W, c0, c1, inset);
+  if (shape.brand) drawBrandTop(ctx, shape, t, L, W, c0, c1, inset, screen, rear);
+  if (shape.profile) ctx.restore();
   if (shape.roofStripe) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
     ctx.fillRect(c0 + rear, -0.12, c1 - c0 - rear - screen, 0.24);
@@ -223,6 +242,7 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
     ctx.roundRect(-hl + 0.05, shape.wing ? -hw - 0.08 : -hw + 0.25, shape.wing ? 0.32 : 0.2, shape.wing ? W + 0.16 : W - 0.5, 0.06);
     ctx.fill();
   }
+  if (shape.brand) drawBrandAero(ctx, shape, t, L, W);
 
   if (shape.sign) {
     ctx.fillStyle = '#fff6c8';
@@ -241,11 +261,13 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
   }
 
   // Headlights and tail lights.
-  ctx.fillStyle = '#fbf6d6';
-  ctx.beginPath();
-  ctx.roundRect(hl - 0.2, -hw + 0.2, 0.16, 0.42, 0.06);
-  ctx.roundRect(hl - 0.2, hw - 0.62, 0.16, 0.42, 0.06);
-  ctx.fill();
+  if (!shape.lamps) {
+    ctx.fillStyle = '#fbf6d6';
+    ctx.beginPath();
+    ctx.roundRect(hl - 0.2, -hw + 0.2, 0.16, 0.42, 0.06);
+    ctx.roundRect(hl - 0.2, hw - 0.62, 0.16, 0.42, 0.06);
+    ctx.fill();
+  }
   if (state.braking) {
     // Glow as two soft halos behind the lamps (a shadowBlur costs a blur pass per car,
     // slow in Firefox when many cars brake at once).
@@ -258,13 +280,22 @@ export function drawVehicle(ctx, pose, vehicle, state = {}) {
       ctx.fill();
     }
   }
-  ctx.fillStyle = state.braking ? '#ff3a24' : '#8a1d14';
-  ctx.beginPath();
-  ctx.roundRect(-hl + 0.03, -hw + 0.2, 0.15, 0.42, 0.05);
-  ctx.roundRect(-hl + 0.03, hw - 0.62, 0.15, 0.42, 0.05);
-  ctx.fill();
+  if (shape.lamps) drawBrandLamps(ctx, shape, L, W, !!state.braking);
+  else {
+    ctx.fillStyle = state.braking ? '#ff3a24' : '#8a1d14';
+    ctx.beginPath();
+    ctx.roundRect(-hl + 0.03, -hw + 0.2, 0.15, 0.42, 0.05);
+    ctx.roundRect(-hl + 0.03, hw - 0.62, 0.15, 0.42, 0.05);
+    ctx.fill();
+  }
   if (state.damage > DAMAGE.scuffs) drawDamage(ctx, state.damage, L, W, c1, screen, inset);
   ctx.restore();
+}
+
+/** Body outline: a rounded box, or the profile of a shaped look. */
+function traceBody(ctx, shape, L, W) {
+  if (shape.profile) traceProfile(ctx, shape.profile, L, W);
+  else ctx.roundRect(-L / 2, -W / 2, L, W, [shape.back, shape.front, shape.front, shape.back]);
 }
 
 /** Closed cabin: glass frame, roof, windscreen reflection. */

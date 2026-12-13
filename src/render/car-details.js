@@ -86,14 +86,15 @@ export function drawBodyDetails(ctx, shape, t, L, W) {
  * The open cabin of a roadster: two seats and a windscreen frame, no roof.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} c0 @param {number} c1 cabin rear and front (m) @param {number} W
+ * @param {string} [seats] seat colour (tan leather by default)
  */
-export function drawOpenCabin(ctx, c0, c1, W) {
+export function drawOpenCabin(ctx, c0, c1, W, seats = '#8a5a3c') {
   const hw = W / 2;
   ctx.fillStyle = '#2a2622';
   ctx.beginPath();
   ctx.roundRect(c0, -hw + 0.22, c1 - c0, W - 0.44, 0.3);
   ctx.fill();
-  ctx.fillStyle = '#8a5a3c'; // tan leather seats
+  ctx.fillStyle = seats;
   for (const y of [-0.38, 0.38]) {
     ctx.beginPath();
     ctx.roundRect(c0 + 0.15, y - 0.24, 0.55, 0.48, 0.12);

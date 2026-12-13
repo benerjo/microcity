@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<!--
+  MicroCity: a top-down racing game on the real streets of Cyprus.
+  Copyright (C) 2026 benerjo
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MicroCity showroom: car makers proposal</title>
+<style>
+  :root {
+    --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --c-page: #1b1d22; --c-panel: rgba(22, 24, 30, 0.95); --c-control: #2a2d35; --c-line: #3a3e48;
+    --c-text: #eceef2; --c-muted: #a6aab4; --c-faint: #6e727c; --c-accent: #ffd640; --c-money: #8fe08f;
+    --c-primary: #2f6fd2; --r-s: 4px; --r-m: 8px; --r-l: 12px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--c-page); color: var(--c-text); font: 14px/1.4 var(--font); }
+  .top { position: sticky; top: 0; z-index: 2; display: flex; gap: 24px; align-items: center; padding: 10px 28px;
+    background: var(--c-panel); border-bottom: 1px solid var(--c-line); }
+  .top h1 { font-size: 18px; margin: 0; }
+  .top .muted, .muted { color: var(--c-muted); }
+  .top label { color: var(--c-muted); cursor: pointer; }
+  main { padding: 8px 20px 60px; max-width: 1500px; margin: 0 auto; }
+  .brand { margin: 28px 0; border-left: 4px solid var(--brand); padding-left: 18px; }
+  .brand header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 4px 32px; }
+  .title { display: flex; align-items: baseline; gap: 12px; grid-column: 1 / -1; }
+  .title h2 { margin: 0; font-size: 28px; letter-spacing: 0.02em; }
+  .tag { color: var(--c-accent); font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 0.08em; }
+  .signature { display: flex; align-self: center; }
+  .sig { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--c-page); margin-right: -6px; box-shadow: 0 0 0 1px var(--c-line); }
+  .identity { margin: 4px 0; color: var(--c-muted); grid-column: 1; }
+  .facts { grid-column: 2; grid-row: 2 / span 2; display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 4px 0; }
+  .facts dt { color: var(--c-faint); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; padding-top: 2px; }
+  .facts dd { margin: 0; }
+  .palette { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+  .chip { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--c-muted); }
+  .dot { width: 16px; height: 16px; border-radius: var(--r-s); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card, 310px)), 1fr)); gap: 14px; margin-top: 14px; }
+  .card { background: var(--c-control); border-radius: var(--r-l); padding: 10px 12px 12px; border: 1px solid var(--c-line); }
+  .stage { display: flex; justify-content: center; padding: 6px 0; border-radius: var(--r-m);
+    background: radial-gradient(ellipse at center, #8f8a7e 0%, #77736a 75%); }
+  .name { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .name h3 { margin: 0; font-size: 16px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: var(--r-s); white-space: nowrap; }
+  .badge.new { background: var(--c-accent); color: #1b1d22; }
+  .badge.reused { background: #3a4050; color: var(--c-muted); font-weight: 500; }
+  .spec { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px; }
+  .price { color: var(--c-money); font-weight: 600; }
+  .line { margin: 6px 0 8px; color: var(--c-muted); font-style: italic; }
+  canvas { max-width: 100%; height: auto; }
+  .swatches { display: flex; justify-content: space-between; background: #77736a; border-radius: var(--r-m); padding: 2px 4px; }
+  .table h2 { font-size: 22px; }
+  table { border-collapse: collapse; width: 100%; max-width: 1000px; }
+  th, td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--c-line); }
+  th { color: var(--c-faint); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+  td.new { color: var(--c-accent); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Showroom: car makers proposal</h1>
+  <span class="muted" id="count"></span>
+  <label><input type="checkbox" id="plain"> Plain base looks (reused models without the maker's cues)</label>
+  <label><input type="checkbox" id="braking"> Brake lights</label>
+  <span class="muted">Nose to the right; large renders about 5× the race zoom, drawn by the game's renderer.</span>
+</div>
+<main id="brands"></main>
+<script type="module" src="showroom.js"></script>
+</body>
+</html>

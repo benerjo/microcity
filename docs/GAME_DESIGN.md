@@ -150,8 +150,16 @@ garages → unlock harder races elsewhere on the island.
 ### Career and economy
 - Prize money by finishing position; entry fees for harder races. Races come in three
   tiers: a tier opens after podiums in the tier below.
-- **Cars**: buy new cars (hatchback, panel van, saloon, sports coupé), each with its own
-  tuning; sell them.
+- **Cars**: buy new cars, each with its own tuning; sell them. Eight invented car
+  makers (`docs/CARS.md`, accepted 2026-12-13), each with a story, a customer segment,
+  a price band, its own dealers and a design language recognisable from above (lamp
+  shape and one recurring cue across its range): Aphra (cheap and cheerful), Karavi
+  (rugged), Meridian (comfort), Halcyon (light and sporty), Talos (muscle and drift),
+  Aetos (exotic precision), Elaia (electric) and Ostro (two hypercars, one hidden
+  dealer). 29 models from $1,600 to $390,000, every career tier covered by at least
+  three makers; every model in its maker's six colours, with cosmetic options (livery,
+  wheels). Pre-owned cars at used lots. Until the makers milestone the game sells 16
+  plain models.
 - **Upgrades**: engine, gearbox, tyres (grip), brakes, weight reduction, visuals.
 - **Properties**: buy properties in towns around the island; each property is a garage
   that stores a number of cars and acts as a home base (start races from there, switch
