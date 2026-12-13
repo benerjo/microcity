@@ -27,6 +27,11 @@
  */
 import { chunkBBox, parseChunkKey } from '../geo/chunks.js';
 
+export const STATIC_CONFIG = {
+  /** Chunk packs kept parsed in memory (each holds up to 16 chunks). */
+  packsKept: 6,
+};
+
 /**
  * Offline source backed by a fixture file: { name, center: {lat, lon}, chunks: { key: raw } }.
  * Chunks not in the fixture are empty.
@@ -45,8 +50,11 @@ export function createFixtureSource(fixture, stations = []) {
 
 /**
  * Static region prepared by tools/region_extract.py and served with the site:
- * <base>/region.json and <base>/c/<iy>/<ix>.json. region.json lists the chunks that
- * exist (`rows`); any other chunk is open sea and is never requested.
+ * <base>/region.json and the chunks, packed by tools/region_pack.py into
+ * <base>/p/<py>/<px>.json (`region.pack` x `region.pack` chunks per file:
+ * `{ v, chunks: { "<iy>/<ix>": raw } }`), or one file per chunk <base>/c/<iy>/<ix>.json
+ * when the region is not packed. region.json lists the chunks that exist (`rows`); any
+ * other chunk is open sea and is never requested.
  * Not versioned with the code (shared by releases), so the base is page-relative.
  * The browser's HTTP cache keeps fetched chunks (no IndexedDB copy).
  * @param {string} name region folder under data/regions/
@@ -63,6 +71,37 @@ export async function createStaticSource(name, { fetchFn = fetch.bind(globalThis
     const { iy, ix } = parseChunkKey(key);
     return (region.rows?.[iy] || []).some(([first, last]) => ix >= first && ix <= last);
   };
+  const size = region.pack || 0;
+  /** Packs fetched lately (a few: the streamer asks for neighbouring chunks in turn). */
+  const packs = new Map();
+  function packOf(py, px) {
+    const id = `${py}/${px}`;
+    let p = packs.get(id);
+    if (p) {
+      packs.delete(id); // most recent last
+    } else {
+      p = fetchFn(new URL(`p/${id}.json`, base)).then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      });
+      p.catch(() => packs.delete(id));
+    }
+    packs.set(id, p);
+    while (packs.size > STATIC_CONFIG.packsKept) packs.delete(packs.keys().next().value);
+    return p;
+  }
+  async function loadOne(key) {
+    const { iy, ix } = parseChunkKey(key);
+    if (size) {
+      const pack = await packOf(Math.floor(iy / size), Math.floor(ix / size));
+      const raw = pack.chunks[`${iy}/${ix}`];
+      if (!raw) throw new Error('chunk missing from its pack');
+      return raw;
+    }
+    const r = await fetchFn(new URL(`c/${iy}/${ix}.json`, base));
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  }
   return {
     kind: 'static',
     region,
@@ -100,11 +139,8 @@ export async function createStaticSource(name, { fetchFn = fetch.bind(globalThis
     async loadChunks(keys, onChunk, onError) {
       await Promise.all(keys.map(async (key) => {
         if (!exists(key)) return onChunk(key, seaChunk(key));
-        const { iy, ix } = parseChunkKey(key);
         try {
-          const r = await fetchFn(new URL(`c/${iy}/${ix}.json`, base));
-          if (!r.ok) throw new Error(`HTTP ${r.status}`);
-          onChunk(key, await r.json());
+          onChunk(key, await loadOne(key));
         } catch (err) {
           onError(key, err);
         }

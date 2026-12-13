@@ -29,7 +29,8 @@
  * or a pill highlights it.
  */
 import { createMapView, decodeOverview, landRects, spreadPins, groupByTown } from '../gameplay/world-map.js';
-import { drawMap, drawRacePin, drawTownPill, MAP_STYLE } from '../render/map-render.js';
+import { drawMap, MAP_STYLE } from '../render/map-render.js';
+import { drawRacePin, drawTownPill } from '../render/map-pins.js';
 import { createProjection } from '../geo/projection.js';
 
 export const MENU_MAP = {

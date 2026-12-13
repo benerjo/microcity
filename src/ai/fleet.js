@@ -71,6 +71,18 @@ export function createFleet({ region, traffic: trafficOn = true, config = FLEET_
     return others;
   }
 
+  /** The look of the car being drawn (reused). */
+  const look = { braking: false };
+  function drawList(ctx, list, alpha, rect, high) {
+    for (const car of list) {
+      if ((car.level > 0) !== high) continue;
+      if (car.x < rect.minX - 5 || car.x > rect.maxX + 5 || car.y < rect.minY - 5 || car.y > rect.maxY + 5) continue;
+      lerpTransform(car, alpha, pose);
+      look.braking = car.controls.brake > 0 && car.speed > 0.5;
+      drawVehicle(ctx, pose, car, look);
+    }
+  }
+
   return {
     traffic,
     levels,
@@ -130,14 +142,8 @@ export function createFleet({ region, traffic: trafficOn = true, config = FLEET_
      */
     /** high: draw the cars on raised decks (else the others), see levels.js. */
     draw(ctx, rivals, alpha, rect, high = false) {
-      for (const list of [traffic.cars, rivals]) {
-        for (const car of list) {
-          if ((car.level > 0) !== high) continue;
-          if (car.x < rect.minX - 5 || car.x > rect.maxX + 5 || car.y < rect.minY - 5 || car.y > rect.maxY + 5) continue;
-          lerpTransform(car, alpha, pose);
-          drawVehicle(ctx, pose, car, { braking: car.controls.brake > 0 && car.speed > 0.5 });
-        }
-      }
+      drawList(ctx, traffic.cars, alpha, rect, high);
+      drawList(ctx, rivals, alpha, rect, high);
     },
 
     clear() {

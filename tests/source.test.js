@@ -56,6 +56,24 @@ test('source: static region fetches listed chunks, makes the others sea, reports
   assert(s.errors.has('6934_6609'), 'listed but missing file is an error (retried later)');
 });
 
+test('source: a packed region fetches each pack once for its chunks', async () => {
+  const log = [];
+  // Pack of 4: chunks 6934_6608 and 6934_6609 are both in p/1733/1652.json.
+  const files = {
+    'region.json': { ...REGION, pack: 4 },
+    'p/1733/1652.json': { v: 1, chunks: { '6934/6608': { key: '6934_6608', v: 2, n: [1], p: [0, 0] } } },
+  };
+  const src = await createStaticSource('test', { fetchFn: fakeFetch(files, log), baseUrl: 'http://x/game/' });
+  const s = sink();
+  await src.loadChunks(['6934_6608', '6934_6609', '7000_7000'], s.onChunk, s.onError);
+  assertEqual(s.got.get('6934_6608').n.length, 1, 'chunk read from its pack');
+  assert(s.errors.has('6934_6609'), 'a listed chunk missing from its pack is an error');
+  assert(s.got.get('7000_7000').s, 'unlisted chunk is sea');
+  await src.loadChunks(['6934_6608'], s.onChunk, s.onError);
+  assertEqual(log.filter((p) => p.startsWith('p/')).length, 1, 'the pack is fetched once');
+  assert(!log.some((p) => p.startsWith('c/')), 'no chunk file requested');
+});
+
 test('source: static region rejects bad names and a missing region', async () => {
   let failed = false;
   try { await createStaticSource('../x', { fetchFn: fakeFetch({}, []), baseUrl: 'http://x/' }); } catch { failed = true; }

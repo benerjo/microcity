@@ -40,8 +40,6 @@
 import { buildRoadGraph } from '../osm/roadgraph.js';
 import { buildRaceRoute, placeCheckpoints, pointAt, routeName, routeFromTour, nearestOnRoute } from './race-route.js';
 import { createRace, stepRace } from './race.js';
-import { chunkIndex, chunkKey } from '../geo/chunks.js';
-import { METERS_PER_DEGREE } from '../geo/projection.js';
 import { createRivals, stepRivals, gridSlots, slotFree, standings, raceProgress, rivalCount } from '../ai/rivals.js';
 import { VEHICLE_TUNING } from '../entities/vehicle-physics.js';
 import { closeRoads } from './closed-roads.js';
@@ -52,50 +50,14 @@ import { trackProgress } from './race-gaps.js';
 import { snapshotTour, restoreRace } from './tour-save.js';
 import { shortcutTest } from './race-shortcuts.js';
 import { rosterFor } from '../ai/rival-roster.js';
+import { SESSION_CONFIG, corridorChunks } from './race-session-config.js';
+
+export { SESSION_CONFIG, corridorChunks };
 
 /** Owner id of the closed-road barriers in the obstacle grid. */
 const BARRIERS = 'race:barriers';
 
 const NONE = Object.freeze([]);
-
-export const SESSION_CONFIG = {
-  /** Drive within this distance of a start marker to be offered the race (meters). */
-  markerRadiusM: 12,
-  /** ...at most this fast (m/s). */
-  markerMaxSpeed: 9,
-  /** Chunks loaded around the waypoints' bounding box before routing (meters). */
-  corridorMarginM: 400,
-  maxCorridorChunks: 160,
-  /** Rivals in every race (tests); null: the race's own count (ai/rivals.js rivalCount). */
-  rivals: null,
-  /** Back on the road in a race: put this far behind the nearest route point (m), with
-   * this time penalty (s). */
-  recoverBackM: 4,
-  recoverPenaltyS: 3,
-  /** Every rival finished this long ago (s of race time): the player did not finish. */
-  dnfAfterS: 45,
-};
-
-/**
- * Chunk keys covering the waypoints' bounding box grown by marginM.
- * @param {[number, number][]} waypoints [lat, lon]
- * @param {number} marginM
- * @returns {string[]}
- */
-export function corridorChunks(waypoints, marginM) {
-  let s = Infinity, w = Infinity, n = -Infinity, e = -Infinity;
-  for (const [lat, lon] of waypoints) {
-    s = Math.min(s, lat); n = Math.max(n, lat);
-    w = Math.min(w, lon); e = Math.max(e, lon);
-  }
-  const dLat = marginM / METERS_PER_DEGREE;
-  const dLon = marginM / (METERS_PER_DEGREE * Math.cos((((s + n) / 2) * Math.PI) / 180));
-  const a = chunkIndex(s - dLat, w - dLon);
-  const b = chunkIndex(n + dLat, e + dLon);
-  const keys = [];
-  for (let iy = a.iy; iy <= b.iy; iy++) for (let ix = a.ix; ix <= b.ix; ix++) keys.push(chunkKey(iy, ix));
-  return keys;
-}
 
 /**
  * @param {{

@@ -25,7 +25,9 @@
 
 export const GRID_CONFIG = { cellSize: 16 };
 
-const OFFSET = 32768; // cells per axis on each side of the origin (±524 km at 16 m)
+/** Cell keys wrap every 32768 cells (524 km at 16 m): a key stays a small integer (no
+ * boxed number per lookup), and cells that far apart never meet on the island. */
+const WRAP = 0x7fff;
 
 /** @param {number} [cellSize] */
 export function createSegmentGrid(cellSize = GRID_CONFIG.cellSize) {
@@ -42,7 +44,7 @@ export function createSegmentGrid(cellSize = GRID_CONFIG.cellSize) {
   let count = 0;
 
   const cellOf = (v) => Math.floor(v / cellSize);
-  const keyOf = (cx, cy) => (cx + OFFSET) * 65536 + (cy + OFFSET);
+  const keyOf = (cx, cy) => (cx & WRAP) * 32768 + (cy & WRAP);
 
   function forCells(i, fn) {
     const x1 = coords[i * 4], y1 = coords[i * 4 + 1], x2 = coords[i * 4 + 2], y2 = coords[i * 4 + 3];

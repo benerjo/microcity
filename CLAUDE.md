@@ -120,7 +120,8 @@ docs/                 design, architecture, roadmap, changelog
 - Nominatim: max 1 request per second, search only on submit (no autocomplete), bounded
   to the region (`viewbox` + `bounded=1`).
 - Bump `FORMAT_VERSION` in `tools/region_extract.py` (and `expandChunk` in the parser)
-  whenever the chunk format changes; feature selection lives in `wanted_*()` there.
+  whenever the chunk format changes; feature selection lives in `wanted_*()` in
+  `tools/region_features.py`. Chunks ship packed 4 x 4 (`tools/region_pack.py`).
 - Tests and automated playtests must use fixtures (`?fixture=`), not the live APIs.
 
 ## Testing and verification

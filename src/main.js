@@ -46,16 +46,14 @@ import { createGeocoder } from './ui/nominatim.js';
 import { createMenu } from './ui/menu.js';
 import { createRaceHud } from './ui/race-hud.js';
 import { racesFor, raceTitle, raceKind } from './gameplay/race-catalog.js';
-import { raceCard, featuredRace, firstFocus, nextRace, tourShape } from './gameplay/race-board.js';
 import { createRecords } from './gameplay/records.js';
 import { createTourSaves } from './gameplay/tour-save.js';
 import { createRaceControls } from './ui/race-controls.js';
 import { raceLog, formatRaceLog } from './gameplay/race-log.js';
 import { createFreeCamera } from './ui/free-camera.js';
 import { createCareer } from './gameplay/career.js';
-import { propertiesFor, starterProperties, propertyOf } from './gameplay/properties.js';
-import { modelOf, CARS_CONFIG } from './gameplay/cars.js';
-import { formatMoney, entryFee } from './gameplay/economy.js';
+import { propertiesFor } from './gameplay/properties.js';
+import { CARS_CONFIG } from './gameplay/cars.js';
 import { createCareerControls } from './ui/career-controls.js';
 import { createSettings, SCENERY_OPTIONS } from './ui/settings.js';
 import { createToasts } from './ui/toasts.js';
@@ -64,6 +62,8 @@ import { travelRefusal } from './gameplay/explored.js';
 import { createPauseMenu } from './ui/pause-menu.js';
 import { createLoader } from './app/loader.js';
 import { createFrame } from './app/frame.js';
+import { exposeDebug } from './app/debug-hooks.js';
+import { createStartMenuFlow } from './app/start-menu.js';
 import { createMapScreen } from './ui/map-screen.js';
 import { createWaypoint } from './gameplay/world-map.js';
 import { createWorld } from './world/world.js';
@@ -183,13 +183,11 @@ const raceControls = createRaceControls({
   onFinish: debug ? (a) => console.info(formatRaceLog(raceLog(a))) : null,
   // "Next race" on the results card: back to the menu, the next race focused.
   onMenu() {
-    lastRaced = state.races?.active?.def || null;
+    startMenu.setLastRaced(state.races?.active?.def || null);
     loader.stop();
     frame.hideHud();
   },
 });
-/** The race left with "Next race" (the menu focuses the one after it). */
-let lastRaced = null;
 const camera = createCamera();
 /** The player's zoom settings, on the camera (pause menu). */
 function applyZoom() {
@@ -228,14 +226,13 @@ const loader = createLoader({
       hud.textContent = text;
     },
     hideMenu: () => menu.hide(),
-    showMenu,
+    showMenu: (source, note) => startMenu.show(source, note),
     loadFailed,
     viewH: () => view.h,
   },
 });
 
-/** Bounds of the region, for the address search (set once region.json is read). */
-let regionBounds = null;
+const startMenu = createStartMenuFlow({ races, records, career, careerControls, mapKey, loader, menu: () => menu });
 /** Start the game at a place (the URL keeps it: a reload starts there again). */
 function startAtPlace(place) {
   const url = new URL(location.href);
@@ -246,18 +243,18 @@ function startAtPlace(place) {
 }
 const menu = createMenu({
   el: document.getElementById('menu'),
-  geocoder: createGeocoder({ bounds: () => regionBounds }),
+  geocoder: createGeocoder({ bounds: () => startMenu.bounds() }),
   onPick: startAtPlace,
   /** A race from the menu: the game starts on its start marker and enters it. */
   onStart(def) {
     raceControls.queue(def);
     startAtPlace({ lat: def.waypoints[0][0], lon: def.waypoints[0][1], label: raceTitle(def) });
   },
-  routeOf,
+  routeOf: (def) => startMenu.routeOf(def),
   onOptions: () => pause.showSettings(() => document.getElementById('options')?.focus()),
   onNewCareer() {
     career.reset();
-    loader.getSource().then((source) => { if (state.phase === 'menu') showMenu(source); });
+    loader.getSource().then((source) => { if (state.phase === 'menu') startMenu.show(source); });
   },
 });
 
@@ -352,35 +349,8 @@ const loop = createLoop({
 loop.start();
 
 if (debug) {
-  window.__game = {
-    state,
-    renderScale,
-    camera,
-    loop,
-    input,
-    groundTiles,
-    effects,
-    minimap,
-    audio,
-    config: CONFIG,
-    timing: frame.timing,
-    surface: frame.surface,
-    get world() { return state.world; },
-    get player() { return state.player; },
-    get races() { return state.races; },
-    get life() { return state.life; },
-    /** Times and gaps of the race in progress (or just finished). */
-    raceLog: () => (state.races?.active?.race ? formatRaceLog(raceLog(state.races.active)) : ''),
-    records,
-    career,
-    careerControls,
-    settings,
-    pause,
-    mapScreen,
-    waypoint,
-    startAt: loader.startAt,
-    stop: loader.stop,
-  };
+  exposeDebug({ state, frame, loader, renderScale, camera, loop, input, groundTiles, effects, minimap, audio,
+    config: CONFIG, records, career, careerControls, settings, pause, mapScreen, waypoint });
 }
 
 (async function boot() {
@@ -402,7 +372,7 @@ if (debug) {
     return;
   }
   if (fixtureName) return loader.startAt(source.center.lat, source.center.lon);
-  showMenu(source);
+  startMenu.show(source);
 })();
 
 /** No map (offline, data not built, server down): say so; Enter tries again. */
@@ -411,60 +381,4 @@ function loadFailed(err) {
   hud.hidden = false;
   hud.textContent = `Cannot load the map (${why}). Press Enter to try again.`;
   window.addEventListener('keydown', (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') location.reload(); });
-}
-
-/** What the race board needs to know of the career (gameplay/race-board.js). */
-function boardContext() {
-  return {
-    bestPositions: career.bestPositions,
-    openTier: career.openTier(races),
-    fee: (def) => career.feeFor(def),
-    halfFee: (def) => career.homeTown(def) && entryFee(def) > 0,
-    home: (def) => career.homeTown(def),
-    medal: (def) => career.medals[def.id] || 0,
-    targets: (def) => career.targetsOf(def.id),
-    bonus: (def) => career.winBonus(def, 1),
-    prize: (def, p) => career.prizeFor(def, p),
-    best: (id) => records.get(id),
-  };
-}
-
-/**
- * A race's shape for the menu: its waypoints, or (tours) its pre-computed route.
- * @returns {Promise<{ points: number[][], loop: boolean } | null>}
- */
-async function routeOf(def) {
-  if (!def.tour) return { points: def.waypoints, loop: def.type === 'circuit' };
-  const source = await loader.getSource();
-  if (!source.loadTour) return null;
-  return tourShape(await source.loadTour(def.id));
-}
-
-/** Start menu: the races on the island map, Continue, free roam places, the career. */
-function showMenu(source, note) {
-  regionBounds = source.region?.bbox ?? null;
-  const ctx = boardContext();
-  const home = propertyOf(starterProperties().find((id) => propertyOf(id)?.region === mapKey) || '');
-  const featured = featuredRace(races, ctx, home ? [home.lat, home.lon] : null);
-  const items = races.map((def) => {
-    const card = raceCard(def, races, ctx);
-    const why = card.locked ? '' : careerControls.canRace(def);
-    return { def, title: raceTitle(def), kind: `Tier ${card.tier} · ${raceKind(def)}`, card, featured: def === featured, why };
-  });
-  const garages = career.properties.length;
-  const medals = Object.values(career.medals);
-  const medalText = ['gold', 'silver', 'bronze']
-    .map((name, i) => [medals.filter((m) => m === i + 1).length, name]).filter(([n]) => n)
-    .map(([n, name]) => ` · ${n} ${name}`).join('');
-  menu.show({
-    source,
-    races: items,
-    focus: lastRaced ? nextRace(races, ctx, lastRaced) : firstFocus(races, ctx, featured),
-    places: source.region?.places || [{ label: 'Start', ...source.center }],
-    homes: careerControls.homes(),
-    continueAt: careerControls.continueAt(),
-    career: `${formatMoney(career.money)} · ${career.cars.length} car${career.cars.length > 1 ? 's' : ''}`
-      + ` · ${modelOf(career.current.model).name} · ${garages} garage${garages === 1 ? '' : 's'}${medalText}`,
-    note,
-  });
 }

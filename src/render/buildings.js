@@ -127,7 +127,6 @@ function byHeight(list) {
 const visible = [];
 let wallOrder = new Uint32Array(256);
 let wallDist = new Float64Array(256);
-const byDistance = (a, b) => wallDist[b] - wallDist[a];
 
 /** Distance from the camera point to a footprint's bounding box (0 inside). */
 function bboxDistance(b, x, y) {
@@ -171,9 +170,16 @@ export function drawBuildings(ctx, buildings, rect, camX, camY, roofDetail = tru
     wallOrder[i] = i;
     wallDist[i] = bboxDistance(visible[i].bbox, camX, camY);
   }
-  const order = wallOrder.subarray(0, visible.length).sort(byDistance);
-  for (let w = 0; w < order.length; w++) {
-    const f = visible[order[w]];
+  // Farthest first. An insertion sort in place: a typed array sorted with a comparator
+  // copied its numbers to the heap every frame.
+  for (let i = 1; i < visible.length; i++) {
+    const o = wallOrder[i], d = wallDist[o];
+    let j = i - 1;
+    while (j >= 0 && wallDist[wallOrder[j]] < d) { wallOrder[j + 1] = wallOrder[j]; j--; }
+    wallOrder[j + 1] = o;
+  }
+  for (let w = 0; w < visible.length; w++) {
+    const f = visible[wallOrder[w]];
     const m = metaOf(f, style);
     const k = roofScale(f.height, style);
     const ox = camX * (1 - k), oy = camY * (1 - k); // roof point = p * k + o

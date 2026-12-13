@@ -31,74 +31,9 @@ import { driveTowards, lookahead, reverseOut, advancePath, pathLookPoint, pathSp
 import { laneOffset } from './traffic.js';
 import { drawVehicle } from '../render/sprites.js';
 import { sameLevel } from '../world/levels.js';
+import { POLICE_CONFIG, nodeAhead } from './police-config.js';
 
-export const POLICE_CONFIG = {
-  /** Light bar: red / blue cycles per second, each car off by up to this share (and
-   * started at a random point of its cycle), so several cars never flash in step. */
-  lightHz: 3,
-  lightHzSpread: 0.12,
-  /** Police cars around the player by stars (0-5). */
-  counts: [2, 3, 4, 5, 6, 7],
-  spawnMinM: 150,
-  spawnMaxM: 320,
-  despawnM: 480,
-  /** Out of sight beyond this: extra cars despawn (m). */
-  hiddenM: 120,
-  /** Sight: distance (m), checked this often (s). */
-  sightM: 90,
-  sightEveryS: 0.2,
-  patrolSpeed: 11,
-  patrolAccel: 3.5,
-  chaseSpeed: 34,
-  chaseAccel: 8,
-  planBrake: 8,
-  /** Close and in sight: drive straight at the player, aiming this far ahead (s). */
-  directM: 45,
-  ramLeadS: 0.5,
-  replanS: 1,
-  /** Busted: player slower than bustSpeed within bustM of a police car for bustS. */
-  bustM: 7,
-  bustSpeed: 1.5,
-  bustS: 2.5,
-  /** Roadblocks: from this many stars, every everyS, this far ahead of a moving player. */
-  roadblockStars: 4,
-  roadblockEveryS: 20,
-  roadblockAheadM: 160,
-  roadblockClearM: 260,
-  stuckS: 1.2,
-  /** Stuck this many times in a row out of sight: removed (a new car spawns elsewhere). */
-  stuckRespawn: 3,
-  reverseS: 1.2,
-  rebuildS: 2,
-};
-
-/**
- * Node reached by driving from `start` along the edges most aligned with (dirX, dirY)
- * for at least `distM` meters, with the direction of the last edge.
- * @returns {{ node: number, dx: number, dy: number, road: any } | null}
- */
-export function nodeAhead(graph, start, dirX, dirY, distM) {
-  let at = start, from = -1, along = 0, last = null;
-  for (let n = 0; n < 200 && along < distM; n++) {
-    let best = null, bestDot = -0.3;
-    for (const e of graph.adj[at]) {
-      if (e.to === from) continue;
-      const dx = graph.x[e.to] - graph.x[at], dy = graph.y[e.to] - graph.y[at];
-      const l = Math.hypot(dx, dy) || 1;
-      const dot = (dx * dirX + dy * dirY) / l;
-      if (dot > bestDot) { bestDot = dot; best = e; }
-    }
-    if (!best) return null;
-    const dx = graph.x[best.to] - graph.x[at], dy = graph.y[best.to] - graph.y[at];
-    const l = Math.hypot(dx, dy) || 1;
-    dirX = dx / l; dirY = dy / l;
-    along += l;
-    from = at;
-    at = best.to;
-    last = { node: at, dx: dirX, dy: dirY, road: best.road };
-  }
-  return along >= distM ? last : null;
-}
+export { POLICE_CONFIG, nodeAhead };
 
 /**
  * @param {{ rng: { next: () => number }, side: number, config?: typeof POLICE_CONFIG }} opts

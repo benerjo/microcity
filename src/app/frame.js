@@ -82,7 +82,9 @@ export function createFrame(deps) {
   /** Knocked-down power poles this frame: support key -> fall angle (reused). */
   const fallenPoles = new Map();
   /** Lamp heads in view this frame (reused). */
+  /** Heads of the lit lamps in view this frame (reused objects, `lampCount` of them). */
   const lampHeads = [];
+  const lampPool = [];
   /** Waypoint bearing from the car this step (world-map.js), or null. */
   let toWaypoint = null;
   /** The player's surface and its grip (world/surface.js). */
@@ -190,7 +192,8 @@ export function createFrame(deps) {
     if (state.props) drawProps(ctx, state.props.list, alpha, rect);
     if (sc.birds && state.birds) drawBirds(ctx, state.birds.birds, alpha, rect, false);
     // Below the decks, the decks of bridges again (over what passes under), on the decks.
-    for (const high of [false, true]) {
+    for (let h = 0; h < 2; h++) {
+      const high = h === 1;
       if (high) drawRaisedRoads(ctx, state.world.list('roads'), rect);
       state.life?.draw(ctx, alpha, rect, now, high);
       state.fleet?.draw(ctx, races ? races.rivalCars : NO_CARS, alpha, rect, high);
@@ -229,7 +232,10 @@ export function createFrame(deps) {
           if (p.cls !== 'lamp' || p.loose) continue;
           if (p.x < rect.minX - 15 || p.x > rect.maxX + 15 || p.y < rect.minY - 15 || p.y > rect.maxY + 15) continue;
           const arm = p.feature.armM || 1.6;
-          lampHeads.push({ x: p.x + Math.cos(p.angle) * arm, y: p.y + Math.sin(p.angle) * arm });
+          const head = lampPool[lampHeads.length] || (lampPool[lampHeads.length] = { x: 0, y: 0 });
+          head.x = p.x + Math.cos(p.angle) * arm;
+          head.y = p.y + Math.sin(p.angle) * arm;
+          lampHeads.push(head);
         }
       }
       night.draw(ctx, clock.darkness, { lamps: lampHeads, cars: state.fleet ? state.fleet.all : NO_CARS,

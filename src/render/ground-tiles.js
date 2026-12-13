@@ -90,8 +90,18 @@ export function tileRange(rect, sizeM) {
  *   createCanvas?: (w: number, h: number) => HTMLCanvasElement | OffscreenCanvas,
  * }} deps drawWorld draws the static map in world units (transform already applied)
  */
+/**
+ * Map key of a tile: a small integer (a string key built every frame per tile was
+ * garbage). The scale is a power of two (2^-8 to 2^7), the tile indices wrap every 8192
+ * tiles (16 km at the finest scale, far more than the few dozen tiles kept).
+ * @param {number} scale @param {number} tx @param {number} ty @returns {number}
+ */
+export function tileKey(scale, tx, ty) {
+  return ((Math.round(Math.log2(scale)) + 8) & 15) * 67108864 + (tx & 8191) * 8192 + (ty & 8191);
+}
+
 export function createGroundTiles({ drawWorld, background, createCanvas = defaultCanvas, config = TILE_CONFIG }) {
-  /** @type {Map<string, { image: any, scale: number, x: number, y: number, sizeM: number, used: number }>} */
+  /** @type {Map<number, { image: any, scale: number, x: number, y: number, sizeM: number, used: number }>} */
   const tiles = new Map();
   /** Canvases to render tiles into, reused (allocation is the slow part). */
   const spare = [];
@@ -132,7 +142,7 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
   /** A missing tile: the part of a cached coarser tile over it, else finer tiles. */
   function substitute(ctx, scale, tx, ty, sizeM) {
     const wx = tx * sizeM, wy = ty * sizeM;
-    const parent = tiles.get(`${scale / 2}:${Math.floor(tx / 2)}:${Math.floor(ty / 2)}`);
+    const parent = tiles.get(tileKey(scale / 2, Math.floor(tx / 2), Math.floor(ty / 2)));
     if (parent) {
       parent.used = frame;
       const k = parent.scale;
@@ -141,7 +151,7 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
     }
     for (let dy = 0; dy < 2; dy++) {
       for (let dx = 0; dx < 2; dx++) {
-        const c = tiles.get(`${scale * 2}:${2 * tx + dx}:${2 * ty + dy}`);
+        const c = tiles.get(tileKey(scale * 2, 2 * tx + dx, 2 * ty + dy));
         if (!c) continue;
         c.used = frame;
         ctx.drawImage(c.image, c.x, c.y, c.sizeM, c.sizeM);
@@ -167,13 +177,14 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
     tiles.set(key, { image: freeze(canvas), scale, x: tileRect.minX, y: tileRect.minY, sizeM: sizeM + 2 * border, used: frame, stale: false });
   }
 
+  /** Over the limit: drop the least recently used tiles (rare: only after a move). */
   function evict() {
-    if (tiles.size <= maxTiles) return;
-    const byAge = [...tiles].sort((a, b) => a[1].used - b[1].used);
-    for (let i = 0; tiles.size > maxTiles && i < byAge.length; i++) {
-      if (byAge[i][1].used === frame) break; // never drop what this frame shows
-      tiles.delete(byAge[i][0]);
-      release(byAge[i][1].image);
+    while (tiles.size > maxTiles) {
+      let oldKey = -1, oldUsed = Infinity;
+      for (const [k, t] of tiles) if (t.used < oldUsed) { oldUsed = t.used; oldKey = k; }
+      if (oldKey < 0 || oldUsed === frame) break; // never drop what this frame shows
+      release(tiles.get(oldKey).image);
+      tiles.delete(oldKey);
     }
   }
 
@@ -191,7 +202,8 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
       frame++;
       const scale = pickScale(devicePxPerM);
       const sizeM = config.tilePx / scale;
-      const { tx0, ty0, tx1, ty1 } = tileRange(rect, sizeM);
+      const tx0 = Math.floor(rect.minX / sizeM), ty0 = Math.floor(rect.minY / sizeM);
+      const tx1 = Math.floor(rect.maxX / sizeM), ty1 = Math.floor(rect.maxY / sizeM);
       const ring = config.prefetchRing;
       maxTiles = Math.max(config.maxTiles,
         (tx1 - tx0 + 1 + 2 * ring) * (ty1 - ty0 + 1 + 2 * ring) * config.keepVisibleTimes);
@@ -203,7 +215,7 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
         for (let ty = ty0 - r; ty <= ty1 + r; ty++) {
           for (let tx = tx0 - r; tx <= tx1 + r; tx++) {
             if (pass === 2 && tx >= tx0 && tx <= tx1 && ty >= ty0 && ty <= ty1) continue;
-            const key = `${scale}:${tx}:${ty}`;
+            const key = tileKey(scale, tx, ty);
             const t = tiles.get(key);
             if (t) t.used = frame;
             if (pass === 1 ? !(t && t.stale) : t) continue;
@@ -217,7 +229,7 @@ export function createGroundTiles({ drawWorld, background, createCanvas = defaul
       let complete = true;
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx++) {
-          const t = tiles.get(`${scale}:${tx}:${ty}`);
+          const t = tiles.get(tileKey(scale, tx, ty));
           if (t) {
             ctx.drawImage(t.image, t.x, t.y, t.sizeM, t.sizeM);
             if (t.stale) complete = false;

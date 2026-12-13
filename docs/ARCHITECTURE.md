@@ -7,6 +7,7 @@ Static site, native ES modules, no build. Everything below runs in the browser.
 ```
 deploy: Geofabrik cyprus-latest.osm.pbf ──tools/fetch_region.py──▶ data/regions/cyprus/
                                           (region_extract.py, osm_pbf.py)   region.json + c/<iy>/<ix>.json
+                                          (region_pack.py, last)           p/<py>/<px>.json (4 x 4 chunks)
                                           (region_tours.py, tours.json)    tours/<id>.json
                                           (region_races.py, town_races.json) races.json
                                           (region_overview.py)             overview.json
@@ -31,7 +32,9 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
 ## App (`src/main.js`, `src/app/`)
 
 - `main.js`: URL params, `CONFIG`, the shared `state` object, every module created and
-  wired, the start menu (`showMenu`), the pause menu callbacks, `window.__game`, boot.
+  wired, the pause menu callbacks, boot. `app/start-menu.js`: the start menu's content
+  (race board with the career's medals, fees and prizes, featured and focused race,
+  career line; `routeOf` for the menu map). `app/debug-hooks.js`: `window.__game`.
 - `app/loader.js`: the map source (static region or fixture); `startAt(lat, lon)` drops
   the previous game and builds a new one (world, streamer, parser, race session, fleet,
   street life; the player's car once the start chunk is in); `updateStreaming`;
@@ -165,6 +168,16 @@ IndexedDB cache: 10–50 s per new area, frequent 502/504 and an IP ban. Removed
   (class `coastline`, solid like water), the sea a `sea` area per chunk. Cyprus
   (2026-12-10): 38 MB PBF → 37 580 chunks, 331 MB raw / 144 MB gzip, built in 31–78 s
   on 12 cores; first playable in 56–148 ms, fetches ≤ 25 ms (local server).
+  `region_extract.py` keeps the passes and the chunk writing; feature selection
+  (`wanted_*()`) is in `tools/region_features.py`, the chunk grid and coastline
+  geometry (rings clipped to chunks, land rows) in `tools/region_geometry.py`.
+- **Chunk packs** (`tools/region_pack.py`, run last by `fetch_region.py`): the chunk
+  files of each square of 4 x 4 chunks copied as they are into `p/<iy//4>/<ix//4>.json`
+  = `{ v: 1, chunks: { "<iy>/<ix>": chunk } }`, and `region.json` gains `pack: 4`.
+  `createStaticSource` then fetches packs (a few kept parsed, `STATIC_CONFIG.packsKept`),
+  else the single chunk files. The other region tools read `c/`, so packing comes last;
+  the deploy passes `--drop-chunks` and publishes only `p/`. Cyprus (2026-12-13):
+  37 604 chunks → 2 509 packs (largest 1.7 MB), packed in 9 s.
 
 ## Streaming (`src/world/streamer.js`)
 
@@ -887,18 +900,28 @@ one. Relative imports between modules keep working inside the versioned folder.
 - Map data: the workflow then runs `tools/fetch_region.py cyprus _site/data/regions/cyprus`
   (Geofabrik extract cached per day with `actions/cache`). The data sits outside the
   versioned folder: releases share it, and `createStaticSource` resolves it relative to
-  the page. ~37 600 files, 331 MB (144 MB gzip) on GitHub Pages (1 GB site limit).
+  the page. ~2 500 chunk packs, 328 MB (about 144 MB gzip) on GitHub Pages (1 GB site
+  limit); before the packs, 37 600 chunk files.
 - Jobs: `test` → `build` (site, map data, `upload-pages-artifact`) → `deploy`
   (`deploy-pages`). Build and deploy are separate jobs: deploy-pages looks the artifact
   up once, without retrying, and the artifact list can lag the upload (4 deploys of 25
   failed with "No artifacts named github-pages" when both ran in one job). A failed
   deploy can be re-run alone ("Re-run failed jobs"); re-running a job that uploads again
   fails on two artifacts. GitHub's own file sync took 14 s to 3 min, once over the
-  action's fixed 10 min limit (37 600 files): if it recurs, pack the chunks into fewer
-  files.
+  action's fixed 10 min limit with 37 600 chunk files, hence the packs (2 500 files).
 
 ## Performance budget
 
 60 FPS on a mid-range laptop: < 4 ms update, < 8 ms render. Parsing never on the main
 thread; collision geometry built in ≤ 3 ms slices. Cull everything outside the camera rect + margin. No per-frame allocations in
 physics, collision and rendering loops.
+
+Allocation (`tools/heap_sample.py [url] [seconds] [top]`: Chrome's sampling heap
+profiler, collected objects included, so it attributes young garbage to its line;
+needs the game served on port 8000). 2026-12-13, fixture, free roam: ~11.6 MB/s sampled
+(before the clean-up: 12.1). Map keys of the spatial hash, the prop grid and the ground
+tiles are small integers (SMI range, `(cx & 0x7fff) * 32768 + ...`, `tileKey`), not
+doubles or strings; no `for...of` on fresh arrays, no spread or sort per frame (tile
+eviction loop, insertion sort of the building walls), lamp heads from a pool. What is
+left is mostly V8 boxing doubles passed to canvas calls (tree lobes `arc`, ~4 MB/s) and
+`Math.hypot`: cheap nursery garbage, and none at all in Firefox (NaN-boxing).

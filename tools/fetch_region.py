@@ -17,7 +17,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Download a Geofabrik extract and build the game's static region from it (stdlib only).
 
-    python -I tools/fetch_region.py [region] [out dir] [--max-age-h H] [--workers N]
+    python -I tools/fetch_region.py [region] [out dir] [--max-age-h H] [--workers N] [--drop-chunks]
 
 Defaults: region "cyprus", out dir data/regions/<region>. The .osm.pbf is kept in
 _data/geofabrik/ and downloaded again only when older than --max-age-h (default 20 h:
@@ -25,7 +25,9 @@ Geofabrik rebuilds extracts daily), checked against Geofabrik's .md5 file. Then
 tools/region_extract.py converts it, and tools/region_tours.py pre-computes the long
 routes of tools/tours.json (tours/<id>.json), tools/region_races.py the town races of
 tools/town_races.json (races.json), tools/region_overview.py the map screen's
-overview.json and tools/region_stations.py the police stations (stations.json). Used locally and by the deploy workflow.
+overview.json and tools/region_stations.py the police stations (stations.json); last,
+tools/region_pack.py packs the chunks 4 x 4 for the site (p/; --drop-chunks then removes
+the c/ chunk files, as the deploy does). Used locally and by the deploy workflow.
 """
 import hashlib
 import json
@@ -42,6 +44,7 @@ import region_tours  # noqa: E402
 import region_races  # noqa: E402
 import region_overview  # noqa: E402
 import region_stations  # noqa: E402
+import region_pack  # noqa: E402
 
 REGIONS = {
     "cyprus": {
@@ -100,12 +103,16 @@ def ensure_pbf(name, max_age_h):
 def main(argv):
     max_age_h = 20.0
     passthrough = []
+    drop_chunks = False
     args = []
     i = 1
     while i < len(argv):
         if argv[i] == "--max-age-h":
             max_age_h = float(argv[i + 1])
             i += 2
+        elif argv[i] == "--drop-chunks":
+            drop_chunks = True
+            i += 1
         elif argv[i] == "--workers":
             passthrough += argv[i:i + 2]
             i += 2
@@ -141,7 +148,11 @@ def main(argv):
     if code:
         return code
     # Police stations: where a busted driver is taken (M18).
-    return region_stations.main(["region_stations.py", out_dir])
+    code = region_stations.main(["region_stations.py", out_dir])
+    if code:
+        return code
+    # Last: the chunks packed 4 x 4 for the site (the tools above read the chunk files).
+    return region_pack.pack_region(out_dir, drop_chunks)
 
 
 if __name__ == "__main__":

@@ -177,7 +177,8 @@ export function createBirds(config = BIRD_CONFIG) {
         const near = Math.abs(a.x - player.x) < R && Math.abs(a.y - player.y) < R;
         if (near && !flocks.has(a.id)) { flocks.set(a.id, spawn(a)); changed = true; }
       }
-      for (const [id, f] of flocks) {
+      for (const id of flocks.keys()) {
+        const f = flocks.get(id);
         if (Math.abs(f.anchor.x - player.x) > R * 1.3 || Math.abs(f.anchor.y - player.y) > R * 1.3) {
           flocks.delete(id);
           changed = true;

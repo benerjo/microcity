@@ -3,6 +3,31 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M19g — Tech debt: garbage, long files, chunk packs (2026-12-13)
+
+- Studio review written into the roadmap (M20–M26, director decisions).
+- Garbage per frame: measured with the new `tools/heap_sample.py` (Chrome's sampling
+  heap profiler, collected objects included: young garbage attributed to its line).
+  Map keys of the spatial hash, the prop grid and the ground tiles are now small
+  integers (no boxed doubles, no strings), the tile eviction is a loop (no spread or
+  sort), building walls are insertion-sorted in place, lamp heads come from a pool, no
+  `for...of` over fresh arrays in the frame. 12.1 → 11.6 MB/s sampled in the fixture;
+  the rest is V8 boxing the doubles passed to canvas calls (tree lobes, ~4 MB/s) and
+  `Math.hypot`: cheap nursery garbage that Firefox does not make at all.
+- Long files split without rewrite (each source re-exports what moved, importers
+  unchanged): `render/roads-render.js` and `render/ground-paths.js` out of ground.js,
+  `render/map-pins.js` out of map-render.js, `ai/traffic-lanes.js`, `ai/police-config.js`,
+  `world/prop-make.js`, `gameplay/race-session-config.js`, `world/street-geometry.js`,
+  `osm/building-tags.js`; `main.js` 470 → 384 lines with `app/start-menu.js` (the start
+  menu's content) and `app/debug-hooks.js` (`window.__game`); `tools/region_extract.py`
+  634 → 412 with `region_features.py` (`wanted_*()`) and `region_geometry.py` (chunk grid,
+  coastline clipping). No source file is over 412 lines.
+- Chunk packs: `tools/region_pack.py`, run last by `fetch_region.py`, packs the chunks
+  4 x 4 (`p/<py>/<px>.json`, `region.json` `pack: 4`); the static source fetches a pack
+  once for its 16 chunks (6 kept parsed). The deploy publishes 2,509 files instead of
+  37,604 (`--drop-chunks`); one fetch per 16 chunks. Packing Cyprus takes 9 s, the whole
+  region build 1 min 57 s; the largest pack is 1.7 MB.
+
 ## M19f — More cars, buses and trucks (2026-12-12)
 
 - Ten new dealer models, each with its physics type and drawing, sorted by price in
