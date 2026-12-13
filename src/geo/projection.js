@@ -51,3 +51,14 @@ export function createProjection(origin) {
     },
   };
 }
+
+/**
+ * GPS position as people write it: "34.70712° N, 33.09085° E" (5 decimals, ~1 m).
+ * @param {number} lat
+ * @param {number} lon
+ * @returns {string}
+ */
+export function formatGeo(lat, lon) {
+  const part = (v, pos, neg) => `${Math.abs(v).toFixed(5)}° ${v < 0 ? neg : pos}`;
+  return `${part(lat, 'N', 'S')}, ${part(lon, 'E', 'W')}`;
+}

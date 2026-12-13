@@ -66,6 +66,7 @@ import { createStartMenuFlow } from './app/start-menu.js';
 import { createCareerWorld } from './app/career-world.js';
 import { createShopScreen } from './ui/shop-screen.js';
 import { createMapScreen } from './ui/map-screen.js';
+import { formatGeo } from './geo/projection.js';
 import { createWaypoint } from './gameplay/world-map.js';
 import { createWorld } from './world/world.js';
 
@@ -268,6 +269,11 @@ const pause = createPauseMenu({
     if (SCENERY_OPTIONS.find((o) => o.key === key)?.ground) groundTiles.clear();
   },
   onMap: () => { if (state.player) mapScreen.show(); },
+  position() {
+    if (!state.player || !state.projection) return '';
+    const g = state.projection.toGeo(state.player.x, state.player.y);
+    return `You are at ${formatGeo(g.lat, g.lon)}`;
+  },
 
   race: {
     /** 'race', 'tour' or '' (not racing): which race actions the menu offers. */

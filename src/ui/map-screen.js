@@ -31,10 +31,12 @@
  * (Enter confirms, Esc cancels), Delete clears the waypoint, C centers on the car, M or
  * Esc closes. Mouse: click sets the waypoint, wheel zooms, drag moves the map.
  */
+import { formatGeo } from '../geo/projection.js';
 import { createMapView, decodeOverview, landRects, pickPoi, WORLD_MAP_CONFIG } from '../gameplay/world-map.js';
 import { chunkBBox, parseChunkKey, chunkKey } from '../geo/chunks.js';
 import { drawMap, MAP_STYLE } from '../render/map-render.js';
 import { createMapList } from './map-list.js';
+import { createMapFilter } from '../gameplay/map-filter.js';
 
 export const MAP_SCREEN = {
   /** Keyboard pan per key press (px), ×3 with Shift. */
@@ -45,7 +47,7 @@ export const MAP_SCREEN = {
 };
 
 const HELP = '<b>Arrows</b> move · <b>+ / −</b> zoom · <b>Enter</b> or click: marker · '
-  + '<b>T</b> travel to a home · <b>L</b> places found · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
+  + '<b>T</b> travel to a home · <b>F</b> filter · <b>L</b> places found · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
 
 /**
  * @param {{ el: HTMLElement, waypoint: ReturnType<import('../gameplay/world-map.js').createWaypoint>,
@@ -74,27 +76,58 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
   const legend = document.createElement('div');
   legend.className = 'legend';
   const S = MAP_STYLE;
-  /** Legend entries: [test on the shown data, colour, label]; only those present show. */
+  /** Legend entries: [test on every POI, colour, label, filter group]; only those present
+   * show. An entry with a group is a toggle: a click shows or hides its group. */
   const LEGEND = [
-    [() => true, S.player, 'You'],
-    [(d) => d.pois.some((p) => p.kind === 'race' && !p.locked), S.race, 'Race'],
-    [(d) => d.pois.some((p) => p.kind === 'race' && p.locked), S.raceLocked, 'Race (locked)'],
-    [(d) => d.pois.some((p) => p.kind === 'tour'), S.tour, 'Tour'],
-    [(d) => d.pois.some((p) => p.kind === 'garage' && !p.mine), S.garage, 'Home for sale'],
-    [(d) => d.pois.some((p) => p.kind === 'garage' && p.mine), S.myGarage, 'Your home'],
-    [(d) => d.pois.some((p) => p.kind === 'dealer'), S.dealer, 'Car dealer'],
-    [(d) => d.pois.some((p) => p.kind === 'workshop' && !p.tuning), S.workshop, 'Workshop'],
-    [(d) => d.pois.some((p) => p.kind === 'workshop' && p.tuning), S.tuning, 'Tuning shop'],
-    [(d) => d.pois.some((p) => p.kind === 'police'), S.police, 'Police station'],
-    [(d) => !!d.waypoint, S.waypoint, 'Marker'],
+    [() => true, S.player, 'You', ''],
+    [(p) => p.kind === 'race' && !p.locked, S.race, 'Race', 'race'],
+    [(p) => p.kind === 'race' && p.locked, S.raceLocked, 'Race (locked)', 'race'],
+    [(p) => p.kind === 'tour', S.tour, 'Tour', 'race'],
+    [(p) => p.kind === 'garage' && !p.mine, S.garage, 'Home for sale', 'home'],
+    [(p) => p.kind === 'garage' && p.mine, S.myGarage, 'Your home', 'home'],
+    [(p) => p.kind === 'dealer', S.dealer, 'Car dealer', 'dealer'],
+    [(p) => p.kind === 'workshop' && !p.tuning, S.workshop, 'Workshop', 'workshop'],
+    [(p) => p.kind === 'workshop' && p.tuning, S.tuning, 'Tuning shop', 'workshop'],
+    [(p) => p.kind === 'police', S.police, 'Police station', 'police'],
+    [(p) => p.kind === 'unknown', S.unknown, 'Places left (?)', 'unknown'],
   ];
   function updateLegend() {
-    legend.innerHTML = LEGEND.filter(([test]) => test(data)).map(([, c, label]) => `<div><i style="background:${c}"></i>${label}</div>`).join('')
+    const rows = LEGEND.filter(([test, , , group]) => !group || allPois.some(test));
+    legend.innerHTML = rows.map(([, c, label, group]) => (group
+      ? `<div class="toggle${filter.isShown(group) ? '' : ' off'}" data-group="${group}"><i style="background:${c}"></i>${label}</div>`
+      : `<div><i style="background:${c}"></i>${label}</div>`)).join('')
+      + (data.waypoint ? `<div><i style="background:${S.waypoint}"></i>Marker</div>` : '')
       + (data.route ? `<div><i class="line" style="background:${S.route}"></i>Race route</div>` : '')
-      + (data.seen ? '<div><i style="background:#6d7178"></i>Not explored yet</div>' : '');
+      + (data.seen ? '<div><i style="background:#6d7178"></i>Not explored yet</div>' : '')
+      + '<div class="hint"><b>F</b> or click: filter</div>';
   }
+  // Which kinds of places are drawn (gameplay/map-filter.js); kept while the game runs.
+  const filter = createMapFilter();
+  /** Every POI; data.pois holds those the filter shows. */
+  let allPois = [];
+  function applyFilter() {
+    data.pois = allPois.filter((p) => filter.shows(p));
+    if (data.hover && !data.pois.includes(data.hover)) data.hover = null;
+    title.textContent = `${data.route ? 'Map · race route' : 'Map'}${filter.label ? ` · ${filter.label}` : ''}`;
+  }
+  /** The filter changed: redraw, the list follows a single kind. */
+  function filtered(fromList = false) {
+    applyFilter();
+    if (!fromList) list.setFilter(filter.mode);
+    draw();
+  }
+  legend.addEventListener('click', (e) => {
+    const row = /** @type {HTMLElement} */ (e.target).closest?.('[data-group]');
+    if (!row) return;
+    filter.toggle(row.dataset.group);
+    filtered();
+  });
   // The discovery log: Enter on a place sets the marker there and centres the map on it.
   const list = createMapList({
+    onFilter(key) {
+      filter.only(key === 'all' ? null : key);
+      filtered(true);
+    },
     onPick(poi) {
       const geo = game.projection.toGeo(poi.x, poi.y);
       waypoint.set(geo.lat, geo.lon, poi.label);
@@ -167,8 +200,9 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       data.towns = (source?.region?.places || []).map((p) => ({ ...projection.toWorld(p.lat, p.lon), label: p.label }));
       decode(projection);
     }
-    data.pois = pois(projection);
-    list.set(data.pois, counts());
+    allPois = pois(projection);
+    applyFilter();
+    list.set(allPois, counts());
     data.player = player ? { x: player.x, y: player.y, angle: player.angle } : null;
     data.route = game.route || null;
     data.seen = seenRects(projection);
@@ -212,6 +246,10 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     if (t && data.player && !confirm) {
       const d = Math.hypot(data.waypoint.x - data.player.x, data.waypoint.y - data.player.y);
       if (d >= 25) lines.push(`Marker: ${esc(t.label || 'set')} · ${km(d)} as the crow flies`);
+    }
+    if (data.player) {
+      const g = game.projection.toGeo(data.player.x, data.player.y);
+      lines.push(`You are at ${formatGeo(g.lat, g.lon)}`);
     }
     if (!overviewDoc && overviewLoading) lines.push('Loading the island map…');
     info.innerHTML = lines.join('<br>');
@@ -291,6 +329,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       Delete: () => waypoint.clear(), Backspace: () => waypoint.clear(),
       KeyC: () => { if (data.player) { view.x = data.player.x; view.y = data.player.y; } },
       KeyT: askTravel,
+      KeyF: () => { filter.cycle(); filtered(); },
       KeyM: close, Escape: close,
     };
     const fn = keys[e.code];
@@ -358,7 +397,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       prepare();
       const p = data.player || { x: 0, y: 0 };
       view.open(p.x, p.y, view.w, view.h);
-      title.textContent = data.route ? 'Map · race route' : 'Map';
+      applyFilter();
       data.hover = null;
       data.cursor = true;
       el.focus();

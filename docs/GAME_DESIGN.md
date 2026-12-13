@@ -115,6 +115,11 @@ garages → unlock harder races elsewhere on the island.
 - A light map of the whole island (`M` or a click on the minimap; the game pauses):
   coastline, main roads, towns, and the points of interest: races and tours (locked
   ones in grey), homes for sale and the player's own, dealers and workshops found.
+- The car's GPS position ("You are at 34.70712° N, 33.09085° E") is written at the
+  top, and at the bottom of the pause menu, to tell someone where a place is.
+- Filter: `F` shows one kind of place at a time (races, homes, dealers, workshops,
+  police, places left), then all again; a click on a legend entry shows or hides its
+  kind. The list of places (`L`) follows the filter.
 - The player sets a marker (click, or Enter at the crosshair; it snaps to a point of
   interest): in the game an arrow around the car points at it as the crow flies, with
   the distance, and the minimap shows it. No GPS route: finding the roads is the game.
@@ -244,6 +249,7 @@ garages → unlock harder races elsewhere on the island.
 | Map screen (also a click on the minimap, or `M` in the pause menu) | `M` |
 | Fast travel to a home (map screen) | `T` |
 | List of the places found (map screen) | `L` |
+| Filter the places shown (map screen) | `F` |
 | Tow to a workshop or home | `G` |
 | Mute sound | `N` |
 

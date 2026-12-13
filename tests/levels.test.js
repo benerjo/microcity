@@ -82,6 +82,34 @@ test('levels: the road below stays below, both ways', () => {
   assertEqual(levels.levelAt(0, 0, 0, false, 0), 0);
 });
 
+test('levels: a flyover right above a parallel road: the car on the ramp climbs, the car below stays', () => {
+  // Road below along y; the flyover's deck above it; its ramps come in at a slight angle.
+  const below = way([0, -150, 0, 150], { nodes: [10, 11] });
+  const rampIn = way([5, -80, 0, -12], { nodes: [1, 2] });
+  const deck = way([0, -12, 0, 12], { layer: 1, bridge: true, nodes: [2, 3] });
+  const rampOut = way([0, 12, 5, 80], { nodes: [3, 4] });
+  const levels = createLevels();
+  levels.update([below, rampIn, deck, rampOut]);
+  const drive = (pts) => {
+    const e = { x: pts[0][0], y: pts[0][1], angle: 0, level: 0 };
+    const seen = [];
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const [ax, ay] = pts[k], [bx, by] = pts[k + 1];
+      const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 0.5);
+      e.angle = Math.atan2(by - ay, bx - ax);
+      for (let i = 0; i <= n; i++) {
+        e.x = ax + ((bx - ax) * i) / n;
+        e.y = ay + ((by - ay) * i) / n;
+        levels.assign([e]);
+        if (seen.at(-1) !== e.level) seen.push(e.level);
+      }
+    }
+    return seen.join('');
+  };
+  assertEqual(drive([[5, -80], [0, -12], [0, 12], [5, 80]]), '010', 'up the ramp, over, down');
+  assertEqual(drive([[0, -100], [0, 100]]), '0', 'the road below stays below');
+});
+
 test('levels: no raised way anywhere: everything on the ground, nothing indexed', () => {
   const levels = createLevels();
   levels.update([way([-50, 0, 50, 0])]);

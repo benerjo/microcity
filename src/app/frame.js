@@ -237,7 +237,7 @@ export function createFrame(deps) {
         }
       }
       night.draw(ctx, clock.darkness, { lamps: lampHeads, cars: state.fleet ? state.fleet.all : NO_CARS,
-        buildings: state.world.list('buildings'), rect, camX: camera.x, camY: camera.y, now, lightsOn: clock.lightsOn });
+        rect, now, lightsOn: clock.lightsOn });
     }
     if (sc.birds && state.birds) drawBirds(ctx, state.birds.birds, alpha, rect, true); // over the roofs
     const b1 = performance.now();

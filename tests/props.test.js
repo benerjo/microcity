@@ -282,29 +282,6 @@ test('daylight: dark at night, light by day, smooth at dusk; the clock runs', as
   assert(!createClock({ hour: 12 }).lightsOn, 'off by day');
 });
 
-test('night: lit windows on a building, on every floor, the same every night', async () => {
-  const { buildingWindows } = await import('../src/render/night-render.js');
-  const f = { id: 'w77', height: 12, rings: [[0, 0, 20, 0, 20, 10, 0, 10, 0, 0]] };
-  const w = buildingWindows(f);
-  assert(w.length > 0 && w.length % 5 === 0, `windows: ${w.length / 5}`);
-  const heights = new Set();
-  for (let i = 0; i < w.length; i += 5) {
-    heights.add(w[i + 2]);
-    assert(w[i + 2] < 12, 'below the roof');
-    // The normal points out of the building.
-    const cx = 10, cy = 5;
-    assert((w[i] - cx) * w[i + 3] + (w[i + 1] - cy) * w[i + 4] > 0, 'outward');
-  }
-  assert(heights.size >= 3, `several floors: ${[...heights]}`);
-  const again = buildingWindows({ ...f });
-  assertEqual(again.join(), w.join(), 'seeded by id');
-  // A neighbour against the east wall: none there.
-  const next = { id: 'w78', height: 12, rings: [[20, 0, 30, 0, 30, 10, 20, 10, 20, 0]], bbox: { minX: 20, minY: 0, maxX: 30, maxY: 10 } };
-  const shared = buildingWindows({ ...f }, [next]);
-  for (let i = 0; i < shared.length; i += 5) assert(shared[i] < 19.9, `not on the shared wall: ${shared[i]}`);
-  assert(shared.length < w.length || ![...Array(w.length / 5).keys()].some((i) => w[i * 5] > 19.9), 'fewer windows');
-});
-
 test('kerb parking: OSM sides, cars at the kerb off the lanes, none at the junctions', async () => {
   const { kerbParking } = await import('../src/osm/classify.js');
   const { kerbParked } = await import('../src/world/kerb-parking.js');

@@ -3,6 +3,18 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M22b — Map filter, headlight beams, flyovers (2026-12-13)
+
+- Map screen filter (`gameplay/map-filter.js`): `F` cycles one kind of place at a time,
+  a click on a legend entry shows or hides its kind, the list of places follows.
+- Night: the lit windows on the buildings are gone; headlights light a cone ahead of
+  the car (26 m, ±24°) instead of a round pool.
+- Bridges: a car follows the way it drives on and the ways joined to it
+  (`world/levels.js`), so it climbs onto a flyover right above a parallel road instead
+  of passing under its deck.
+- The car's GPS position (`geo/projection.js` `formatGeo`) is shown on the map screen
+  and in the pause menu, outside debug mode too.
+
 ## M22 — Car makers and dealers (2026-12-13)
 
 - The makers' catalogue in the game (`src/gameplay/makers.js`): 8 makers, 29 models,

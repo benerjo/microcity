@@ -565,6 +565,10 @@ body.overlay #race-prompt, body.overlay #race-keys, body.overlay #turn-cue { vis
 .map-screen .map-list li.sel { background: var(--c-control-hi); outline: 2px solid var(--c-accent); }
 .map-screen .map-list li.none { color: var(--c-muted); }
 .map-screen .map-list .hint { color: var(--c-muted); }
+.map-screen .legend .toggle { cursor: pointer; pointer-events: auto; }
+.map-screen .legend .toggle:hover { color: var(--c-accent); }
+.map-screen .legend .toggle.off { opacity: 0.4; text-decoration: line-through; }
+.map-screen .legend .hint { margin-top: 4px; color: var(--c-muted); }
 .map-screen .legend i.line { width: 16px; height: 4px; border-radius: 2px; border: 0; vertical-align: 2px; }
 
 /* ---------------------------------------------------------------- OSM notice */

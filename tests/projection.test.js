@@ -17,8 +17,8 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-import { test, assertClose } from './runner.js';
-import { createProjection, METERS_PER_DEGREE } from '../src/geo/projection.js';
+import { test, assertClose, assertEqual } from './runner.js';
+import { createProjection, METERS_PER_DEGREE, formatGeo } from '../src/geo/projection.js';
 
 test('projection: origin maps to (0, 0)', () => {
   const p = createProjection({ lat: 48.8584, lon: 2.2945 });
@@ -45,4 +45,9 @@ test('projection: toGeo is the inverse of toWorld', () => {
   const g = p.toGeo(w.x, w.y);
   assertClose(g.lat, 45.77, 1e-9);
   assertClose(g.lon, 4.84, 1e-9);
+});
+
+test('projection: GPS position written with hemispheres, 5 decimals', () => {
+  assertEqual(formatGeo(34.707123, 33.090849), '34.70712° N, 33.09085° E');
+  assertEqual(formatGeo(-22.9, -43.2), '22.90000° S, 43.20000° W');
 });

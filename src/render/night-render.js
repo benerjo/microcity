@@ -22,14 +22,10 @@
  * the HUD.
  * - darkness: a blue-black veil on an offscreen canvas the size of the screen, with
  *   holes cut where the light falls (street lamps, the cones of the headlights);
- * - then glows added on top: warm pools under the lamps, headlights, red tail lights,
- *   the police's blue and red flashes, and lit windows on the walls of the buildings
- *   that face the camera (seeded per building: the same windows are lit every night).
+ * - then glows added on top: warm pools under the lamps, headlight beams, red tail
+ *   lights, the police's blue and red flashes.
  * World lights are given in meters and drawn with the camera's transform.
  */
-import { roofScale, BUILDING_STYLE } from './buildings.js';
-import { hashId } from '../world/props.js';
-import { insideRings } from '../world/scenery.js';
 
 export const NIGHT_STYLE = {
   veil: [8, 14, 36],
@@ -38,79 +34,17 @@ export const NIGHT_STYLE = {
   veilScale: 0.5,
   lampR: 11,
   lampGlow: 'rgba(255, 196, 110, 0.16)',
-  headR: 16,
-  headAhead: 9,
-  headGlow: 'rgba(255, 244, 210, 0.13)',
+  /** Headlight beam: a cone from the nose, this long (m), this half-angle (rad); the glow
+   * on top is shorter. */
+  headLen: 26,
+  headHalf: 0.42,
+  headGlowLen: 17,
+  headGlow: ['rgba(255, 244, 210, 0.16)', 'rgba(255, 244, 210, 0.09)'],
+  /** The beam's hole in the veil: at the lamps, half-way. */
+  headHole: ['rgba(0, 0, 0, 0.85)', 'rgba(0, 0, 0, 0.5)'],
   tail: 'rgba(255, 40, 30, 0.55)',
   sirenR: 10,
-  window: 'rgba(255, 214, 140, 0.9)',
-  /** Windows (m): spacing along a wall, floor height, size; share lit; at most per building. */
-  windowEveryM: 3.2,
-  floorM: 3,
-  windowW: 0.9,
-  windowH: 0.5,
-  windowLit: 0.45,
-  maxWindows: 60,
-  /** A wall with another building this close outside it (m) is shared: no windows. */
-  sharedM: 0.8,
 };
-
-/** @type {WeakMap<object, Float32Array>} windows per building: x, y, height, nx, ny */
-const windowCache = new WeakMap();
-
-/**
- * The windows of a building: along each wall of its outer ring, one row per floor, a
- * seeded share lit. Each is its foot point on the wall, its height and the wall's
- * outward normal (to skip walls turned away from the camera). A wall against another
- * building (a terrace of houses, a city block) has none.
- * @param {any} f @param {any[]} [others] the buildings around (shared walls)
- * @returns {Float32Array}
- */
-export function buildingWindows(f, others = [], style = NIGHT_STYLE) {
-  let w = windowCache.get(f);
-  if (w) return w;
-  const out = [];
-  const ring = f.rings[0];
-  let area = 0;
-  for (let i = 0; i + 3 < ring.length; i += 2) area += ring[i] * ring[i + 3] - ring[i + 2] * ring[i + 1];
-  const sign = area > 0 ? 1 : -1; // y down: positive area = clockwise on screen
-  const floors = Math.max(1, Math.min(8, Math.floor(f.height / style.floorM)));
-  const h0 = hashId(f.id);
-  let n = 0;
-  for (let i = 0; i + 3 < ring.length && n < style.maxWindows; i += 2) {
-    const ax = ring[i], ay = ring[i + 1], ex = ring[i + 2] - ax, ey = ring[i + 3] - ay;
-    const len = Math.hypot(ex, ey);
-    if (len < style.windowEveryM) continue;
-    const nx = (ey / len) * sign, ny = (-ex / len) * sign;
-    if (against(others, f, ax + ex * 0.5 + nx * style.sharedM, ay + ey * 0.5 + ny * style.sharedM)) continue;
-    const count = Math.floor(len / style.windowEveryM);
-    for (let fl = 0; fl < floors; fl++) {
-      const h = (fl + 0.55) * style.floorM;
-      if (h > f.height - 0.5) break;
-      for (let k = 0; k < count && n < style.maxWindows; k++) {
-        const hk = Math.imul(h0 ^ (i * 131 + fl * 7919 + k * 31), 2654435761) >>> 0;
-        if ((hk % 1000) / 1000 >= style.windowLit) continue;
-        const t = (k + 0.5) / count;
-        out.push(ax + ex * t, ay + ey * t, h, nx, ny);
-        n++;
-      }
-    }
-  }
-  w = new Float32Array(out);
-  windowCache.set(f, w);
-  return w;
-}
-
-/** Is (x, y) inside a building other than f? */
-function against(others, f, x, y) {
-  for (const o of others) {
-    if (o === f) continue;
-    const b = o.bbox;
-    if (x < b.minX || x > b.maxX || y < b.minY || y > b.maxY) continue;
-    if (insideRings(o.rings, x, y)) return true;
-  }
-  return false;
-}
 
 export function createNight(style = NIGHT_STYLE) {
   /** @type {HTMLCanvasElement | null} */
@@ -119,10 +53,10 @@ export function createNight(style = NIGHT_STYLE) {
     /**
      * @param {CanvasRenderingContext2D} ctx the screen, camera transform applied
      * @param {number} darkness 0 to 1
-     * @param {{ lamps: { x: number, y: number }[], cars: any[], buildings: any[], rect: any,
-     *   camX: number, camY: number, now: number, lightsOn: boolean }} world lamps: their heads
+     * @param {{ lamps: { x: number, y: number }[], cars: any[], rect: any, now: number,
+     *   lightsOn: boolean }} world lamps: their heads
      */
-    draw(ctx, darkness, { lamps, cars, buildings, rect, camX, camY, now, lightsOn }) {
+    draw(ctx, darkness, { lamps, cars, rect, now, lightsOn }) {
       if (darkness <= 0.001) return;
       if (!lightsOn) { lamps = NONE; cars = NONE; }
       const W = ctx.canvas.width, H = ctx.canvas.height;
@@ -144,8 +78,8 @@ export function createNight(style = NIGHT_STYLE) {
       for (const l of lamps) hole(v, l.x, l.y, style.lampR, 0.85);
       for (const c of cars) {
         if (!near(c, rect)) continue;
-        const ux = Math.cos(c.angle), uy = Math.sin(c.angle);
-        hole(v, c.x + ux * style.headAhead, c.y + uy * style.headAhead, style.headR, 0.8);
+        const nose = (c.tuning?.length || 4.4) / 2;
+        beam(v, c.x + Math.cos(c.angle) * nose, c.y + Math.sin(c.angle) * nose, c.angle, style.headLen, style.headHalf, style.headHole);
       }
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -161,8 +95,8 @@ export function createNight(style = NIGHT_STYLE) {
       for (const c of cars) {
         if (!near(c, rect)) continue;
         const ux = Math.cos(c.angle), uy = Math.sin(c.angle);
-        glow(ctx, c.x + ux * style.headAhead * 0.8, c.y + uy * style.headAhead * 0.8, style.headR * 0.6, style.headGlow);
         const back = (c.tuning?.length || 4.4) / 2;
+        beam(ctx, c.x + ux * back, c.y + uy * back, c.angle, style.headGlowLen, style.headHalf * 0.9, style.headGlow);
         glow(ctx, c.x - ux * back, c.y - uy * back, 1.4, style.tail);
         if (c.siren) {
           const blue = Math.floor(now * 4) % 2 === 0;
@@ -170,7 +104,6 @@ export function createNight(style = NIGHT_STYLE) {
         }
       }
       ctx.globalCompositeOperation = 'source-over';
-      if (lightsOn) drawWindows(ctx, buildings, rect, camX, camY, style);
       ctx.restore();
     },
   };
@@ -187,32 +120,28 @@ function hole(v, x, y, R, strength) {
   v.fillRect(x - R, y - R, R * 2, R * 2);
 }
 
+/**
+ * A headlight beam: a cone from (x, y) along `angle`, `len` long, fading with the
+ * distance (a hole in the veil, or a glow): colours at the lamps and half-way.
+ */
+function beam(c, x, y, angle, len, half, colours) {
+  const gr = c.createRadialGradient(x, y, 0, x, y, len);
+  gr.addColorStop(0, colours[0]);
+  gr.addColorStop(0.55, colours[1]);
+  gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  c.fillStyle = gr;
+  c.beginPath();
+  c.moveTo(x + Math.cos(angle + Math.PI / 2) * 0.7, y + Math.sin(angle + Math.PI / 2) * 0.7);
+  c.arc(x, y, len, angle - half, angle + half);
+  c.lineTo(x + Math.cos(angle - Math.PI / 2) * 0.7, y + Math.sin(angle - Math.PI / 2) * 0.7);
+  c.closePath();
+  c.fill();
+}
+
 function glow(ctx, x, y, R, colour) {
   const gr = ctx.createRadialGradient(x, y, 0, x, y, R);
   gr.addColorStop(0, colour);
   gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = gr;
   ctx.fillRect(x - R, y - R, R * 2, R * 2);
-}
-
-/** Lit windows on the walls that face the camera (a wall turned away is behind its roof). */
-function drawWindows(ctx, buildings, rect, camX, camY, style) {
-  ctx.fillStyle = style.window;
-  ctx.beginPath();
-  const hw = style.windowW / 2, hh = style.windowH / 2;
-  for (const f of buildings) {
-    if ((f.layer || 0) < 0 || f.height < 2.5) continue;
-    const b = f.bbox;
-    if (b.maxX < rect.minX - 20 || b.minX > rect.maxX + 20 || b.maxY < rect.minY - 20 || b.minY > rect.maxY + 20) continue;
-    const w = buildingWindows(f, buildings, style);
-    for (let i = 0; i < w.length; i += 5) {
-      const x = w[i], y = w[i + 1];
-      if ((camX - x) * w[i + 3] + (camY - y) * w[i + 4] <= 0) continue; // back wall
-      const k = roofScale(w[i + 2], BUILDING_STYLE);
-      // Slightly off the wall, towards the camera side, so the roof edge does not hide it.
-      const px = camX + (x + w[i + 3] * 0.05 - camX) * k, py = camY + (y + w[i + 4] * 0.05 - camY) * k;
-      ctx.rect(px - hw, py - hh, hw * 2, hh * 2);
-    }
-  }
-  ctx.fill();
 }

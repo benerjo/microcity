@@ -41,12 +41,13 @@ address search by Nominatim. Cars, map and sound are drawn and synthesized in co
  *   onQuit: () => void, onMap?: () => void,
  *   bindings: Record<string, string[]>, defaults: Record<string, string[]>,
  *   race?: { kind: () => '' | 'race' | 'tour', restart: () => void, leave: () => void },
- *   onZoom?: () => void, onScenery?: (key: string) => void }} deps
+ *   onZoom?: () => void, onScenery?: (key: string) => void, position?: () => string }} deps
+ *   position: where the car is, as text (GPS), '' when unknown
  *   onZoom: the zoom settings changed (applied to the camera); onScenery: a scenery option changed
  *   bindings: the object the input reads (changed in place); defaults: core/input.js BINDINGS;
  *   race: restart / leave the race being driven
  */
-export function createPauseMenu({ el, settings, audio, onQuit, bindings, defaults, race, onZoom, onScenery, onMap }) {
+export function createPauseMenu({ el, settings, audio, onQuit, bindings, defaults, race, onZoom, onScenery, onMap, position }) {
   let open = false;
   /** Opened from the start menu (settings only): Back and Esc close it. */
   let fromMenu = false;
@@ -283,6 +284,9 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
     const status = document.createElement('p');
     status.className = 'credits';
     status.textContent = note;
+    const where = document.createElement('p');
+    where.className = 'credits position';
+    where.textContent = position ? position() : '';
     const kind = race ? race.kind() : '';
     const raceButtons = kind ? [
       button('restart', kind === 'tour' ? 'Last checkpoint' : 'Restart race', () => { close(); race.restart(); }, '', 'R'),
@@ -296,6 +300,7 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
       ...(onMap ? [button('map', 'Map', () => { close(); onMap(); }, '', 'M')] : []),
       button('settings', 'Settings', () => { view = 'settings'; note = ''; focusKey = 'volume-up'; render(); }, 'more'),
       button('quit', 'Quit to the start menu', () => { close(); onQuit(); }),
+      ...(where.textContent ? [where] : []),
     );
     /** @type {HTMLElement | null} */ (el.querySelector(`[data-key="${focusKey}"]`) || el.querySelector('button'))?.focus();
   }

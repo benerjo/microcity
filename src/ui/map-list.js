@@ -33,9 +33,10 @@ const FILTERS = [
 ];
 
 /**
- * @param {{ onPick: (poi: any) => void }} deps onPick: Enter on a place
+ * @param {{ onPick: (poi: any) => void, onFilter?: (key: string) => void }} deps onPick: Enter on
+ *   a place; onFilter: Left / Right changed the filter (the map shows the same kind)
  */
-export function createMapList({ onPick }) {
+export function createMapList({ onPick, onFilter = () => {} }) {
   const el = document.createElement('div');
   el.className = 'map-list';
   let filter = 0;
@@ -76,6 +77,13 @@ export function createMapList({ onPick }) {
       counts = { ...c, all: undefined };
       render();
     },
+    /** Follow the map's filter: a kind the list has, else all. @param {string} key */
+    setFilter(key) {
+      const i = FILTERS.findIndex(([k]) => k === key);
+      filter = Math.max(0, i);
+      sel = 0;
+      render();
+    },
     toggle() {
       active = !active;
       render();
@@ -86,8 +94,8 @@ export function createMapList({ onPick }) {
       const items = shown();
       if (code === 'ArrowUp' || code === 'KeyW') sel = Math.max(0, sel - 1);
       else if (code === 'ArrowDown' || code === 'KeyS') sel = Math.min(items.length - 1, sel + 1);
-      else if (code === 'ArrowLeft' || code === 'KeyA') { filter = (filter + FILTERS.length - 1) % FILTERS.length; sel = 0; }
-      else if (code === 'ArrowRight' || code === 'KeyD') { filter = (filter + 1) % FILTERS.length; sel = 0; }
+      else if (code === 'ArrowLeft' || code === 'KeyA') { filter = (filter + FILTERS.length - 1) % FILTERS.length; sel = 0; onFilter(FILTERS[filter][0]); }
+      else if (code === 'ArrowRight' || code === 'KeyD') { filter = (filter + 1) % FILTERS.length; sel = 0; onFilter(FILTERS[filter][0]); }
       else if (code === 'Enter' || code === 'NumpadEnter') { if (items[sel]) onPick(items[sel]); }
       else if (code === 'KeyL' || code === 'Escape') active = false;
       else return false;

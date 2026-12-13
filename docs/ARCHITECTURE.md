@@ -121,6 +121,8 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   `K = 6378137 * PI / 180` meters per degree. `x` = east, `y` = south (canvas orientation).
 - Error stays well under 1% within ~20 km of the origin, which is fine for a driving game.
   If the player drives much further, a later milestone may re-center the origin.
+- `formatGeo(lat, lon)`: the position as shown to the player (map screen, pause menu),
+  5 decimals with N/S and E/W.
 
 ## Chunks (`src/geo/chunks.js`)
 
@@ -256,8 +258,12 @@ including default road widths per `highway` value.
   is flat). Way level = `layer`, else 1 for bridges, -1 for tunnels. Only cells (32 m)
   holding a way off level 0 are indexed. Off raised ways an entity is on the ground;
   where ways of different levels overlap it follows the way best aligned with its
-  heading (keeping its level within 0.25 of cosine), and a way stops at its end node,
-  so a car goes up exactly where a ramp joins its deck. `fleet.levels.assign` sets
+  heading, with a 0.25 (cosine) bonus for the way it was on (`levelRoad`, kept on the
+  entity) and for the ways joined to it at an end node within 25 m (its own level
+  when no way is known); a way stops at its end node, so a car goes up exactly where a
+  ramp joins its deck, even onto a flyover right above a parallel road (before, it
+  stayed below). The cells around the decks are indexed one cell (32 m) wider, so the
+  way is known before the deck. `fleet.levels.assign` sets
   `level` on every car and pedestrian each step; contacts (`resolveAllPairs`), car
   following, junction yielding, overtaking, pedestrian hits / fleeing / crossings and
   busted only involve the same level (`sameLevel`). Drawing: entities below decks,
@@ -505,7 +511,10 @@ including default road widths per `highway` value.
   `ui/tow-controls.js` (`G`: `loader.travel` to the nearest found workshop or owned
   home, `towFee` $100 + $8/km ≤ $400, refunded when no road is found; offered by a toast
   after an arrest), `render/landmarks-render.js` (dealer flags, wrench pads, "for sale"
-  boards, owned homes), `ui/map-list.js` (the map's list of places, `L`).
+  boards, owned homes), `ui/map-list.js` (the map's list of places, `L`),
+  `gameplay/map-filter.js` (pure: the kinds of places the map screen draws; `F` cycles
+  one kind at a time, a legend click toggles one; the list's tab follows a single kind
+  and sets it back).
 
 ## AI cars (`src/ai/`)
 
@@ -772,12 +781,10 @@ including default road widths per `highway` value.
     a 1.25 h dusk (from 18:30) and dawn (to 06:15); lights on from 0.12.
     `render/night-render.js` (frame, option `dayNight`, after the street furniture, before the
     birds over the roofs): a veil on an offscreen canvas the screen's size, with
-    radial holes under the lamp heads and ahead of every car (`fleet.all`), drawn
-    over the world; then additive glows (lamps, headlights, tail lights, the police's
-    flashing blue / red) and lit windows: per building (`buildingWindows`, cached), a
-    seeded 45 % of the places along its outer walls (every 3.2 m, one row per 3 m
-    floor, at most 60), none on a wall against another building, drawn at their
-    height on the walls facing the camera.
+    radial holes under the lamp heads and a headlight beam ahead of every car
+    (`fleet.all`): a cone from the nose, 26 m long, ±0.42 rad, fading with the
+    distance; drawn over the world; then additive glows (lamps, a shorter beam, tail
+    lights, the police's flashing blue / red). No lit windows (removed 2026-12-13).
     `world/market.js` (pure, in `cachedScenery`): stalls (2.6 x 1.8 m, props `stall`
     70 kg, any car knocks them over) on `amenity=marketplace` areas (extracted ways and
     relations; area cls `marketplace`, paved): back-to-back rows along the longest
