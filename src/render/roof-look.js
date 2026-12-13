@@ -39,6 +39,8 @@ export const ROOF_STYLE = {
   tiledHouses: 0.35,
   /** Share of flat residential roofs with solar water heaters. */
   heaters: 0.65,
+  /** Ridges and hips only on roofs filling this share of their oriented box (not L or U shapes). */
+  minBoxFill: 0.8,
   ridge: 'rgba(60, 30, 20, 0.55)',
   slopeShade: 'rgba(0, 0, 0, 0.13)',
   dome: '#c9c1ae',
@@ -59,8 +61,10 @@ const METAL = new Set(['industrial', 'warehouse', 'factory', 'manufacture', 'han
 /**
  * @param {any} f building feature ({ id, rings, kind, roof, roofColour, use })
  * @param {number} h stable hash of the id
- * @returns {{ colour: string, tiled: boolean, deco: ''|'ridge'|'hip'|'dome'|'heaters', frame: null | number[] }}
- *   frame = [cx, cy, ux, uy, halfU, halfV] (oriented box along the longest wall)
+ * @returns {{ colour: string, tiled: boolean, deco: ''|'ridge'|'hip'|'dome'|'heaters', frame: null | number[],
+ *   heaters: Float32Array | null }}
+ *   frame = [cx, cy, ux, uy, halfU, halfV] (oriented box along the longest wall);
+ *   heaters = centres (x, y) of the solar water heaters, all on the roof
  */
 export function roofLook(f, h, style = ROOF_STYLE) {
   const kind = f.kind || '';
@@ -87,7 +91,60 @@ export function roofLook(f, h, style = ROOF_STYLE) {
     else if (tiled && ring.length <= 14) deco = roof === 'gabled' || roof === 'saltbox' || (!roof && r02 < 0.5) ? 'ridge' : 'hip';
     else if (!tiled && RESIDENTIAL.has(kind) && kind !== 'ruins' && !f.use && r02 < style.heaters) deco = 'heaters';
   }
-  return { colour, tiled, deco, frame: deco ? orientedFrame(ring) : null };
+  const frame = deco ? orientedFrame(ring) : null;
+  let heaters = null;
+  if (deco === 'heaters') {
+    heaters = heaterSpots(f.rings, frame, h);
+    if (!heaters.length) deco = '';
+  } else if (deco) {
+    // Concave footprints (L, U, courtyards): the box centre or a ridge would miss the roof.
+    const fill = area / (4 * frame[4] * frame[5]);
+    if (!onRoof(f.rings, frame[0], frame[1]) || (deco !== 'dome' && fill < style.minBoxFill)) deco = '';
+  }
+  return { colour, tiled, deco, frame: deco ? frame : null, heaters: deco === 'heaters' ? heaters : null };
+}
+
+/** Heater footprint around its centre (m): along the long axis (tank side included), across. */
+const HEATER_HALF = [0.9, 1.1];
+
+/**
+ * Solar water heaters in a row along the long axis, on the side picked by bit 3 of the
+ * hash (washing-lines.js keeps away from it): one per ~120 m² of roof, at most 4. A
+ * heater that would stick out of the roof (concave footprints, courtyards) is dropped.
+ * @returns {Float32Array} centres x, y
+ */
+function heaterSpots(rings, frame, h) {
+  const [cx, cy, ux, uy, hu, hv] = frame;
+  const n = Math.max(1, Math.min(4, Math.floor((hu * hv * 4) / 120)));
+  if (hv * 2 < 3 || hu * 2 < n * 1.6) return new Float32Array(0);
+  const vx = -uy, vy = ux;
+  const offV = (((h >>> 3) & 1) ? 1 : -1) * Math.max(0, hv - 1.6);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 0 : (i / (n - 1) - 0.5) * Math.max(0, 2 * hu - 2.4);
+    const px = cx + ux * t + vx * offV, py = cy + uy * t + vy * offV;
+    let ok = true;
+    for (const su of [-1, 1]) {
+      for (const sv of [-1, 1]) {
+        const a = su * HEATER_HALF[0], b = sv * HEATER_HALF[1];
+        if (!onRoof(rings, px + ux * a + vx * b, py + uy * a + vy * b)) ok = false;
+      }
+    }
+    if (ok) out.push(px, py);
+  }
+  return new Float32Array(out);
+}
+
+/** Inside the outer ring and outside every hole (even-odd over all rings). */
+export function onRoof(rings, x, y) {
+  let inside = false;
+  for (const ring of rings) {
+    for (let i = 0; i + 3 < ring.length; i += 2) {
+      const ax = ring[i], ay = ring[i + 1], bx = ring[i + 2], by = ring[i + 3];
+      if ((ay > y) !== (by > y) && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) inside = !inside;
+    }
+  }
+  return inside;
 }
 
 /** Signed area of a closed flat ring. */
@@ -169,14 +226,11 @@ export function drawRoofDetail(ctx, look, h, k, ox, oy, light, style = ROOF_STYL
     ctx.arc(cx + light.x * r * 0.35, cy + light.y * r * 0.35, r * 0.5, 0, Math.PI * 2);
     ctx.fill();
   } else if (look.deco === 'heaters') {
-    // One heater per ~120 m² of roof, at most 4, in a row along the long axis.
-    const n = Math.max(1, Math.min(4, Math.floor((hu * hv * 4) / 120)));
+    // Spots laid out by roofLook (heaterSpots), all on the roof.
     const pw = 1 * k, pl = 2 * k, tw = 0.3 * k;
-    if (hv * 2 < 3 || hu * 2 < n * 1.6) return;
-    const offV = (((h >>> 3) & 1) ? 1 : -1) * Math.max(0, V - 1.6 * k);
-    for (let i = 0; i < n; i++) {
-      const t = n === 1 ? 0 : (i / (n - 1) - 0.5) * Math.max(0, 2 * U - 2.4 * k);
-      const px = cx + ux * t + vx * offV, py = cy + uy * t + vy * offV;
+    const spots = look.heaters;
+    for (let i = 0; i + 1 < spots.length; i += 2) {
+      const px = spots[i] * k + ox, py = spots[i + 1] * k + oy;
       // Panel (dark, framed) with the white tank on its upper edge, facing south.
       ctx.save();
       ctx.translate(px, py);

@@ -28,7 +28,7 @@
  * roof (concave footprints, courtyards) drop the whole building.
  */
 
-import { orientedFrame, RESIDENTIAL } from './roof-look.js';
+import { orientedFrame, onRoof, RESIDENTIAL } from './roof-look.js';
 
 export const WASHING_STYLE = {
   /** Share of flat residential roofs with washing lines. */
@@ -130,18 +130,6 @@ export function washingLayout(f, look, h, style = WASHING_STYLE) {
     }
   }
   return { cx, cy, ux, uy, lines, clothes: new Float32Array(items), colours };
-}
-
-/** Inside the outer ring and outside every hole (even-odd over all rings). */
-function onRoof(rings, x, y) {
-  let inside = false;
-  for (const ring of rings) {
-    for (let i = 0; i + 3 < ring.length; i += 2) {
-      const ax = ring[i], ay = ring[i + 1], bx = ring[i + 2], by = ring[i + 3];
-      if ((ay > y) !== (by > y) && x < ax + ((y - ay) * (bx - ax)) / (by - ay)) inside = !inside;
-    }
-  }
-  return inside;
 }
 
 function ringArea(ring) {

@@ -19,6 +19,10 @@ lives in `ROADMAP.md`; when a milestone is done and verified, its items move her
   Scenery option "Buses and trucks in the traffic", on by default.
 - Car following keeps a 2.2 m clear gap whatever the vehicle lengths (the old 6.5 m
   center gap would have let a bus drive into the car in front).
+- Roof details stay on the roof: solar water heaters are laid out with the roof
+  (`roof-look.js` `heaterSpots`) and dropped where they would stick out of a concave
+  footprint (L, U, courtyard blocks: they floated over streets in Famagusta old town);
+  no ridge or dome on a roof that does not fill its box (`minBoxFill` 0.8).
 - `docs/CARS.md`: every car the player can drive, with its in-game picture
   (`docs/cars/*.png`) and its numbers (price, speeds, handling, damage, upgrades).
 - Fixture check: heavy vehicles move as fast as the rest of the traffic, never stuck,

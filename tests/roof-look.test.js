@@ -18,7 +18,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 import { test, assert, assertEqual, assertClose } from './runner.js';
-import { roofLook, orientedFrame, ROOF_STYLE } from '../src/render/roof-look.js';
+import { roofLook, orientedFrame, onRoof, ROOF_STYLE } from '../src/render/roof-look.js';
 import { classify, buildingHeight, parseColour, BUILDING_TYPE_HEIGHTS, TUNING } from '../src/osm/classify.js';
 
 // A 20 x 10 m footprint turned 30 degrees.
@@ -52,6 +52,31 @@ test('roof-look: colours and details by building type', () => {
   }
   assertClose(tiled / 2000, ROOF_STYLE.tiledHouses, 0.06);
   assertClose(heaters / 2000, (1 - ROOF_STYLE.tiledHouses) * ROOF_STYLE.heaters, 0.06);
+});
+
+test('roof-look: heaters stay on concave roofs, no ridge across an L', () => {
+  // U-shaped block 40 x 24 m, a 20 x 16 m courtyard open to the street on the north side.
+  const u = new Float32Array([0, 0, 10, 0, 10, 16, 30, 16, 30, 0, 40, 0, 40, 24, 0, 24, 0, 0]);
+  // A closed courtyard: outer 40 x 30 m, hole 24 x 14 m.
+  const outer = new Float32Array([0, 0, 40, 0, 40, 30, 0, 30, 0, 0]);
+  const hole = new Float32Array([8, 8, 8, 22, 32, 22, 32, 8, 8, 8]);
+  let shown = 0, dropped = 0;
+  for (const rings of [[u], [outer, hole]]) {
+    for (let k = 0; k < 400; k++) {
+      const h = (k * 2654435761) >>> 0;
+      const look = roofLook({ id: `w${k}`, rings, kind: 'apartments', roof: 'flat', roofColour: '', use: '' }, h);
+      if (look.deco !== 'heaters') continue;
+      assert(look.heaters.length >= 2, 'at least one heater');
+      for (let i = 0; i < look.heaters.length; i += 2) {
+        assert(onRoof(rings, look.heaters[i], look.heaters[i + 1]), 'heater on the roof');
+        shown++;
+      }
+      if (look.heaters.length < 8) dropped++;
+    }
+  }
+  assert(shown > 100 && dropped > 0, `${shown} heaters, ${dropped} roofs lost some`);
+  const ell = new Float32Array([0, 0, 20, 0, 20, 6, 6, 6, 6, 16, 0, 16, 0, 0]);
+  assertEqual(roofLook({ id: 'w1', rings: [ell], kind: 'house', roof: 'gabled', roofColour: '', use: '' }, 7).deco, '', 'no ridge across an L');
 });
 
 test('classify: building look, height per type, colours', () => {
