@@ -48,7 +48,7 @@ export const MAP_SCREEN = {
 
 const HELP = '<b>Arrows</b> move · <b>+ / −</b> zoom · <b>Enter</b> or click: marker · '
   + '<b>Delete</b> / <b>Backspace</b> clear marker · <b>T</b> travel to a visited place · '
-  + '<b>F</b> filter · <b>L</b> places found · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
+  + '<b>F</b> filter · <b>L</b> places &amp; travel · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
 
 /**
  * @param {{ el: HTMLElement, waypoint: ReturnType<import('../gameplay/world-map.js').createWaypoint>,
@@ -135,6 +135,11 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       view.y = poi.y;
       draw();
     },
+    onTravel: travel ? (poi) => {
+      list.toggle();
+      askTravel(poi);
+      draw();
+    } : null,
   });
   el.append(canvas, title, legend, info, help, list.el);
   el.tabIndex = 0;
@@ -276,19 +281,23 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
   function travelTarget() {
     const t = waypoint.target;
     const w = t ? game.projection.toWorld(t.lat, t.lon) : null;
-    const poi = w ? allPois.find((p) => p.label === t.label && Math.hypot(p.x - w.x, p.y - w.y) < 1)
-      : pickPoi(data.pois, view, view.w / 2, view.h / 2, WORLD_MAP_CONFIG);
+    const marked = w && allPois.find((p) => p.label === t.label && Math.hypot(p.x - w.x, p.y - w.y) < 1);
+    const poi = marked || pickPoi(data.pois, view, view.w / 2, view.h / 2, WORLD_MAP_CONFIG);
     if (!poi?.visited) return null;
     return { ...game.projection.toGeo(poi.x, poi.y), label: poi.label };
   }
 
-  function askTravel() {
+  function askTravel(selected = null) {
     if (!travel || travelling) return;
     confirm = null;
     travelNote = travel.check();
     if (travelNote) return;
-    confirm = travelTarget();
-    if (!confirm) travelNote = 'Choose a visited place or an owned home for fast travel.';
+    confirm = selected
+      ? (selected.visited ? { ...game.projection.toGeo(selected.x, selected.y), label: selected.label } : null)
+      : travelTarget();
+    if (!confirm) travelNote = selected
+      ? `${selected.label} is not available for fast travel. Visit it first.`
+      : 'Choose a visited place or an owned home for fast travel. Press L for the places list.';
   }
 
   async function doTravel() {
@@ -337,7 +346,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       Enter: () => setWaypointAt(view.w / 2, view.h / 2), NumpadEnter: () => setWaypointAt(view.w / 2, view.h / 2),
       Delete: clearMarker, Backspace: clearMarker,
       KeyC: () => { if (data.player) { view.x = data.player.x; view.y = data.player.y; } },
-      KeyT: askTravel,
+      KeyT: () => askTravel(),
       KeyF: () => { filter.cycle(); filtered(); },
       KeyM: close, Escape: close,
     };

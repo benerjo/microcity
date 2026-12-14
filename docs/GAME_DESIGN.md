@@ -63,7 +63,7 @@ garages → unlock harder races elsewhere on the island.
 - The map screen is the discovery log: only what was found is drawn, a faint "?" over
   a town with something left to find, and a list of the places (`L`) filtered by kind
   with counts ("Dealers 1/7"), including police stations and places left to discover;
-  Enter sets the marker on one.
+  Enter sets the marker on one; T offers fast travel to a visited place.
 - Workshops: stop on the forecourt, Enter opens the workshop: the repair (10 % of the
   car's price × the damage, at least $150; partly when the money is short; broke with
   one car, half the damage for free once a session), and the upgrades at the tuning
@@ -131,7 +131,7 @@ garages → unlock harder races elsewhere on the island.
   the distance, and the minimap shows it. No GPS route: finding the roads is the game.
   Reached within 25 m, it clears itself; Delete or Backspace clears it manually.
 - Places never seen are under a fog. Fast travel (`T`) goes to visited places or owned
-  homes (the marker or crosshair on one): free, but not during a race nor with the
+  homes (select one in the list, or put the marker or crosshair on it): free, but not during a race nor with the
   police after you. A remotely revealed place must first be approached in the car.
 
 ### Races

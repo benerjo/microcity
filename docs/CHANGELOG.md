@@ -3,6 +3,13 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M37 — Fast-travel usability (2026-12-14)
+
+- The places list identifies fast-travel destinations and lets players select one with
+  T; unavailable destinations explain that they must be visited. Confirmation remains
+  required and an unrelated marker no longer blocks travel to the crosshair.
+- Browser suite: 361 passed; fixture playtest checked the list and refusal feedback.
+
 ## M36 — Street furniture and water crossings (2026-12-14)
 
 - Traffic lights and bollards break away like lamps; fallen lights lie below vehicles.

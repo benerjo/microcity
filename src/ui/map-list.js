@@ -20,7 +20,7 @@
 /**
  * The map screen's discovery log (M21): the places found, by kind, with counts
  * ("Dealers 1/7"). L opens it; Left / Right change the filter, Up / Down move,
- * Enter sets the waypoint on the place, L or Esc goes back to the map.
+ * Enter sets the waypoint, T travels to a visited place, L or Esc returns to the map.
  */
 
 /** Filters: [key, title, POI kinds]; counts come from the discovery (gameplay kinds). */
@@ -35,10 +35,10 @@ const FILTERS = [
 ];
 
 /**
- * @param {{ onPick: (poi: any) => void, onFilter?: (key: string) => void }} deps onPick: Enter on
+ * @param {{ onPick: (poi: any) => void, onTravel?: (poi: any) => void, onFilter?: (key: string) => void }} deps onPick: Enter on
  *   a place; onFilter: Left / Right changed the filter (the map shows the same kind)
  */
-export function createMapList({ onPick, onFilter = () => {} }) {
+export function createMapList({ onPick, onTravel = null, onFilter = () => {} }) {
   const el = document.createElement('div');
   el.className = 'map-list';
   let filter = 0;
@@ -63,10 +63,10 @@ export function createMapList({ onPick, onFilter = () => {} }) {
     sel = Math.max(0, Math.min(sel, items.length - 1));
     const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
     const rows = items.length
-      ? items.map((p, i) => `<li class="${active && i === sel ? 'sel' : ''}">${esc(p.label)}</li>`).join('')
+      ? items.map((p, i) => `<li class="${active && i === sel ? 'sel' : ''}">${esc(p.label)}${onTravel && p.visited ? ' · fast travel' : ''}</li>`).join('')
       : '<li class="none">Nothing found yet: drive around</li>';
     el.innerHTML = `<div class="tabs">${tabs}</div>${active ? `<ul>${rows}</ul>` : ''}`
-      + `<div class="hint">${active ? '<b>←→</b> filter · <b>↑↓</b> choose · <b>Enter</b> marker · <b>L</b> back' : '<b>L</b> list of places'}</div>`;
+      + `<div class="hint">${active ? `<b>←→</b> filter · <b>↑↓</b> choose · <b>Enter</b> marker${onTravel ? ' · <b>T</b> travel' : ''} · <b>L</b> back` : '<b>L</b> list of places'}</div>`;
     el.querySelector('li.sel')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -99,6 +99,7 @@ export function createMapList({ onPick, onFilter = () => {} }) {
       else if (code === 'ArrowLeft' || code === 'KeyA') { filter = (filter + FILTERS.length - 1) % FILTERS.length; sel = 0; onFilter(FILTERS[filter][0]); }
       else if (code === 'ArrowRight' || code === 'KeyD') { filter = (filter + 1) % FILTERS.length; sel = 0; onFilter(FILTERS[filter][0]); }
       else if (code === 'Enter' || code === 'NumpadEnter') { if (items[sel]) onPick(items[sel]); }
+      else if (code === 'KeyT' && onTravel) { if (items[sel]) onTravel(items[sel]); }
       else if (code === 'KeyL' || code === 'Escape') active = false;
       else return false;
       render();

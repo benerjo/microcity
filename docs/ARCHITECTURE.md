@@ -91,7 +91,8 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   saved in the career (`explored[map]`, runs per chunk row "iy:ix0-ix1,ix2;..."). The
   map draws a fog over the rest (the view minus the explored rectangles, merged per
   row, even-odd). Delete / Backspace clears the marker with feedback. Fast travel: T
-  goes to the visited POI or owned home at the marker (or crosshair), free, after an
+  goes to the visited POI or owned home selected in the places list, at the marker or
+  under the crosshair, free, after an
   Enter confirm; not while racing or wanted (`travelRefusal`).
   `loader.travel(lat, lon)` keeps the session: it pins the target's chunks, lands the
   car on the nearest free ground-level road within 250 m (`findRoadSpawn`), clears the cars around,

@@ -105,6 +105,49 @@ test('map screen: clear marker and travel only to visited places unless wanted',
     pois: () => pois,
     travel: { check: () => refusal, go: async (lat, lon) => { destination = { lat, lon }; return ''; } },
   });
+
+  test('map screen: travel from the places list and from the crosshair with an unrelated marker', async () => {
+    const el = document.createElement('div');
+    el.style.cssText = 'width:800px;height:600px';
+    document.body.append(el);
+    const waypoint = createWaypoint();
+    const pois = [
+      { kind: 'workshop', label: 'Alpha', x: 0, y: 0, visited: true, detail: '' },
+      { kind: 'dealer', label: 'Beta', x: 200, y: 0, visited: false, detail: '' },
+    ];
+    let destination = null;
+    const screen = createMapScreen({
+      el, waypoint, context: () => ({ source: {}, projection, player: { x: 0, y: 0, angle: 0 }, roads: [] }),
+      pois: () => pois,
+      travel: { check: () => '', go: async (lat, lon) => { destination = { lat, lon }; return ''; } },
+    });
+    const key = (code) => el.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+    try {
+      screen.show();
+      key('KeyL');
+      assert(el.textContent.includes('Alpha · fast travel'), 'visited places identify travel eligibility');
+      key('ArrowDown');
+      key('KeyT');
+      assert(el.textContent.includes('Beta is not available') && el.textContent.includes('Visit it first'), 'unvisited selection explains refusal');
+      key('KeyL');
+      key('ArrowUp');
+      key('KeyT');
+      assert(el.textContent.includes('Travel to Alpha'), 'selected place asks for confirmation');
+      key('Escape');
+      assert(!destination, 'cancel does not travel');
+      const unrelated = projection.toGeo(1000, 1000);
+      waypoint.set(unrelated.lat, unrelated.lon);
+      key('KeyT');
+      assert(el.textContent.includes('Travel to Alpha'), 'crosshair remains usable with an unrelated marker');
+      key('Enter');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert(destination, 'confirmed travel requested');
+      assertClose(projection.toWorld(destination.lat, destination.lon).x, 0, 0.1);
+    } finally {
+      screen.close();
+      el.remove();
+    }
+  });
   const key = (code) => el.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
   const mark = (p) => { const g = projection.toGeo(p.x, p.y); waypoint.set(g.lat, g.lon, p.label); };
   try {
