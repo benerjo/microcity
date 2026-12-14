@@ -55,6 +55,8 @@ export function createDiscoveryControls({ career, careerControls, region, races,
   function save() {
     const text = disc?.take();
     if (text !== null && text !== undefined) career.setFound(region, text);
+    const visited = disc?.takeVisited();
+    if (visited !== null && visited !== undefined) career.setVisited(region, visited);
   }
 
   /** Found within `radius` of a place, and the map around it explored. */
@@ -80,6 +82,7 @@ export function createDiscoveryControls({ career, careerControls, region, races,
 
   function what(p) {
     if (p.kind === 'race') return `race ${raceTitle(p.race)}`;
+    if (p.kind === 'police') return p.label;
     if (p.kind === 'home') return `${p.label}, ${p.town} · for sale ${formatMoney(p.property.price)}`;
     return `${p.label}, ${p.town}`;
   }
@@ -94,25 +97,31 @@ export function createDiscoveryControls({ career, careerControls, region, races,
       disc = null;
       places = [];
       landChunks = source?.landChunks || 0;
-      Promise.resolve(source?.loadGarages ? source.loadGarages() : { garages: [], towns: [] })
-        .catch(() => ({ garages: [], towns: [] }))
-        .then((data) => {
-          if (projection !== proj) return;
-          places = placesOf(data, properties.filter((p) => p.region === region), races, proj);
-          disc = createDiscovery(places, career.foundOf(region));
-          if (region === 'cyprus' && !career.initialDealersRevealed) {
-            const cities = source?.region?.places || [];
-            const dealers = initialCityDealers(places, cities.map((p) => proj.toWorld(p.lat, p.lon)));
-            if (cities.length === 6 && dealers.length === cities.length) {
-              for (const dealer of dealers) disc.revealPlace(dealer);
-              save();
-              career.markInitialDealersRevealed();
-            } else {
-              console.warn('Cannot reveal the initial city dealers: incomplete city or dealer data');
-            }
+      Promise.all([
+        Promise.resolve(source?.loadGarages ? source.loadGarages() : { garages: [], towns: [] })
+          .catch((err) => { console.warn('Garages unavailable:', err); return { garages: [], towns: [] }; }),
+        Promise.resolve(source?.loadStations ? source.loadStations() : [])
+          .catch((err) => { console.warn('Police stations unavailable:', err); return []; }),
+      ]).then(([data, stations]) => {
+        if (projection !== proj) return;
+        places = placesOf(data, properties.filter((p) => p.region === region), races, proj);
+        for (const [lat, lon, name] of stations) {
+          places.push({ id: `police:${lat}:${lon}`, kind: 'police', label: name, ...proj.toWorld(lat, lon) });
+        }
+        disc = createDiscovery(places, career.foundOf(region), DISCOVERY, career.visitedOf(region));
+        if (region === 'cyprus' && !career.initialDealersRevealed) {
+          const cities = source?.region?.places || [];
+          const dealers = initialCityDealers(places, cities.map((p) => proj.toWorld(p.lat, p.lon)));
+          if (cities.length === 6 && dealers.length === cities.length) {
+            for (const dealer of dealers) disc.revealPlace(dealer);
+            save();
+            career.markInitialDealersRevealed();
+          } else {
+            console.warn('Cannot reveal the initial city dealers: incomplete city or dealer data');
           }
-          revealOwned();
-        });
+        }
+        revealOwned();
+      });
     },
 
     /** Every simulation step while driving freely. @param {any} car @param {number} dt */
@@ -151,6 +160,7 @@ export function createDiscoveryControls({ career, careerControls, region, races,
 
     /** Has a place been found? @param {string} id */
     has: (id) => !!disc?.has(id),
+    visited: (id) => !!disc?.visited(id),
     /** Every place of the map (found or not). */
     get places() { return places; },
 
@@ -181,15 +191,16 @@ export function createDiscoveryControls({ career, careerControls, region, races,
       const out = [];
       if (!disc) return out;
       const left = new Set();
-      for (const p of places) if (p.kind !== 'town' && !disc.has(p.id) && p.town) left.add(p.town);
+      for (const p of places) if (p.kind !== 'town' && p.kind !== 'police' && !disc.has(p.id) && p.town) left.add(p.town);
       for (const p of places) {
+        if (p.kind === 'police') continue;
         if (p.kind === 'town') {
           if (left.has(p.label)) out.push({ kind: 'unknown', x: p.x, y: p.y, label: `${p.label}: something left to find`, detail: '' });
           continue;
         }
         const mine = p.kind === 'home' && career.owns(p.property.id);
         if (!mine && !disc.has(p.id)) continue;
-        out.push({ ...p, mine, id: p.id });
+        out.push({ ...p, mine, visited: mine || disc.visited(p.id), id: p.id });
       }
       return out;
     },
@@ -198,7 +209,7 @@ export function createDiscoveryControls({ career, careerControls, region, races,
     counts() {
       const c = {};
       for (const p of places) {
-        if (p.kind === 'town') continue;
+        if (p.kind === 'town' || p.kind === 'police') continue;
         const k = (c[p.kind] ||= { found: 0, total: 0 });
         k.total++;
         if (disc?.has(p.id) || (p.kind === 'home' && career.owns(p.property.id))) k.found++;

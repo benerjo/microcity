@@ -47,7 +47,7 @@ export const DISCOVERY = {
 };
 
 /**
- * @typedef {{ id: string, kind: 'home' | 'dealer' | 'workshop' | 'race' | 'town', x: number, y: number,
+ * @typedef {{ id: string, kind: 'home' | 'dealer' | 'workshop' | 'race' | 'town' | 'police', x: number, y: number,
  *   label: string, town?: string, city?: boolean, hidden?: boolean, colour?: string }} Place
  *   id: unique on the map ("home:<property id>", "race:<race id>", "g:<garage id>",
  *   "town:<name>"); city: a town that is a district capital; hidden: only found by
@@ -85,10 +85,13 @@ export function initialCityDealers(places, cities) {
 /**
  * @param {Place[]} places @param {string} [saved] the career's text for this map
  * @param {typeof DISCOVERY} [config]
+ * @param {string} [savedVisits] places actually approached
  */
-export function createDiscovery(places, saved = '', config = DISCOVERY) {
+export function createDiscovery(places, saved = '', config = DISCOVERY, savedVisits = '') {
   const found = decodeFound(saved);
+  const visited = decodeFound(savedVisits);
   let dirty = false;
+  let visitsDirty = false;
   const reach = (p, open) => (p.kind === 'town'
     ? (p.city ? config.townReachM.city : config.townReachM.town)
     : p.kind === 'race' ? config.raceReachM
@@ -98,6 +101,8 @@ export function createDiscovery(places, saved = '', config = DISCOVERY) {
     places,
     /** @param {string} id */
     has: (id) => found.has(id),
+    /** @param {string} id */
+    visited: (id) => visited.has(id),
     get count() { return found.size; },
     /** Reveal one known place without revealing its neighbours. @param {Place} place */
     revealPlace(place) {
@@ -114,10 +119,15 @@ export function createDiscovery(places, saved = '', config = DISCOVERY) {
     near(x, y, openRoad = false) {
       let out = null;
       for (const p of places) {
-        if (found.has(p.id)) continue;
         const r = reach(p, openRoad);
         const dx = p.x - x, dy = p.y - y;
         if (dx * dx + dy * dy > r * r) continue;
+        if (p.kind !== 'town' && !visited.has(p.id)) {
+          visited.add(p.id);
+          visitsDirty = true;
+        }
+        if (p.kind === 'police') continue;
+        if (found.has(p.id)) continue;
         found.add(p.id);
         dirty = true;
         (out ||= []).push(p);
@@ -132,7 +142,7 @@ export function createDiscovery(places, saved = '', config = DISCOVERY) {
     reveal(x, y, radius) {
       const out = [];
       for (const p of places) {
-        if (found.has(p.id) || p.kind === 'town' || p.kind === 'dealer' || p.hidden) continue;
+        if (found.has(p.id) || p.kind === 'town' || p.kind === 'police' || p.kind === 'dealer' || p.hidden) continue;
         if (Math.hypot(p.x - x, p.y - y) > radius) continue;
         found.add(p.id);
         dirty = true;
@@ -145,6 +155,12 @@ export function createDiscovery(places, saved = '', config = DISCOVERY) {
       if (!dirty) return null;
       dirty = false;
       return encodeFound(found);
+    },
+    /** Visited places to save when changed, else null. */
+    takeVisited() {
+      if (!visitsDirty) return null;
+      visitsDirty = false;
+      return encodeFound(visited);
     },
   };
 }

@@ -23,8 +23,8 @@
  * sets a waypoint; the game then shows the straight-line direction to it. Opened with M
  * or a click on the minimap; the game is paused while it is open.
  *
- * Places never seen are under a fog. Fast travel (T) goes only to the player's homes,
- * free: the car lands on the road at the home (not while racing or wanted).
+ * Places never seen are under a fog. Fast travel (T) goes to visited places and owned
+ * homes, free: the car lands on a nearby road (not while racing or wanted).
  *
  * Keyboard: arrows / WASD move the map (Shift: faster), + / - zoom, Enter sets the
  * waypoint at the crosshair (snapped to a point of interest near it), T travels there
@@ -47,20 +47,20 @@ export const MAP_SCREEN = {
 };
 
 const HELP = '<b>Arrows</b> move · <b>+ / −</b> zoom · <b>Enter</b> or click: marker · '
-  + '<b>T</b> travel to a home · <b>F</b> filter · <b>L</b> places found · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
+  + '<b>Delete</b> / <b>Backspace</b> clear marker · <b>T</b> travel to a visited place · '
+  + '<b>F</b> filter · <b>L</b> places found · <b>C</b> my car · <b>M</b> / <b>Esc</b> close';
 
 /**
  * @param {{ el: HTMLElement, waypoint: ReturnType<import('../gameplay/world-map.js').createWaypoint>,
  *   context: () => { source: any, projection: any, player: any, roads: any[] },
  *   pois: (projection: any) => any[], onClose?: () => void,
  *   explored?: () => ({ keys: Set<string>, has: (lat: number, lon: number) => boolean } | null),
- *   travel?: { check: () => string, home: (lat: number, lon: number) => ({ lat: number, lon: number, label: string } | null),
- *     go: (lat: number, lon: number) => Promise<string> } }} deps
+ *   travel?: { check: () => string, go: (lat: number, lon: number) => Promise<string> } }} deps
  *   context: the running game; pois: points of interest in world meters
  *   ({ kind: 'race' | 'tour' | 'garage' | 'police', x, y, label, detail, locked?, mine? });
  *   explored: the places seen (gameplay/explored.js); travel: check gives '' or why
- *   travelling is not possible now, home the player's home at a place (null: none
- *   there), go moves the car ('' or why it failed); counts: found / total places per
+ *   travelling is not possible now, go moves the car ('' or why it failed);
+ *   counts: found / total places per
  *   kind (the discovery log, ui/map-list.js)
  */
 export function createMapScreen({ el, waypoint, context, pois, onClose = () => {}, explored = () => null, travel = null, counts = () => ({}) }) {
@@ -272,14 +272,14 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     return false;
   }
 
-  /** Where T travels: the marker if one is set, else the crosshair (snapped to a POI). */
+  /** Where T travels: a POI at the marker, else one under the crosshair. */
   function travelTarget() {
     const t = waypoint.target;
-    if (t) return { lat: t.lat, lon: t.lon, label: t.label || 'the marker' };
-    const poi = pickPoi(data.pois, view, view.w / 2, view.h / 2, WORLD_MAP_CONFIG);
-    const w = poi || view.toWorld(view.w / 2, view.h / 2);
-    const g = game.projection.toGeo(w.x, w.y);
-    return { lat: g.lat, lon: g.lon, label: poi ? poi.label : 'the crosshair' };
+    const w = t ? game.projection.toWorld(t.lat, t.lon) : null;
+    const poi = w ? allPois.find((p) => p.label === t.label && Math.hypot(p.x - w.x, p.y - w.y) < 1)
+      : pickPoi(data.pois, view, view.w / 2, view.h / 2, WORLD_MAP_CONFIG);
+    if (!poi?.visited) return null;
+    return { ...game.projection.toGeo(poi.x, poi.y), label: poi.label };
   }
 
   function askTravel() {
@@ -287,10 +287,8 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     confirm = null;
     travelNote = travel.check();
     if (travelNote) return;
-    const target = travelTarget();
-    const home = travel.home(target.lat, target.lon);
-    if (!home) { travelNote = 'Fast travel goes to your homes only: put the crosshair or the marker on one.'; return; }
-    confirm = home;
+    confirm = travelTarget();
+    if (!confirm) travelNote = 'Choose a visited place or an owned home for fast travel.';
   }
 
   async function doTravel() {
@@ -299,11 +297,22 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
     travelling = true;
     travelNote = `Travelling to ${target.label}…`;
     draw();
-    const why = await travel.go(target.lat, target.lon);
+    let why;
+    try {
+      why = await travel.go(target.lat, target.lon);
+    } catch (err) {
+      console.error('Fast travel failed:', err);
+      why = 'Fast travel failed: could not load the destination.';
+    }
     travelling = false;
     travelNote = why;
     if (!why) close();
     else draw();
+  }
+
+  function clearMarker() {
+    travelNote = waypoint.target ? 'Marker cleared.' : 'No marker to clear.';
+    waypoint.clear();
   }
 
   el.addEventListener('keydown', (e) => {
@@ -326,7 +335,7 @@ export function createMapScreen({ el, waypoint, context, pois, onClose = () => {
       Minus: () => view.zoomAt(1 / MAP_SCREEN.zoomStep), Digit6: () => view.zoomAt(1 / MAP_SCREEN.zoomStep),
       NumpadSubtract: () => view.zoomAt(1 / MAP_SCREEN.zoomStep),
       Enter: () => setWaypointAt(view.w / 2, view.h / 2), NumpadEnter: () => setWaypointAt(view.w / 2, view.h / 2),
-      Delete: () => waypoint.clear(), Backspace: () => waypoint.clear(),
+      Delete: clearMarker, Backspace: clearMarker,
       KeyC: () => { if (data.player) { view.x = data.player.x; view.y = data.player.y; } },
       KeyT: askTravel,
       KeyF: () => { filter.cycle(); filtered(); },

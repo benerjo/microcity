@@ -20,6 +20,7 @@
 import { test, assert, assertEqual, assertClose } from './runner.js';
 import { decodeOverview, landRects, createMapView, pickPoi, bearingTo, createWaypoint, WORLD_MAP_CONFIG } from '../src/gameplay/world-map.js';
 import { createProjection } from '../src/geo/projection.js';
+import { createMapScreen } from '../src/ui/map-screen.js';
 
 const projection = createProjection({ lat: 35, lon: 33 });
 
@@ -87,4 +88,51 @@ test('world map: waypoint bearing as the crow flies, cleared on arrival', () => 
   const near = wp.from(projection, { x: 290, y: 395 });
   assert(near.arrived, 'within 25 m');
   assertEqual(wp.target, null, 'cleared');
+});
+
+test('map screen: clear marker and travel only to visited places unless wanted', async () => {
+  const el = document.createElement('div');
+  el.style.cssText = 'width:800px;height:600px';
+  document.body.append(el);
+  const waypoint = createWaypoint();
+  const pois = [
+    { kind: 'workshop', label: 'Visited', x: 100, y: 0, visited: true, detail: '' },
+    { kind: 'dealer', label: 'Revealed', x: 200, y: 0, visited: false, detail: '' },
+  ];
+  let refusal = '', destination = null;
+  const screen = createMapScreen({
+    el, waypoint, context: () => ({ source: {}, projection, player: { x: 0, y: 0, angle: 0 }, roads: [] }),
+    pois: () => pois,
+    travel: { check: () => refusal, go: async (lat, lon) => { destination = { lat, lon }; return ''; } },
+  });
+  const key = (code) => el.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+  const mark = (p) => { const g = projection.toGeo(p.x, p.y); waypoint.set(g.lat, g.lon, p.label); };
+  try {
+    screen.show();
+    assert(el.textContent.includes('Backspace') && el.textContent.includes('Delete'), 'help names both keys');
+    mark(pois[0]);
+    key('Delete');
+    assertEqual(waypoint.target, null);
+    assert(el.textContent.includes('Marker cleared.'), 'clear has feedback');
+    mark(pois[0]);
+    key('Backspace');
+    assertEqual(waypoint.target, null, 'Backspace clears too');
+    mark(pois[1]);
+    key('KeyT');
+    assert(el.textContent.includes('Choose a visited place'), 'revealed but unvisited is refused');
+    mark(pois[0]);
+    refusal = 'Lose the police first.';
+    key('KeyT');
+    assert(el.textContent.includes(refusal), 'chase is refused');
+    refusal = '';
+    key('KeyT');
+    assert(el.textContent.includes('Travel to'), 'visited place can be confirmed');
+    key('Enter');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert(destination, 'travel requested');
+    assertClose(projection.toWorld(destination.lat, destination.lon).x, 100, 0.1);
+  } finally {
+    screen.close();
+    el.remove();
+  }
 });

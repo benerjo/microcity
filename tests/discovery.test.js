@@ -59,6 +59,23 @@ test('discovery: a bought home reveals around it, not towns or dealers', () => {
   assert(!d.has('town:A') && !d.has('g:d1') && !d.has('g:ostro'));
 });
 
+test('discovery: remotely revealed places become visited only when approached and visits persist', () => {
+  const places = [...PLACES, { id: 'police:1:2', kind: 'police', x: 0, y: 0, label: 'Station' }];
+  const d = createDiscovery(places);
+  d.reveal(1000, 0, DISCOVERY.revealM);
+  assert(d.has('g:w1') && !d.visited('g:w1'), 'reveal does not visit');
+  d.near(0, 0);
+  assert(d.visited('g:w1'), 'driving near a revealed place visits it');
+  assert(d.visited('police:1:2'), 'nearby police station is visited');
+  assert(!d.visited('home:h1'), 'distant home remains unvisited');
+  const saved = new Map();
+  const storage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
+  const career = createCareer(storage);
+  career.setVisited('test', d.takeVisited());
+  const again = createDiscovery(places, d.take(), DISCOVERY, createCareer(storage).visitedOf('test'));
+  assert(again.visited('g:w1') && again.visited('police:1:2') && !again.visited('home:h1'), 'visits round-trip independently');
+});
+
 test('discovery: one distinct visible dealer per city, without revealing neighbours', () => {
   const places = [
     { id: 'a', kind: 'dealer', x: 0, y: 0 },

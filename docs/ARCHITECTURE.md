@@ -90,11 +90,11 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   marked by `career-controls.markSeen` from the render's visible rect every 0.5 s and
   saved in the career (`explored[map]`, runs per chunk row "iy:ix0-ix1,ix2;..."). The
   map draws a fog over the rest (the view minus the explored rectangles, merged per
-  row, even-odd). Fast travel: T goes to the player's home within 400 m of the marker
-  (or the crosshair; `careerControls.homeNear`), free, after an Enter confirm; not
-  while racing or wanted (`travelRefusal`).
+  row, even-odd). Delete / Backspace clears the marker with feedback. Fast travel: T
+  goes to the visited POI or owned home at the marker (or crosshair), free, after an
+  Enter confirm; not while racing or wanted (`travelRefusal`).
   `loader.travel(lat, lon)` keeps the session: it pins the target's chunks, lands the
-  car on the nearest free road within 250 m (`findRoadSpawn`), clears the cars around,
+  car on the nearest free ground-level road within 250 m (`findRoadSpawn`), clears the cars around,
   snaps the camera and unpins.
 - `ui/settings.js` (pure, storage injected): volume, mute, difficulty (Normal by default;
   Easy/Normal/Hard scale rival speed by 0.7/0.85/1 and impact damage by 0.35/0.65/1),
@@ -518,12 +518,15 @@ including default road widths per `highway` value.
   places in world meters, `garageLabel`: never the real shop's name),
   `gameplay/discovery.js` (pure: `createDiscovery` finds places within 80 m, 150 m on
   open roads, towns within 1 / 2 km; `reveal` around a point; saved as "id|id|..." per
-  map; `townReward`, `exploredRewards`, `nearestService`), `ui/discovery-controls.js`
-  (the session's places once `loadGarages` answers, toasts, rewards, the reveal of an
+  map. Visits are saved separately from remote reveals, including police stations;
+  old saves have no recorded visits and keep access to their owned homes.
+  `townReward`, `exploredRewards`, `nearestService`), `ui/discovery-controls.js`
+  (the session's places once `loadGarages` and `loadStations` answer, toasts, rewards, the reveal of an
   owned or bought home: non-dealer places and explored chunks within 1.5 km; a new
   Cyprus career reveals one dealer within 6 km of each city center once; the map's POIs and
   counts; the forecourt test), `ui/workshop-controls.js` (Enter on a found workshop's
-  forecourt: repair, free repair once a session, upgrades at tuning shops),
+  forecourt: repair, free repair once a session, upgrades at tuning shops with the
+  next level's effects relative to stock),
   `ui/tow-controls.js` (`G`: `loader.travel` to the nearest found workshop or owned
   home, `towFee` $100 + $8/km ≤ $400, refunded when no road is found; offered by a toast
   after an arrest), `render/landmarks-render.js` (dealer flags, wrench pads, "for sale"

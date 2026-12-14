@@ -3,6 +3,17 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M29 — Discovery and workshop clarity (2026-12-14)
+
+- Tuning shops show the next upgrade level and its effects before purchase. The map
+  now documents Delete and Backspace and confirms marker removal.
+- Fast travel supports actually visited places, including police stations, and owned
+  homes. Remotely revealed places must first be visited; old saves have no recorded
+  visits. Travel remains blocked in races and police chases and lands on a free
+  ground-level road.
+- Browser suite: 333 passed. Offline fixture playtest verified the tuning screen and
+  fast travel between a dealer and a visited tuning shop.
+
 ## M28 — Race and driving feedback (2026-12-14)
 
 - Shortened Limassol Seafront to 1,041 m on its existing roads; its straight-line

@@ -67,6 +67,8 @@ export function newCareer() {
     explored: {},
     /** map -> places found (gameplay/discovery.js ids); map -> exploration steps paid. */
     found: {},
+    /** map -> places actually visited (as opposed to revealed remotely). */
+    visited: {},
     /** New careers reveal one dealer per city when the island data first loads. */
     initialDealersRevealed: false,
     exploreSteps: {},
@@ -101,6 +103,7 @@ export function createCareer(storage = globalThis.localStorage || null, properti
         d.introSeen ??= true;
         d.driveHintSeen ??= true;
         d.found ??= {};
+        d.visited ??= {};
         d.initialDealersRevealed ??= true;
         d.exploreSteps ??= {};
         d.paints ??= [];
@@ -180,6 +183,9 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       data.found[region] = text;
       save();
     },
+    /** Places approached on a map, separate from remotely revealed places. */
+    visitedOf(region) { return data.visited[region] || ''; },
+    setVisited(region, text) { data.visited[region] = text; save(); },
     /** Exploration reward steps paid on a map. */
     exploreStepsOf(region) { return data.exploreSteps[region] || 0; },
     /**

@@ -65,6 +65,7 @@ export function validCareerSave(data) {
     || !optional(d.targets, (v) => dictionary(v, (t) => Array.isArray(t) && t.length === 3 && t.every(nonnegative)))
     || !optional(d.explored, (v) => dictionary(v, (s) => typeof s === 'string'))
     || !optional(d.found, (v) => dictionary(v, (s) => typeof s === 'string'))
+    || !optional(d.visited, (v) => dictionary(v, (s) => typeof s === 'string'))
     || !optional(d.exploreSteps, (v) => dictionary(v, integer))
     || !optional(d.paints, (v) => strings(v) && v.every((s) => Object.hasOwn(SPECIAL_PAINTS, s)))) return false;
   return d.lastPlace === undefined || d.lastPlace === null || (object(d.lastPlace)

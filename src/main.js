@@ -305,27 +305,26 @@ const mapScreen = createMapScreen({
     ...careerWorld.discovery.mapPois().map((p) => {
       if (p.kind === 'race') {
         const def = p.race;
-        return { kind: def.tour ? 'tour' : 'race', x: p.x, y: p.y, label: raceTitle(def),
+        return { kind: def.tour ? 'tour' : 'race', x: p.x, y: p.y, visited: p.visited, label: raceTitle(def),
           detail: `${raceKind(def)} · ${careerControls.menuInfo(def)}`, locked: careerControls.canRace(def).startsWith('Locked') };
       }
       if (p.kind === 'home') {
         const h = p.property;
-        return { kind: 'garage', mine: p.mine, x: p.x, y: p.y, label: h.name,
+        return { kind: 'garage', mine: p.mine, visited: p.visited, x: p.x, y: p.y, label: h.name,
           detail: p.mine ? `your home · ${career.carsIn(h.id).length}/${h.capacity} cars` : `${h.town} · for sale ${formatMoney(h.price)} · ${h.capacity} cars` };
       }
-      if (p.kind === 'workshop') return { kind: 'workshop', tuning: !!p.garage?.tuning, x: p.x, y: p.y, label: `${p.label}, ${p.town}`, detail: p.garage?.tuning ? 'repairs and upgrades' : 'repairs' };
-      if (p.kind === 'dealer') return { kind: 'dealer', x: p.x, y: p.y, label: `${p.label}, ${p.town}`, detail: 'new cars' };
+      if (p.kind === 'workshop') return { kind: 'workshop', tuning: !!p.garage?.tuning, visited: p.visited, x: p.x, y: p.y, label: `${p.label}, ${p.town}`, detail: p.garage?.tuning ? 'repairs and upgrades' : 'repairs' };
+      if (p.kind === 'dealer') return { kind: 'dealer', visited: p.visited, x: p.x, y: p.y, label: `${p.label}, ${p.town}`, detail: 'new cars' };
       return { kind: p.kind, x: p.x, y: p.y, label: p.label, detail: p.detail || '' };
     }),
-    ...arrestControls.stations().map((st) => ({ kind: 'police', x: st.x, y: st.y, label: st.name, detail: 'Police station' })),
+    ...arrestControls.stations().map((st) => ({ kind: 'police', x: st.x, y: st.y, visited: careerWorld.discovery.visited(st.id), label: st.name, detail: 'Police station' })),
   ],
-  // Fast travel to the player's homes, free, not while racing or wanted.
+  // Fast travel to visited places, free, not while racing or wanted.
   explored: () => careerControls.explored,
   travel: {
     check: () => travelRefusal({ racing: state.races?.mode === 'racing', stars: state.life?.wanted.stars || 0 }),
-    home: (lat, lon) => careerControls.homeNear(lat, lon),
     async go(lat, lon) {
-      const why = await loader.travel(lat, lon);
+      const why = await loader.travel(lat, lon, { groundOnly: true });
       if (!why) toasts.show('Arrived', 2);
       return why;
     },

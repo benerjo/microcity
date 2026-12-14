@@ -153,7 +153,7 @@ export function createArrestControls({ el, state, loader, careerControls, career
       if (!loaded || !state.projection) return world.length ? (world = []) : world;
       if (worldOf !== state.projection) {
         worldOf = state.projection;
-        world = loaded.map((s) => ({ ...state.projection.toWorld(s[0], s[1]), name: s[2] }));
+        world = loaded.map((s) => ({ ...state.projection.toWorld(s[0], s[1]), id: `police:${s[0]}:${s[1]}`, name: s[2] }));
       }
       return world;
     },

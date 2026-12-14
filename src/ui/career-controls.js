@@ -40,8 +40,6 @@ export const CAREER_UI = {
   saveEveryS: 5,
   /** The last stop ("Continue" in the start menu) is saved this often (s), and on quit. */
   stopEveryS: 10,
-  /** Fast travel: a home within this distance of the crosshair or marker (m). */
-  homePickM: 400,
   /** A money change shows under the minimap ("+$1,200") for this long (seconds). */
   moneyToastS: 2.5,
 };
@@ -299,22 +297,6 @@ export function createCareerControls({ career, properties, races, input, flash, 
       return `<b>${p.name}</b> · ${p.town} · garage for ${p.capacity} cars · ${formatMoney(p.price)}`
         + ` <span class="${short ? 'cash short' : 'cash'}">you have ${formatMoney(career.money)}</span>`
         + (short ? '' : ' — <b>Enter</b> to buy');
-    },
-
-    /**
-     * The player's home within CAREER_UI.homePickM of a place (fast travel), or null.
-     * @param {number} lat @param {number} lon
-     */
-    homeNear(lat, lon) {
-      const kx = Math.cos((lat * Math.PI) / 180);
-      let best = null;
-      let bestD = CAREER_UI.homePickM;
-      for (const p of properties) {
-        if (!career.owns(p.id)) continue;
-        const d = Math.hypot((p.lon - lon) * kx, p.lat - lat) * 111320;
-        if (d < bestD) { bestD = d; best = { lat: p.lat, lon: p.lon, label: p.name }; }
-      }
-      return best;
     },
 
     /** Owned properties, as start menu places ("start from there"). */

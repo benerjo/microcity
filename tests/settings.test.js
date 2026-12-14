@@ -25,6 +25,7 @@ import { createRivals, stepRivals, gridSlots, RIVAL_CONFIG } from '../src/ai/riv
 import { CAR_MODELS } from '../src/gameplay/cars.js';
 import { createSegmentGrid } from '../src/world/spatial-hash.js';
 import { createCareer } from '../src/gameplay/career.js';
+import { upgradeDescription } from '../src/ui/workshop-controls.js';
 
 const memStorage = () => {
   const mem = new Map();
@@ -110,6 +111,12 @@ test('difficulty: rivals travel farther and impacts damage more at higher levels
   const original = createCareer(null);
   original.damage(20);
   assertClose(damages[2], original.current.damage, 1e-9, 'Hard retains the original damage');
+});
+
+test('workshop: upgrades show the next level and its total effect', () => {
+  const engine = upgradeDescription('engine', 1);
+  assert(engine.includes('Next level 2/3') && engine.includes('top speed +8%') && engine.includes('acceleration +14%'));
+  assert(upgradeDescription('brakes', 3).includes('Max level 3/3: braking +30%'));
 });
 
 test('settings: key bindings saved as differences from the defaults', () => {

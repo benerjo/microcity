@@ -16,15 +16,6 @@ remaining review findings are assigned to the milestones below.
 - [ ] An engine voice per handling type, start beeps, checkpoint and finish sounds,
       audible traffic, ambience (town, coast, night)
 
-## M29 — Discovery and workshop clarity (human playtests)
-- [ ] Show the effect of each available upgrade and its next level in the tuning shop
-      before purchase
-- [ ] Make clearing a map marker discoverable: Delete and Backspace already clear it,
-      but the map help does not say so; verify the action and its feedback
-- [ ] Allow fast travel to any previously visited point of interest, not only owned
-      homes. Keep unexplored places unavailable, and land safely on a drivable road
-      near the chosen place. Fast travel should not be allowed during police chases.
-
 ## M30 — Water, pedestrians and horn (human playtests)
 - [ ] Add a keyboard horn that makes pedestrians run away, with audible feedback;
       respect pedestrian pathing and keep reactions bounded and testable

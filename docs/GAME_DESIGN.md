@@ -67,7 +67,8 @@ garages → unlock harder races elsewhere on the island.
 - Workshops: stop on the forecourt, Enter opens the workshop: the repair (10 % of the
   car's price × the damage, at least $150; partly when the money is short; broke with
   one car, half the damage for free once a session), and the upgrades at the tuning
-  shops only (one per city). No repairs anywhere else.
+  shops only (one per city). Each upgrade shows the next level's effects before buying.
+  No repairs anywhere else.
 - Tow (`G`): to the nearest found workshop or owned home, $100 + $8/km, at most $400;
   not during a race nor with the police after you.
 
@@ -129,10 +130,10 @@ garages → unlock harder races elsewhere on the island.
 - The player sets a marker (click, or Enter at the crosshair; it snaps to a point of
   interest): in the game an arrow around the car points at it as the crow flies, with
   the distance, and the minimap shows it. No GPS route: finding the roads is the game.
-  Reached within 25 m, it clears itself.
-- Places never seen are under a fog. Fast travel (`T`) goes only to the player's homes
-  (the marker or the crosshair on one): free, but not during a race nor with the police
-  after you.
+  Reached within 25 m, it clears itself; Delete or Backspace clears it manually.
+- Places never seen are under a fog. Fast travel (`T`) goes to visited places or owned
+  homes (the marker or crosshair on one): free, but not during a race nor with the
+  police after you. A remotely revealed place must first be approached in the car.
 
 ### Races
 - Routes are generated on the OSM road graph (A* between waypoints), so every race follows
@@ -273,7 +274,8 @@ garages → unlock harder races elsewhere on the island.
 | Civilian traffic on / off | `T` |
 | Pause menu | `Esc` or `P` |
 | Map screen (also a click on the minimap, or `M` in the pause menu) | `M` |
-| Fast travel to a home (map screen) | `T` |
+| Fast travel to a visited place or owned home (map screen) | `T` |
+| Clear map marker | `Delete` / `Backspace` |
 | List of the places found (map screen) | `L` |
 | Filter the places shown (map screen) | `F` |
 | Tow to a workshop or home | `G` |

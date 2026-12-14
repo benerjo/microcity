@@ -27,6 +27,22 @@ import { UPGRADES, CARS_CONFIG, modelOf, upgradeCost, repairCost, tuningOf } fro
 import { formatMoney } from '../gameplay/economy.js';
 import { specs } from './garage.js';
 
+const UPGRADE_FIELDS = {
+  maxSpeed: 'top speed', accel: 'acceleration', grip: 'grip',
+  handbrakeGrip: 'handbrake grip', brake: 'braking',
+};
+
+/** Description of the next level's total contribution, relative to the stock car.
+ * @param {string} kind @param {number} level current level @returns {string} */
+export function upgradeDescription(kind, level) {
+  const spec = UPGRADES[kind];
+  if (!spec) throw new Error(`Unknown upgrade "${kind}"`);
+  const next = Math.min(CARS_CONFIG.upgradeMax, level + 1);
+  const effects = Object.entries(spec).filter(([field]) => field !== 'name')
+    .map(([field, amount]) => `${UPGRADE_FIELDS[field]} +${Math.round(amount * next * 100)}%`).join(', ');
+  return `${level >= CARS_CONFIG.upgradeMax ? 'Max' : 'Next'} level ${next}/${CARS_CONFIG.upgradeMax}: ${effects}`;
+}
+
 /**
  * @param {{ shop: ReturnType<import('./shop-screen.js').createShopScreen>, career: any,
  *   discovery: ReturnType<import('./discovery-controls.js').createDiscoveryControls>,
@@ -49,12 +65,12 @@ export function createWorkshopControls({ shop, career, discovery, input, onCarCh
       const repair = ui.section(`Repair: ${modelOf(cur.model).name}`,
         ui.row([cur.damage > 0 ? `${Math.round(cur.damage * 100)}% damage` : 'no damage', specs(tuningOf(cur))], repairButton));
       if (!tuning) return [repair, ui.section('Upgrades', ui.row(['Upgrades are fitted at the tuning shops, one in each city']))];
-      const upgrades = ui.section('Upgrades',
+      const upgrades = ui.section('Upgrades · each part’s bonus relative to stock',
         ...Object.entries(UPGRADES).map(([kind, u]) => {
           const level = cur.upgrades[kind] || 0;
           const price = upgradeCost(cur.model, level);
           const dots = '●'.repeat(level) + '○'.repeat(CARS_CONFIG.upgradeMax - level);
-          return ui.row([u.name, dots],
+          return ui.row([u.name, dots, upgradeDescription(kind, level)],
             ui.button(price === null ? 'Max' : `Upgrade ${formatMoney(price)}`,
               () => ui.act(() => career.upgrade(kind), `${u.name} upgraded`, () => onCarChanged('tuning')), price === null || price > career.money));
         }));
