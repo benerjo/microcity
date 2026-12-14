@@ -48,6 +48,9 @@ import { addGeneratedRaces } from '../gameplay/race-catalog.js';
  *   records: any, tourSaves: any, vehicleParam: string }} deps.map
  * @param {any} deps.careerControls @param {any} deps.camera @param {any} deps.groundTiles
  * @param {any} deps.effects @param {any} deps.minimap
+ * @param {() => number} [deps.raceDifficulty] rival speed multiplier
+ * @param {() => any} [deps.snapshotDamage] race-entry damage snapshot
+ * @param {(snapshot: any) => void} [deps.restoreDamage] restore it on restart
  * @param {{ minimapCanvas: HTMLElement, streaming: HTMLElement, setStatus: (text: string) => void,
  *   hideMenu: () => void, showMenu: (source: any, note?: string) => void, viewH: () => number,
  *   loadFailed: (err: Error) => void, parserDegraded: () => void }} deps.ui
@@ -58,7 +61,7 @@ export const TRAVEL = {
   maxRoadM: 250,
 };
 
-export function createLoader({ state, config, map, careerControls, camera, groundTiles, effects, minimap, ui, onSession = () => {} }) {
+export function createLoader({ state, config, map, careerControls, camera, groundTiles, effects, minimap, ui, raceDifficulty = () => 1, snapshotDamage = () => null, restoreDamage = () => {}, onSession = () => {} }) {
   let sourcePromise = null;
   /** The map source once loaded (the map screen reads its region and overview). */
   let source = null;
@@ -241,6 +244,9 @@ export function createLoader({ state, config, map, careerControls, camera, groun
       world: state.world,
       streamer,
       records: map.records,
+      rivalSpeed: raceDifficulty,
+      snapshotDamage,
+      restoreDamage,
       vehicleType: () => state.player?.type || config.playerVehicle,
       loadTour: source.loadTour ? (id) => source.loadTour(id) : null,
       tourSaves: map.tourSaves,

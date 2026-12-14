@@ -165,6 +165,7 @@ const careerControls = createCareerControls({
   shop,
   onCarChanged: (what) => loader.replaceCar(what),
   region: mapKey,
+  damageFactor: () => settings.difficulty.damage,
   onHomeBought: (p) => careerWorld.discovery.homeBought(p),
 });
 const toasts = createToasts(document.getElementById('toasts'));
@@ -221,6 +222,9 @@ const loader = createLoader({
   map: { fixtureName, regionName, trafficOn: params.get('traffic') !== '0', races, records,
     tourSaves: createTourSaves(), vehicleParam: VEHICLE_TUNING[params.get('vehicle')] ? params.get('vehicle') : '' },
   careerControls,
+  raceDifficulty: () => settings.difficulty.rivalSpeed,
+  snapshotDamage: () => ({ id: career.current.id, damage: career.current.damage }),
+  restoreDamage: (snapshot) => { career.restoreDamage(snapshot); loader.replaceCar('tuning'); },
   camera,
   groundTiles,
   effects,

@@ -71,12 +71,14 @@ const NONE = Object.freeze([]);
  *   vehicleType?: string | (() => string), the player's car type (rivals drive the same)
  *   loadTour?: (id: string) => Promise<any>, a tour's pre-computed route (static region)
  *   tourSaves?: ReturnType<import('./tour-save.js').createTourSaves>,
+ *   rivalSpeed?: () => number, snapshotDamage?: () => any, restoreDamage?: (snapshot: any) => void,
  *   config?: typeof SESSION_CONFIG,
  * }} deps
  */
 export function createRaceSession({
   races, projection, world, streamer, records, placeCar, vehicleType = 'compact',
   loadTour = null, tourSaves = null, config = SESSION_CONFIG,
+  rivalSpeed = () => 1, snapshotDamage = () => null, restoreDamage = () => {},
 }) {
   const markers = races.map((def) => {
     const p = projection.toWorld(def.waypoints[0][0], def.waypoints[0][1]);
@@ -138,6 +140,7 @@ export function createRaceSession({
       this.error = '';
       this.active = {
         def, name: def.town, mode: def.mode || 'street', route: null, checkpoints: [], race: null, start: null,
+        damageBeforeRace: snapshotDamage(),
         best: records.get(def.id), result: null, rivals: null, standings: [], position: 1, barriers: [], spectators: [],
         /** Turns of the route (route-turns.js); the player's distance along it (race-gaps.js). */
         turns: [], lapDist: 0, dist: 0, distanceFromRoute: 0, offRouteTime: 0, offRouteWarned: false,
@@ -204,6 +207,7 @@ export function createRaceSession({
     restart() {
       const a = this.active;
       if (this.mode !== 'racing' || !a) return;
+      if (a.race && a.damageBeforeRace) restoreDamage(a.damageBeforeRace);
       if (a.def.tour) tourSaves?.clear(a.def.id);
       a.offRouteTime = 0;
       a.offRouteWarned = false;
@@ -366,6 +370,7 @@ export function createRaceSession({
       if (a.rivals) {
         stepRivals(a.rivals, {
           dt, frozen, grid: world.obstacles, others, player: car,
+          speedFactor: rivalSpeed(),
           playerProgress: raceProgress(a.race, car.x, car.y),
         });
       }

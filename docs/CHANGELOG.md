@@ -3,6 +3,16 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M28 — Race and driving feedback (2026-12-14)
+
+- Shortened Limassol Seafront to 1,041 m on its existing roads; its straight-line
+  distance is 1,033 m, and both endpoints snap within one meter of the road graph.
+- Restarting restores and saves pre-race damage; rejoining, finishing or leaving keeps
+  damage. Added saved Easy, Normal (default) and Hard difficulty; Hard retains the
+  previous rival speed and damage balance.
+- Browser suite: 330 passed. Offline fixture playtest verified difficulty selection,
+  restart damage, driving and steering; the integrated browser showed around 24 FPS.
+
 ## M27 — Career and quality follow-up (2026-12-14)
 
 - New Cyprus careers reveal one dealer per city; other dealers require discovery.

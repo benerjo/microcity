@@ -27,7 +27,7 @@
  * Keyboard: up / down between lines, left / right change a setting, Enter to press, Esc
  * back one level (or resume), P resume.
  */
-import { SETTINGS_CONFIG, SCENERY_OPTIONS } from './settings.js';
+import { SETTINGS_CONFIG, SCENERY_OPTIONS, DIFFICULTIES } from './settings.js';
 import { REBINDABLE, FIXED_KEYS, rebind, keyLabel } from '../core/input.js';
 
 const CREDITS = `Map data © OpenStreetMap contributors (ODbL), Cyprus extract by Geofabrik,
@@ -251,6 +251,11 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
       return valueRow(which, `${name} ${Math.round(settings[which] * 100)}%`,
         () => set(settings[which] - zoomStep), () => set(settings[which] + zoomStep));
     };
+    const changeDifficulty = (delta) => {
+      const i = DIFFICULTIES.findIndex((d) => d.id === settings.difficulty.id);
+      settings.setDifficulty(DIFFICULTIES[Math.max(0, Math.min(DIFFICULTIES.length - 1, i + delta))].id);
+      render();
+    };
     const help = document.createElement('p');
     help.className = 'credits';
     help.textContent = '← → change the line in focus. Zoom ▶ brings the camera closer. Saved on this computer.';
@@ -261,6 +266,7 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
     el.replaceChildren(
       title,
       volume,
+      valueRow('difficulty', `Difficulty ${settings.difficulty.label}`, () => changeDifficulty(-1), () => changeDifficulty(1)),
       zoomRow('zoomRest', 'Zoom stopped'),
       zoomRow('zoomFast', 'Zoom at speed'),
       button('scenery', offCount ? `Scenery · ${offCount} off` : 'Scenery', () => {

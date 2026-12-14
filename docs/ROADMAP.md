@@ -16,6 +16,42 @@ remaining review findings are assigned to the milestones below.
 - [ ] An engine voice per handling type, start beeps, checkpoint and finish sounds,
       audible traffic, ambience (town, coast, night)
 
+## M29 — Discovery and workshop clarity (human playtests)
+- [ ] Show the effect of each available upgrade and its next level in the tuning shop
+      before purchase
+- [ ] Make clearing a map marker discoverable: Delete and Backspace already clear it,
+      but the map help does not say so; verify the action and its feedback
+- [ ] Allow fast travel to any previously visited point of interest, not only owned
+      homes. Keep unexplored places unavailable, and land safely on a drivable road
+      near the chosen place. Fast travel should not be allowed during police chases.
+
+## M30 — Water, pedestrians and horn (human playtests)
+- [ ] Add a keyboard horn that makes pedestrians run away, with audible feedback;
+      respect pedestrian pathing and keep reactions bounded and testable
+- [ ] Keep only sea water solid; if a car nevertheless ends up in water, recover
+      it to a safe drivable position next to that water without trapping it
+- [ ] Improve the appearance of inland water and prevent pedestrians from walking on
+      water, while allowing them to use valid bridges and crossings
+
+## M31 — Roads and traffic (human playtests)
+- [ ] Investigate and fix the apparent road-level switching at 34.67181° N,
+      33.03893° E: the car appears to go below, above, then below a road; verify the
+      OSM geometry and consistent car and road layering
+- [ ] Investigate and fix the malformed intersection at 34.68067° N, 33.04316° E;
+      reproduce it from the real map data and cover the corrected junction rendering
+- [ ] Improve civilian traffic navigation around tight corners, checking that vehicles
+      follow the road and do not become stuck
+- [ ] Do not park police cars at police stations where they would obstruct narrow roads;
+      verify traffic can pass and retain appropriate police spawning
+
+## M32 — World readability (human playtests)
+- [ ] Draw fallen lamps below cars rather than over them, preserving appropriate
+      layering for standing furniture and other road levels
+- [ ] Make police stations and other buildings with interactive places more visually
+      identifiable without obscuring roads or their entrances
+- [ ] Correct the hourglass-shaped car headlights so beams read as cones extending
+      forward, including during turns and at night
+
 ## M15b — Release tuning (needs human playtests)
 - [ ] Rival skill and medal times tuned against human laps (race log); traffic lights or
       stop signs if junction priority feels too polite

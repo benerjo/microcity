@@ -214,11 +214,11 @@ const target = { x: 0, y: 0, dirX: 1, dirY: 0 };
  * One fixed step of every rival: race state, driving, physics, walls.
  * @param {ReturnType<typeof createRivals>} field
  * @param {{ dt: number, frozen: boolean, grid: any, others: any[],
- *   player: { x: number, y: number } | null, playerProgress: number }} ctx
+ *   player: { x: number, y: number } | null, playerProgress: number, speedFactor?: number }} ctx
  *   others: every car (player, rivals, traffic) for overtaking decisions
  * @returns {number} rivals that finished during this step
  */
-export function stepRivals(field, { dt, frozen, grid, others, player, playerProgress }) {
+export function stepRivals(field, { dt, frozen, grid, others, player, playerProgress, speedFactor = 1 }) {
   const { route, profile, line, config } = field;
   let finished = 0;
   for (const r of field.rivals) {
@@ -241,7 +241,7 @@ export function stepRivals(field, { dt, frozen, grid, others, player, playerProg
       // Rubber band on the gap to the player (positive: rival behind).
       const gap = player ? Math.max(-1, Math.min(1, gapMeters(playerProgress, raceProgress(race, car.x, car.y), field.gateGap) / config.bandRangeM)) : 0;
       const band = gap > 0 ? 1 + field.boost * gap : 1 + field.slow * gap;
-      car.tuning.maxSpeed = r.baseMaxSpeed * (0.9 + 0.1 * r.skill) * band;
+      car.tuning.maxSpeed = r.baseMaxSpeed * (0.9 + 0.1 * r.skill) * band * speedFactor;
       car.tuning.accel = r.baseAccel * band;
       const look = lookahead(car.speed);
       const ahead = routeDistance(route, r.dist + look);
@@ -249,6 +249,7 @@ export function stepRivals(field, { dt, frozen, grid, others, player, playerProg
       const grip = Math.sqrt(r.skill * band) * r.corner;
       let speed = Math.min(profileSpeedAt(route, profile, d, config.planBrake), profileSpeedAt(route, profile, ahead, config.planBrake)) * grip;
       if (!route.loop && race.next === race.checkpoints.length - 1 && route.length - d < 30) speed = Math.max(speed, 10);
+      speed *= speedFactor;
       // Overtaking: a slower car ahead on our line -> step aside, or follow it.
       const blocker = carAhead(car, others, config.passLookM);
       if (blocker) {

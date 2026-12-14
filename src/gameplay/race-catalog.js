@@ -42,7 +42,7 @@ import { hasRaceCategory, raceCategoryName } from './race-categories.js';
 export const RACES = [
   // Limassol
   { id: 'limassol-seafront', category: 'city-cars', mode: 'street', region: 'cyprus', town: 'Limassol', type: 'sprint',
-    waypoints: [[34.67165, 33.04227], [34.67798, 33.05053], [34.68443, 33.06009], [34.68736, 33.06591]] },
+    waypoints: [[34.67165, 33.04227], [34.67798, 33.05053]] },
   { id: 'limassol-old-town', category: 'city-cars', tier: 2, mode: 'closed', region: 'cyprus', town: 'Limassol', type: 'circuit', laps: 2,
     waypoints: [[34.67900, 33.04105], [34.68674, 33.03747], [34.68505, 33.04413], [34.68115, 33.04340]] },
   // Nicosia

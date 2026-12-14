@@ -51,11 +51,11 @@ export const CAREER_UI = {
  *   properties: import('../gameplay/properties.js').Property[], races: any[],
  *   input: ReturnType<import('../core/input.js').createInput>,
  *   flash: (text: string, s?: number, cls?: string) => void, shop: any, onCarChanged: (what: 'switch' | 'tuning') => void,
- *   region: string, onHomeBought?: (p: import('../gameplay/properties.js').Property) => void }} deps
+ *   region: string, damageFactor?: () => number, onHomeBought?: (p: import('../gameplay/properties.js').Property) => void }} deps
  *   region: the map ("cyprus", "fixture:<name>"): the last place driven is kept per map;
  *   shop: the shop screen shell (ui/shop-screen.js); onHomeBought: reveal around it
  */
-export function createCareerControls({ career, properties, races, input, flash, shop, onCarChanged, region, onHomeBought = () => {} }) {
+export function createCareerControls({ career, properties, races, input, flash, shop, onCarChanged, region, damageFactor = () => 1, onHomeBought = () => {} }) {
   /** Property markers in world meters (set for each game session). */
   let markers = [];
   let projection = null;
@@ -226,7 +226,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
         stopIn = CAREER_UI.stopEveryS;
         this.saveStop();
       }
-      if (car && impact > 0 && career.damage(impact)) {
+      if (car && impact > 0 && career.damage(impact, damageFactor())) {
         onCarChanged('tuning');
         dirty = true;
       }

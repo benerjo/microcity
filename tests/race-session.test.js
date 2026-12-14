@@ -42,7 +42,7 @@ function gridWorld() {
   return { list: (g) => (g === 'roads' ? roads : []), flushObstacles: () => 0, obstacles: createSegmentGrid() };
 }
 
-function setup(def, rivals = 0) {
+function setup(def, rivals = 0, callbacks = {}) {
   const projection = createProjection(ORIGIN);
   const pinned = [];
   const streamer = { pin: async (keys) => { pinned.push(...keys); }, unpin: () => { pinned.length = 0; } };
@@ -53,9 +53,39 @@ function setup(def, rivals = 0) {
     races: [def], projection, world: gridWorld(), streamer, records,
     placeCar: (x, y, angle) => placed.push({ x, y, angle }),
     config: { ...SESSION_CONFIG, rivals },
+    ...callbacks,
   });
   return { session, pinned, placed, projection };
 }
+
+test('race session: only restarting restores the pre-race car damage', async () => {
+  const career = createCareer(null);
+  career.damage(12);
+  const before = career.current.damage;
+  const { session } = setup(defAt([[0, 0], [800, 0]]), 0, {
+    snapshotDamage: () => ({ id: career.current.id, damage: career.current.damage }),
+    restoreDamage: (snapshot) => career.restoreDamage(snapshot),
+  });
+  await session.enter(session.markers[0].def);
+  assertClose(career.current.damage, before, 1e-9, 'starting does not restore');
+  career.damage(20);
+  const hurt = career.current.damage;
+  const car = { prevX: 0, prevY: 0, x: 0, y: 0 };
+  session.step(car, 3);
+  assert(session.rejoin(), 'rejoin on the route');
+  assertClose(career.current.damage, hurt, 1e-9, 'rejoining keeps damage');
+  session.restart();
+  assertClose(career.current.damage, before, 1e-9, 'restart restores initial damage');
+  career.damage(20);
+  session.leave();
+  assertClose(career.current.damage, hurt, 1e-9, 'leaving keeps damage');
+  await session.enter(session.markers[0].def);
+  career.damage(20);
+  session.active.race.phase = 'finished';
+  assert(career.current.damage > hurt, 'finishing keeps damage');
+  session.restart();
+  assertClose(career.current.damage, hurt, 1e-9, 'next race has a fresh baseline');
+});
 
 /** Race definition with waypoints given in world meters. */
 function defAt(points, type = 'sprint', laps = 1) {

@@ -96,7 +96,9 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   `loader.travel(lat, lon)` keeps the session: it pins the target's chunks, lands the
   car on the nearest free road within 250 m (`findRoadSpawn`), clears the cars around,
   snaps the camera and unpins.
-- `ui/settings.js` (pure, storage injected): volume, mute, scenery options (`scenery`: one boolean per `SCENERY_OPTIONS` key), camera zoom factors
+- `ui/settings.js` (pure, storage injected): volume, mute, difficulty (Normal by default;
+  Easy/Normal/Hard scale rival speed by 0.7/0.85/1 and impact damage by 0.35/0.65/1),
+  scenery options (`scenery`: one boolean per `SCENERY_OPTIONS` key), camera zoom factors
   (`zoomRest`, `zoomFast`: 0.5 to 2.5 in steps of 0.1, 1 = default) and rebound keys (`keys`:
   only the actions that differ from `BINDINGS`) in localStorage
   (`microcity.settings.v1`). main.js builds the bindings object the input reads from
@@ -389,6 +391,8 @@ including default road widths per `highway` value.
   chunks of the waypoints' bounding box + 400 m, wait for them, build the graph, route,
   flush obstacles, put the car on the start line (`placeCar`). Racing: the car is held
   during the countdown; R restarts, Backspace leaves (unpins, removes barriers).
+  An entry snapshots the driven car's damage; a real restart restores and saves that
+  snapshot, while a tour checkpoint rejoin, finish or leave keeps accumulated damage.
   `bust()` ends the race as lost (`result.busted`, ranked last); 45 s after every rival
   finished the race ends as did-not-finish (`result.dnf`, no prize). `recover(car)` (B):
   in a race, back onto the route between the last and the next checkpoint

@@ -143,6 +143,9 @@ garages → unlock harder races elsewhere on the island.
   endurance (12). The race card names the category, eligible cars and their makers.
 - 4x4 races use legal OSM dirt tracks as well as roads. Endurance includes several races
   of at least 30 km and the 467 km island tour; damage carries through the whole race.
+- Difficulty is saved in Settings: Normal by default, Easy for slower rivals and less
+  damage, Hard for the original rival speed and damage. Restarting a race restores the
+  car's pre-race damage; rejoining a tour checkpoint, finishing or leaving does not.
 - Race flags are discovered by driving within 60 m. Only discovered races appear in the
   map's place list; stop at a flag and press Enter to see its race card.
 - Race types:

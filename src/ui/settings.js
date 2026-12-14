@@ -24,6 +24,12 @@
 
 export const SETTINGS_KEY = 'microcity.settings.v1';
 
+export const DIFFICULTIES = [
+  { id: 'easy', label: 'Easy', rivalSpeed: 0.7, damage: 0.35 },
+  { id: 'normal', label: 'Normal', rivalSpeed: 0.85, damage: 0.65 },
+  { id: 'hard', label: 'Hard', rivalSpeed: 1, damage: 1 },
+];
+
 export const SETTINGS_CONFIG = {
   /** Volume step of the pause menu's − / + buttons. */
   volumeStep: 0.1,
@@ -62,12 +68,12 @@ export function defaultScenery() {
 }
 
 /**
- * @returns {{ volume: number, muted: boolean, zoomRest: number, zoomFast: number, scenery: Record<string, boolean>, keys: Record<string, string[]> }}
+ * @returns {{ volume: number, muted: boolean, zoomRest: number, zoomFast: number, difficulty: string, scenery: Record<string, boolean>, keys: Record<string, string[]> }}
  *   zoomRest / zoomFast: camera zoom factors when stopped and at full speed;
  *   scenery: SCENERY_OPTIONS on or off; keys: rebound actions only
  */
 export function defaultSettings() {
-  return { volume: 0.8, muted: false, zoomRest: 1, zoomFast: 1, scenery: defaultScenery(), keys: {} };
+  return { volume: 0.8, muted: false, zoomRest: 1, zoomFast: 1, difficulty: 'normal', scenery: defaultScenery(), keys: {} };
 }
 
 /** A zoom factor within the range, on the step. @param {number} v */
@@ -90,6 +96,7 @@ export function createSettings(storage = globalThis.localStorage ?? null) {
       if (typeof saved.muted === 'boolean') data.muted = saved.muted;
       if (Number.isFinite(saved.zoomRest)) data.zoomRest = clampZoom(saved.zoomRest);
       if (Number.isFinite(saved.zoomFast)) data.zoomFast = clampZoom(saved.zoomFast);
+      if (DIFFICULTIES.some((d) => d.id === saved.difficulty)) data.difficulty = saved.difficulty;
       if (saved.scenery && typeof saved.scenery === 'object') {
         for (const o of SCENERY_OPTIONS) {
           if (typeof saved.scenery[o.key] === 'boolean') data.scenery[o.key] = saved.scenery[o.key];
@@ -113,6 +120,13 @@ export function createSettings(storage = globalThis.localStorage ?? null) {
     get muted() { return data.muted; },
     get zoomRest() { return data.zoomRest; },
     get zoomFast() { return data.zoomFast; },
+    get difficulty() { return DIFFICULTIES.find((d) => d.id === data.difficulty); },
+    /** @param {string} id a difficulty from DIFFICULTIES */
+    setDifficulty(id) {
+      if (!DIFFICULTIES.some((d) => d.id === id)) throw new Error(`Unknown difficulty "${id}"`);
+      data.difficulty = id;
+      save();
+    },
     /** Scenery options (SCENERY_OPTIONS keys): read every frame, do not modify. */
     get scenery() { return data.scenery; },
     /** @param {string} key a SCENERY_OPTIONS key @param {boolean} on */

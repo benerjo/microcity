@@ -18,11 +18,13 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 import { test, assert, assertEqual, assertClose } from './runner.js';
-import { createSettings, defaultSettings, SETTINGS_KEY } from '../src/ui/settings.js';
+import { createSettings, defaultSettings, SETTINGS_KEY, DIFFICULTIES } from '../src/ui/settings.js';
 import { buildRoadGraph } from '../src/osm/roadgraph.js';
 import { buildRaceRoute, placeCheckpoints } from '../src/gameplay/race-route.js';
-import { createRivals, gridSlots, RIVAL_CONFIG } from '../src/ai/rivals.js';
+import { createRivals, stepRivals, gridSlots, RIVAL_CONFIG } from '../src/ai/rivals.js';
 import { CAR_MODELS } from '../src/gameplay/cars.js';
+import { createSegmentGrid } from '../src/world/spatial-hash.js';
+import { createCareer } from '../src/gameplay/career.js';
 
 const memStorage = () => {
   const mem = new Map();
@@ -73,6 +75,41 @@ test('settings: corrupt or missing storage falls back to the defaults', () => {
   const none = createSettings(null);
   none.setVolume(0.2); // nothing to save to: no error
   assertClose(none.volume, 0.2, 1e-9);
+});
+
+test('settings: difficulty defaults to Normal and persists across sessions', () => {
+  const storage = memStorage();
+  const s = createSettings(storage);
+  assertEqual(s.difficulty.id, 'normal');
+  s.setDifficulty('hard');
+  assertEqual(createSettings(storage).difficulty.id, 'hard');
+  storage.setItem(SETTINGS_KEY, JSON.stringify({ difficulty: 'invalid' }));
+  assertEqual(createSettings(storage).difficulty.id, 'normal');
+});
+
+test('difficulty: rivals travel farther and impacts damage more at higher levels', () => {
+  const route = straightRoute();
+  const checkpoints = placeCheckpoints(route);
+  const distances = [];
+  const damages = [];
+  for (const difficulty of DIFFICULTIES) {
+    const field = createRivals({ route, checkpoints, laps: 1, vehicleType: 'compact', slots: gridSlots(route, 1) });
+    const r = field.rivals[0];
+    r.race.phase = 'running';
+    const grid = createSegmentGrid();
+    for (let i = 0; i < 1200; i++) {
+      stepRivals(field, { dt: 1 / 60, frozen: false, grid, others: [], player: null, playerProgress: 0, speedFactor: difficulty.rivalSpeed });
+    }
+    distances.push(r.car.x);
+    const career = createCareer(null);
+    career.damage(20, difficulty.damage);
+    damages.push(career.current.damage);
+  }
+  assert(distances[0] < distances[1] && distances[1] < distances[2], `rival distances ${distances}`);
+  assert(damages[0] < damages[1] && damages[1] < damages[2], `damage ${damages}`);
+  const original = createCareer(null);
+  original.damage(20);
+  assertClose(damages[2], original.current.damage, 1e-9, 'Hard retains the original damage');
 });
 
 test('settings: key bindings saved as differences from the defaults', () => {

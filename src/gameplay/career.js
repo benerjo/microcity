@@ -356,14 +356,23 @@ export function createCareer(storage = globalThis.localStorage || null, properti
     /**
      * Impact on the driven car (m/s). Not saved here: damage is saved with the next
      * change, or by `flush()` (races end, leaving the page).
+     * @param {number} speed impact speed (m/s) @param {number} [factor] difficulty multiplier
      * @returns {boolean} the damage changed
      */
-    damage(speed) {
+    damage(speed, factor = 1) {
       const car = this.current;
-      const d = impactDamage(speed, car.model);
+      const d = impactDamage(speed, car.model) * factor;
       if (d <= 0) return false;
       car.damage = Math.min(1, car.damage + d);
       return true;
+    },
+    /** Restore damage on the car that entered the race, and persist it.
+     * @param {{ id: number, damage: number }} snapshot */
+    restoreDamage({ id, damage }) {
+      const car = data.cars.find((c) => c.id === id);
+      if (!car) throw new Error(`Race car ${id} is no longer owned`);
+      car.damage = damage;
+      save();
     },
     flush: save,
 
