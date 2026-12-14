@@ -67,6 +67,8 @@ export const SCENERY_CONFIG = {
   policeReachM: 40,
   policeGapM: 1.2,
   policeMergeM: 80,
+  /** Clear carriageway width per remaining traffic direction (m). */
+  policeLaneM: 3.2,
 };
 
 const rand01 = (h) => (h % 10007) / 10007;
@@ -260,15 +262,20 @@ export function policeCars(buildings, roads, config = SCENERY_CONFIG, points = [
       if (q && q.d2 < R * R && (!best || q.d2 < best.d2)) { best = q; road = r; }
     }
     if (!best) continue;
+    const directions = road.oneway ? 1 : 2;
+    if (road.width - W - 0.2 < directions * config.policeLaneM) continue;
     // On the carriageway, at the kerb on the station's side.
     let nx = -best.uy, ny = best.ux;
     if ((cx - best.qx) * nx + (cy - best.qy) * ny < 0) { nx = -nx; ny = -ny; }
     const off = Math.max(0, road.width / 2 - W / 2 - 0.2);
     const angle = Math.atan2(best.uy, best.ux);
+    const others = roads.filter((r) => r !== road && r.drivable && (r.layer || 0) === 0 && !r.bridge && !r.tunnel);
     for (let k = 0; k < config.policeCars; k++) {
       const s = (k - (config.policeCars - 1) / 2) * (L + config.policeGapM);
+      const x = best.qx + nx * off + best.ux * s, y = best.qy + ny * off + best.uy * s;
+      if (nearLane(others, x, y, L / 2)) continue;
       out.push({
-        id: `pol:${b.id}:${k}`, cls: 'parked', x: best.qx + nx * off + best.ux * s, y: best.qy + ny * off + best.uy * s,
+        id: `pol:${b.id}:${k}`, cls: 'parked', x, y,
         angle, color: 'white', type: 'police', halfLength: L / 2, halfWidth: W / 2,
       });
     }

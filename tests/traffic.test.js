@@ -71,6 +71,42 @@ test('traffic: junction choice never turns back, respects one-way streets', () =
   assert(back && end !== undefined, 'dead end gives an edge back');
 });
 
+test('traffic: stays on the road and clears sharp bends on either side', () => {
+  for (const degrees of [-90, 110]) {
+    const angle = degrees * Math.PI / 180, ex = 80 * Math.cos(angle), ey = 80 * Math.sin(angle);
+    const road = {
+      id: 'bend', cls: 'residential', width: 8, drivable: true, oneway: 0, layer: 0,
+      nodes: [1, 2, 3], points: new Float32Array([-80, 0, 0, 0, ex, ey]),
+      bbox: { minX: Math.min(-80, ex), minY: Math.min(0, ey), maxX: Math.max(0, ex), maxY: Math.max(0, ey) },
+    };
+    const traffic = createTraffic({ region: 'cyprus', rng: createRng(7), config: { ...TRAFFIC_CONFIG, maxCars: 0 } });
+    const car = createVehicle('compact', -40, -2, 0);
+    car.speed = car.vx = 8;
+    const agent = {
+      car, i: 1, stuck: 0, heavy: false,
+      path: [{ x: -40, y: -2, v: 10, osm: -1 }, { x: 0, y: -2, v: 10, osm: 2, from: 1, dx: 1, dy: 0 }],
+    };
+    traffic.agents.push(agent);
+    traffic.cars.push(car);
+    const grid = createSegmentGrid(), player = { x: -40, y: -15 };
+    const distance = (ax, ay, bx, by) => {
+      const dx = bx - ax, dy = by - ay;
+      const t = Math.max(0, Math.min(1, ((car.x - ax) * dx + (car.y - ay) * dy) / (dx * dx + dy * dy)));
+      return Math.hypot(car.x - ax - t * dx, car.y - ay - t * dy);
+    };
+    let maxOffset = 0, progress = 0;
+    for (let i = 0; i < 60 * 20 && progress < 30; i++) {
+      traffic.update(1 / 60, { roads: [road], grid, player, others: [car] });
+      progress = car.x * Math.cos(angle) + car.y * Math.sin(angle);
+      if (car.x > -15 && progress < 20) {
+        maxOffset = Math.max(maxOffset, Math.min(distance(-80, 0, 0, 0), distance(0, 0, ex, ey)));
+      }
+    }
+    assert(progress >= 30 && agent.stuck < 1, `${degrees}°: cleared the bend`);
+    assert(maxOffset < road.width / 2, `${degrees}°: centre stayed on road (${maxOffset.toFixed(2)} m)`);
+  }
+});
+
 test('traffic: spawns out of sight, drives on the left in Cyprus, keeps its distance', () => {
   const roads = gridRoads();
   const grid = createSegmentGrid();

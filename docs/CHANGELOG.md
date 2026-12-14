@@ -3,6 +3,18 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M31 — Roads and traffic (2026-12-14)
+
+- The reported short bridge is genuinely elevated in the OSM data; flat bridge ends
+  stop its surface and parapets spilling onto the ground-level approaches.
+- Clipped lane markings near junctions against connected roads, including overlapping
+  approaches at the reported Gladstonos junction.
+- Traffic brakes earlier and maintains corner speed through the exit, joining inner
+  lane offsets when geometry permits. Very sharp bends may still need tuning.
+- Police parking avoids narrow roads and intersecting roads without changing spawning.
+- Browser suite: 342 passed. Fixture driving and traffic were checked; the reported
+  bridge and junction were inspected using local OSM data without driving in Cyprus.
+
 ## M30 — Water, pedestrians and horn (2026-12-14)
 
 - Added a rebindable horn with a synthesized sound and bounded pedestrian reactions.

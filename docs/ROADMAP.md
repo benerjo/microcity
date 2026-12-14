@@ -16,17 +16,6 @@ remaining review findings are assigned to the milestones below.
 - [ ] An engine voice per handling type, start beeps, checkpoint and finish sounds,
       audible traffic, ambience (town, coast, night)
 
-## M31 — Roads and traffic (human playtests)
-- [ ] Investigate and fix the apparent road-level switching at 34.67181° N,
-      33.03893° E: the car appears to go below, above, then below a road; verify the
-      OSM geometry and consistent car and road layering
-- [ ] Investigate and fix the malformed intersection at 34.68067° N, 33.04316° E;
-      reproduce it from the real map data and cover the corrected junction rendering
-- [ ] Improve civilian traffic navigation around tight corners, checking that vehicles
-      follow the road and do not become stuck
-- [ ] Do not park police cars at police stations where they would obstruct narrow roads;
-      verify traffic can pass and retain appropriate police spawning
-
 ## M32 — World readability (human playtests)
 - [ ] Draw fallen lamps below cars rather than over them, preserving appropriate
       layering for standing furniture and other road levels

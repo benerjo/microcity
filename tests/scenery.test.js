@@ -18,7 +18,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 import { test, assert, assertEqual } from './runner.js';
-import { terraces, parkedCars, insideRings, SCENERY_CONFIG } from '../src/world/scenery.js';
+import { terraces, parkedCars, policeCars, insideRings, SCENERY_CONFIG } from '../src/world/scenery.js';
 import { classify, treeKind } from '../src/osm/classify.js';
 import { createSettings, SCENERY_OPTIONS, SETTINGS_KEY } from '../src/ui/settings.js';
 import { createProps } from '../src/world/props.js';
@@ -66,6 +66,24 @@ test('scenery: parked cars fill the bays of a surface car park, off its lane', (
   }
   assertEqual(parkedCars([{ ...lot, parking: 'underground' }], [lane]).length, 0, 'underground: none');
   assertEqual(JSON.stringify(parkedCars([lot], [lane])), JSON.stringify(cars), 'seeded');
+});
+
+test('scenery: station cars leave enough road width for passing traffic', () => {
+  const station = [{ id: 'station', cls: 'poi', kind: 'police', x: 0, y: -10 }];
+  const street = road('street', [-50, 0, 50, 0], { width: 7, oneway: 0 });
+  assertEqual(policeCars([], [street], SCENERY_CONFIG, station).length, 0, 'narrow two-way road stays clear');
+  const wide = { ...street, width: 10 };
+  const cars = policeCars([], [wide], SCENERY_CONFIG, station);
+  assertEqual(cars.length, SCENERY_CONFIG.policeCars, 'wide road still has police cars');
+  for (const car of cars) {
+    const remaining = wide.width / 2 - car.y - car.halfWidth;
+    assert(remaining >= 2 * SCENERY_CONFIG.policeLaneM, 'both directions can pass');
+  }
+  assertEqual(policeCars([], [{ ...street, oneway: 1 }], SCENERY_CONFIG, station).length, SCENERY_CONFIG.policeCars, 'one-way road retains a clear lane');
+  assertEqual(policeCars([], [{ ...street, width: 5, oneway: 1 }], SCENERY_CONFIG, station).length, 0, 'narrow one-way road stays clear');
+  const crossing = road('crossing', [0, -50, 0, 50], { width: 6 });
+  const nearJunction = [{ ...station[0], x: 7, y: -5 }];
+  assertEqual(policeCars([], [wide, crossing], SCENERY_CONFIG, nearJunction).length, 1, 'junction stays clear');
 });
 
 test('scenery: tree kinds from leaf_type and taxon, terrace seating kept', () => {

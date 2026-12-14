@@ -65,12 +65,12 @@ function assertClose(a, b, eps) { assert(Math.abs(a - b) <= eps, `${a} != ${b}`)
 
 test('M19: police cars at the kerb in front of a station', () => {
   const station = { id: 'w9', use: 'police', layer: 0, ...box(-10, 10, 10, 30) };
-  const road = { id: 'r', cls: 'residential', drivable: true, layer: 0, width: 8, points: new Float32Array([-100, 0, 100, 0]), bbox: { minX: -100, minY: 0, maxX: 100, maxY: 0 } };
+  const road = { id: 'r', cls: 'residential', drivable: true, layer: 0, width: 10, points: new Float32Array([-100, 0, 100, 0]), bbox: { minX: -100, minY: 0, maxX: 100, maxY: 0 } };
   const cars = policeCars([station, { id: 'w8', use: 'shop', layer: 0, ...box(50, 10, 60, 20) }], [road]);
   assertEqual(cars.length, 2);
   for (const c of cars) {
     assertEqual(c.type, 'police');
-    assert(c.y > 0 && c.y < 4, `on the station's side of the road: ${c.y}`);
+    assert(c.y > 0 && c.y < 5, `on the station's side of the road: ${c.y}`);
   }
   assert(Math.abs(cars[0].x - cars[1].x) > 4.6, 'not overlapping');
   assertEqual(policeCars([station], []).length, 0, 'no road near');

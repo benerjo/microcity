@@ -19,13 +19,17 @@
  */
 import { test, assert, assertEqual, assertClose } from './runner.js';
 import { roadJoins, taperOutline, JOIN_CONFIG } from '../src/world/road-joins.js';
+import { drawRoadLayer } from '../src/render/roads-render.js';
+import { STYLE } from '../src/render/ground.js';
 
 /** A road through the given [nodeId, x, y] vertices. */
 function road(cls, width, lanes, verts, extra = {}) {
   const points = new Float32Array(verts.flatMap(([, x, y]) => [x, y]));
+  const xs = verts.map(([, x]) => x), ys = verts.map(([, , y]) => y);
   return {
     id: `w${cls}${verts[0][0]}`, cls, width, lanes, drivable: true, oneway: 0, layer: 0, tunnel: false,
-    bridge: false, sidewalk: true, nodes: verts.map((v) => v[0]), points, ...extra,
+    bridge: false, sidewalk: true, nodes: verts.map((v) => v[0]), points,
+    bbox: { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) }, ...extra,
   };
 }
 
@@ -41,6 +45,20 @@ test('road joins: lane markings stop at a junction, beyond the crossing road', (
   assert(Math.abs(xs[0] - clear) < 1e-3 && Math.abs(xs[1] - clear) < 1e-3, `ends ${clear} m from the centre: ${xs}`);
   const plain = roadJoins([main]).markings.get(main);
   assertEqual(plain.length, 1, 'no junction: one line end to end');
+});
+
+test('road joins: overlapping approaches in the Gladstonos junction do not carry conflicting lane markings', () => {
+  const main = road('tertiary', 9, 2, [[1, 7.2, 6.1], [2, -15.2, -2.5]]);
+  const branch = road('secondary_link', 6.4, 2,
+    [[3, 13.6, -16.8], [4, 7.5, -5.2], [5, 2.5, -2.3], [6, -2.7, -1.7], [2, -15.2, -2.5]]);
+  const approach = road('secondary', 10, 2, [[7, 11.6, 15], [1, 7.2, 6.1]]);
+  const lines = roadJoins([main, branch, approach]).markings.get(main);
+  for (const line of lines) {
+    for (let i = 0; i < line.length; i += 2) {
+      const x = line[i], y = line[i + 1];
+      if (x > -12 && x < -3) assert(Math.abs(y + 1.7) > 3, 'no marking inside the adjoining approach');
+    }
+  }
 });
 
 test('road joins: a taper where a way continues into a narrower one', () => {
@@ -72,7 +90,22 @@ test('road joins: end caps never wider than the road they join; dead ends get th
   assertEqual(at(0, 30).join(), '3.5', 'dead end: full round end');
   assertEqual(at(-40, 0).join(), '3.2');
   const bridge = road('secondary', 6.4, 2, [[7, 0, 50], [8, 0, 90]], { layer: 1, bridge: true });
-  assert(!roadJoins([bridge]).caps.length, 'bridges keep their round line caps');
+  assert(!roadJoins([bridge]).caps.length, 'bridges do not use ground-level caps');
+});
+
+test('road rendering: a short bridge does not extend its surface or parapet onto its approaches', () => {
+  const bridge = road('secondary', 6.4, 2, [[1, -7, -2], [2, 6.5, 2.6]],
+    { layer: 1, bridge: true, sidewalk: false, bbox: { minX: -7, minY: -2, maxX: 6.5, maxY: 2.6 } });
+  const strokes = [];
+  const ctx = {
+    lineCap: 'round', strokeStyle: '', lineWidth: 0,
+    save() {}, restore() {}, translate() {}, beginPath() {}, fill() {}, setLineDash() {},
+    stroke() { strokes.push({ color: this.strokeStyle, cap: this.lineCap }); },
+  };
+  drawRoadLayer(ctx, [bridge], 0, 1, { minX: -20, minY: -20, maxX: 20, maxY: 20 });
+  for (const colour of [STYLE.bridgeEdge, STYLE.road]) {
+    assert(strokes.some((s) => s.color === colour && s.cap === 'butt'), 'bridge strokes stop at their endpoints');
+  }
 });
 
 test('road joins: a wide way ending on a narrower road narrows down to it', () => {

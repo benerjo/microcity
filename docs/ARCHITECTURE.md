@@ -569,7 +569,9 @@ including default road widths per `highway` value.
   following lane points (road edges shifted by ¼ width to the driving side: left in
   Cyprus, `leftHand` regions; middle of one-way roads), random choice at junctions (no
   U-turn except at dead ends, mostly straight on, one-way respected by the graph), speed
-  from road class and turn angles, car following (2.2 m clear gap bumper to bumper,
+  from road class and turn angles. Sharp turns brake in advance, keep their reduced
+  speed through the exit, and join inner lane offsets where the available edges permit.
+  Car following (2.2 m clear gap bumper to bumper,
   whatever the lengths, 1.1 s time gap),
   junction priority (the car closest to the center goes, others stop 9 m before),
   stuck: despawn when out of sight, back up when in sight. Types: compact, sedan, taxi,
@@ -658,7 +660,9 @@ including default road widths per `highway` value.
   gain did not justify it.
 - **Ground content** (`ground.js`): areas, waterways, then roads layer by layer (bridge
   shadow, sidewalks, footways, casing or bridge parapets, surface, dashed lane markings
-  from `lanes`, tunnel walls), rails and tree rows, then barriers (solid: a light core
+  from `lanes`, tunnel walls; lane markings near junctions are clipped against connected
+  roads at the same level with a clearance, and bridge strokes stop at their endpoints rather than extending
+  round caps onto the approaches), rails and tree rows, then barriers (solid: a light core
   in a dark edge, at least 0.4 m and 2 device px wide; a thin dark line vanished on dark
   ground), tree shadows. Buildings cast no shadow on the ground.
   Draw order per
@@ -761,9 +765,10 @@ including default road widths per `highway` value.
     along their longest side, 55 % taken, none on the lanes crossing them. Parked cars
     are props (`parked`, 1,150 kg, pushed by any car, `knocksPeople`) fed to
     world/props.js with the street furniture; drawn by props-render.js with sprites.js.
-    Police cars (M19, `policeCars`): two at the kerb of the street nearest each police
-    station within 40 m (buildings used as `police`, police grounds — area cls `police`
-    —, `amenity=police` points, one per 80 m), also `parked` props.
+    Police cars (M19, `policeCars`): up to two at the kerb of the street nearest each
+    police station within 40 m (buildings used as `police`, police grounds — area cls `police`
+    —, `amenity=police` points, one per 80 m), also `parked` props. They are skipped
+    where they would leave less than 3.2 m per traffic direction or block another road.
     Central Limassol: ~800 parked cars, ~400 terrace tables. Terrace tables and chairs
     are props too (`terraceProps`: kinds `cafe_table` 22 kg carrying its umbrella,
     `cafe_chair` 5 kg, light and draggy in the air: any car sends them flying, they do

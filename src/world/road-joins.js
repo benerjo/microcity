@@ -40,6 +40,7 @@
  */
 import { offsetPolyline } from '../core/geometry.js';
 import { nodeIndex, crossHalfWidth, arcLengths, subPolyline, keptIntervals } from './street-layout.js';
+import { clipKerb, KERB_CLIP } from './kerb-clip.js';
 import { ringGroups, ringCircle, ROUNDABOUT_CONFIG } from '../osm/roundabouts.js';
 
 export const JOIN_CONFIG = {
@@ -91,6 +92,7 @@ export function roadJoins(roads, config = JOIN_CONFIG) {
   const tapers = [];
   const caps = [];
   const trimmed = new Map();
+  const markingClip = { ...KERB_CLIP, insideM: -config.markingClearM };
 
   for (const r of roads) {
     if (!capped(r)) continue;
@@ -110,19 +112,28 @@ export function roadJoins(roads, config = JOIN_CONFIG) {
     if (!drivable(r) || r.lanes < 2) continue;
     const s = arcLengths(r.points), L = s[s.length - 1];
     const cuts = [];
+    const near = [];
     if (r.nodes) {
       for (let k = 0; k < r.nodes.length; k++) {
         const e = index.get(r.nodes[k]);
         if (!e || e.arms < 3) continue;
         const c = crossHalfWidth(e, r) + config.markingClearM;
         if (c > config.markingClearM) cuts.push([s[k] - c, s[k] + c]);
+        for (const a of e.at) {
+          if (a.road !== r && !a.road.bridge && (r.layer || 0) === (a.road.layer || 0)) {
+            near.push({ x: r.points[2 * k], y: r.points[2 * k + 1], road: a.road });
+          }
+        }
       }
     }
     const laneW = r.width / r.lanes;
     const lines = [];
     for (const [a, b] of keptIntervals(L, cuts, config.minMarkingM)) {
       const sub = a <= 0 && b >= L ? r.points : subPolyline(r.points, s, a, b);
-      for (let k = 1; k < r.lanes; k++) lines.push(offsetPolyline(sub, -r.width / 2 + k * laneW));
+      for (let k = 1; k < r.lanes; k++) {
+        const line = offsetPolyline(sub, -r.width / 2 + k * laneW);
+        for (const piece of clipKerb(line, near, markingClip)) lines.push(Float32Array.from(piece));
+      }
     }
     markings.set(r, lines);
   }

@@ -43,6 +43,11 @@ export const TRAFFIC_CONFIG = {
   turnAccel: 3.5,
   turnCutM: 6,
   minTurnSpeed: 3.5,
+  /** Keep the corner speed until this far along the outgoing edge (m). */
+  turnExitM: 7,
+  turnMinRad: 0.3,
+  turnBrakeBufferM: 6,
+  turnMiterMaxM: 12,
   /** Comfortable braking for planning (m/s²). */
   planBrake: 4,
   /** Car following: clear gap kept when stopped (meters, bumper to bumper), time gap (s). */

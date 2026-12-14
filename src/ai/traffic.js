@@ -88,13 +88,34 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
     const path = agent.path;
     const last = path[path.length - 1];
     const sx = ax - dy * off, sy = ay + dx * off;
-    if (!last || Math.hypot(last.x - sx, last.y - sy) > 0.5) path.push({ x: sx, y: sy, v: cruise, osm: -1 });
-    path.push({ x: bx - dy * off, y: by + dx * off, v: cruise, osm: graph.ids[b], from: graph.ids[a], dx, dy });
-    // Slow down for the turn at the joint with the previous edge.
-    if (last && last.dx !== undefined) {
-      const turn = Math.acos(Math.max(-1, Math.min(1, last.dx * dx + last.dy * dy)));
-      last.v = Math.min(last.v, turnSpeed(turn, Math.min(cruise, last.v), config));
+    const turn = last && last.dx !== undefined
+      ? Math.acos(Math.max(-1, Math.min(1, last.dx * dx + last.dy * dy))) : 0;
+    const speed = turn >= config.turnMinRad ? turnSpeed(turn, Math.min(cruise, last.v), config) : cruise;
+    let joined = false;
+    if (turn >= config.turnMinRad) {
+      const cross = last.dx * dy - last.dy * dx;
+      if (cross * side > 0.01 && path.length > 1) {
+        const t = ((sx - last.x) * dy - (sy - last.y) * dx) / cross;
+        const mx = last.x + last.dx * t, my = last.y + last.dy * t;
+        const u = (mx - sx) * dx + (my - sy) * dy;
+        const prev = path[path.length - 2];
+        const available = Math.hypot(last.x - prev.x, last.y - prev.y);
+        if (t <= 0 && -t <= Math.min(config.turnMiterMaxM, available * 0.8) &&
+            u >= 0 && u <= Math.min(config.turnMiterMaxM, l * 0.8)) {
+          last.x = mx; last.y = my; joined = true;
+        }
+      }
     }
+    if (!joined && (!last || Math.hypot(last.x - sx, last.y - sy) > 0.5)) {
+      path.push({ x: sx, y: sy, v: speed, osm: -1, turn: turn >= config.turnMinRad });
+    }
+    if (turn >= config.turnMinRad) {
+      last.v = Math.min(last.v, speed);
+      last.turn = true;
+      const exit = Math.min(config.turnExitM, l * 0.5);
+      if (exit > 0.5) path.push({ x: ax - dy * off + dx * exit, y: ay + dx * off + dy * exit, v: speed, osm: -1, turn: true });
+    }
+    path.push({ x: bx - dy * off, y: by + dx * off, v: cruise, osm: graph.ids[b], from: graph.ids[a], dx, dy });
   }
 
   /** Extend the path to pathAhead points beyond the car's next point. */
@@ -196,7 +217,8 @@ export function createTraffic({ region, rng, config = TRAFFIC_CONFIG }) {
     for (let k = agent.i; k < p.length && along < 80; k++) {
       along += Math.hypot(p[k].x - x, p[k].y - y);
       x = p[k].x; y = p[k].y;
-      v = Math.min(v, Math.sqrt(p[k].v * p[k].v + 2 * config.planBrake * along));
+      const brakingDistance = Math.max(0, along - (p[k].turn ? config.turnBrakeBufferM : 0));
+      v = Math.min(v, Math.sqrt(p[k].v * p[k].v + 2 * config.planBrake * brakingDistance));
     }
     const last = p[p.length - 1];
     if (agent.i >= p.length - 1) v = Math.min(v, Math.sqrt(2 * config.planBrake * Math.hypot(last.x - car.x, last.y - car.y)));

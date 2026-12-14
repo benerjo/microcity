@@ -147,6 +147,7 @@ export function drawRoadLayer(ctx, roads, i0, i1, rect) {
       const f = roads[i];
       if (f.tunnel || !vis(f)) continue;
       ctx.lineWidth = f.width + (f.drivable ? 2 * BRIDGE_EDGE : 0);
+      ctx.lineCap = f.bridge ? 'butt' : 'round';
       ctx.stroke(linePath(f));
     }
     ctx.restore();
@@ -157,7 +158,7 @@ export function drawRoadLayer(ctx, roads, i0, i1, rect) {
     const f = roads[i];
     if (!f.sidewalk || f.tunnel || !vis(f)) continue;
     ctx.lineWidth = f.width + 2 * SIDEWALK;
-    ctx.lineCap = capped(f) ? 'butt' : 'round';
+    ctx.lineCap = capped(f) || f.bridge ? 'butt' : 'round';
     ctx.stroke(roadPath(f, joins));
   }
   ctx.fillStyle = STYLE.sidewalk;
@@ -170,6 +171,7 @@ export function drawRoadLayer(ctx, roads, i0, i1, rect) {
     if (f.drivable || !vis(f)) continue;
     ctx.globalAlpha = f.tunnel ? 0.3 : 1;
     ctx.lineWidth = f.width;
+    ctx.lineCap = f.bridge ? 'butt' : 'round';
     ctx.stroke(linePath(f));
     drawn++;
   }
@@ -180,7 +182,7 @@ export function drawRoadLayer(ctx, roads, i0, i1, rect) {
     ctx.globalAlpha = 1;
     ctx.strokeStyle = f.bridge ? STYLE.bridgeEdge : STYLE.roadCasing;
     ctx.lineWidth = f.width + (f.bridge ? 2 * BRIDGE_EDGE : CASING);
-    ctx.lineCap = capped(f) ? 'butt' : 'round';
+    ctx.lineCap = capped(f) || f.bridge ? 'butt' : 'round';
     ctx.stroke(roadPath(f, joins));
   }
   ctx.fillStyle = STYLE.roadCasing;
@@ -191,7 +193,7 @@ export function drawRoadLayer(ctx, roads, i0, i1, rect) {
     ctx.globalAlpha = f.tunnel ? 0.25 : 1;
     ctx.strokeStyle = STYLE.road;
     ctx.lineWidth = f.width;
-    ctx.lineCap = capped(f) ? 'butt' : 'round';
+    ctx.lineCap = capped(f) || f.bridge ? 'butt' : 'round';
     ctx.stroke(roadPath(f, joins));
     drawn++;
   }
