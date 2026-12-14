@@ -3,6 +3,16 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M30 — Water, pedestrians and horn (2026-12-14)
+
+- Added a rebindable horn with a synthesized sound and bounded pedestrian reactions.
+- Inland water is no longer solid; submerged cars return to a clear road or their recent
+  dry position. When neither is available, recovery warns and retries.
+- Added inland water ripples and edges; pedestrians avoid water, use bridges at their
+  level and replan blocked walks.
+- Browser suite: 338 passed. Offline fixture playtest verified the horn reaction and
+  recovery to both a road and a recent dry position; actual audio audibility was not checked.
+
 ## M29 — Discovery and workshop clarity (2026-12-14)
 
 - Tuning shops show the next upgrade level and its effects before purchase. The map

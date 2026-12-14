@@ -39,6 +39,7 @@ export const BINDINGS = {
   leave: ['Backspace'],
   traffic: ['KeyT'],
   recover: ['KeyB'],
+  horn: ['KeyH'],
   pause: ['Escape', 'KeyP'],
   map: ['KeyM'],
   /** Accept the tow to your garage offered after an arrest (ui/arrest-controls.js). */
@@ -56,6 +57,7 @@ export const REBINDABLE = {
   mute: 'Mute sound',
   traffic: 'Traffic on / off',
   recover: 'Back on the road',
+  horn: 'Horn',
 };
 
 /** The fixed keys, listed under the rebindable ones on the controls screen. */

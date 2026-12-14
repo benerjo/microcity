@@ -23,7 +23,7 @@
  *   covered=yes) and by roads at another layer >= 0 (a bridge over a low building, a
  *   building over a street). Underground ramps (layer < 0) keep the wall: their
  *   entrance is blocked.
- * - water areas: solid, opened by bridges.
+ * - coastlines: solid, opened by bridges; inland water is not a wall.
  * - barriers (walls, fences, hedges…): solid, opened by any drivable road crossing them
  *   (gates are mapped as a node on the road, so the road crossing means a way through).
  * Pure geometry, no DOM.
@@ -48,7 +48,6 @@ export const OBSTACLE_CONFIG = {
  */
 export function solidKind(group, f) {
   if (group === 'buildings') return (f.layer || 0) >= 0 ? 'building' : null;
-  if (group === 'areas' && f.cls === 'water') return 'water';
   if (group === 'lines' && f.cls === 'coastline') return 'water';
   if (group === 'lines' && f.solid) return 'barrier';
   return null;

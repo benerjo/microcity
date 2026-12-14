@@ -241,11 +241,15 @@ including default road widths per `highway` value.
   `addChunk` costs ~0.5 ms instead of 7–17 ms (Lyon). A solid is rebuilt when a road
   arriving later really crosses it.
 - `obstacles.js` (pure): what is solid and what opens it. Buildings (layer ≥ 0) are
-  opened by drivable building passages and by roads at another layer ≥ 0; water areas by
+  opened by drivable building passages and by roads at another layer ≥ 0; coastlines by
   bridges; barriers (walls, fences, hedges…) by drivable non-tunnel roads (gates sit on
   the road). Underground ramps keep the building wall (entrance blocked). `carve` cuts
   openings of road width + 1 m per side (wider for oblique crossings, max 30 m), with road
   ends extended 3 m because bridge ways often stop exactly on the bank.
+- `water.js` (pure): tests water areas, sea and waterways, excluding bridges at the
+  entity's level. Inland water is not a wall. A submerged car is recovered to a clear
+  ground-level road or its recent dry position; if neither is available, the game warns
+  and retries. Pedestrians avoid water, use bridges and replan blocked walks.
 - `spatial-hash.js`: `createSegmentGrid(cellSize = 16 m)`. Flat `coords` array
   (x1, y1, x2, y2 per segment), cells in a `Map` keyed by integer cell coords, free-slot
   reuse, `query(rect)` returns each segment once (stamp-based de-dup). Dynamic entities
@@ -578,7 +582,8 @@ including default road widths per `highway` value.
   undirected: true })`; lane points on the sidewalk (street center + half width + 1 m to
   the pedestrian's side), set back from junction nodes by the widest street there, so
   the gap between two ways is a crossing (wait while a car would reach it within 2.5 s).
-  States walk / flee / down / watch (spectators). `step` returns the hits of the step;
+  States walk / flee / down / watch (spectators). The rebindable horn (`H`) makes nearby
+  pedestrians on the same level flee briefly and plays a synthesized sound. `step` returns the hits of the step;
   `onRoad(out)` lists pedestrians on the carriageway (obstacles for AI drivers).
 - `police.js`: two graphs on the same nodes (patrols: directed, chase: undirected).
   Patrols wander in their lane to random nodes; chase paths from the road segment under

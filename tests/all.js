@@ -30,6 +30,7 @@ import './collision.test.js';
 import './source.test.js';
 import './streamer.test.js';
 import './obstacles.test.js';
+import './water.test.js';
 import './ground-tiles.test.js';
 import './buildings.test.js';
 import './car-preview.test.js';

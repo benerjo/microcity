@@ -45,6 +45,7 @@ export const DETAIL_STYLE = {
   grassTuft: 'rgba(55, 85, 38, 0.32)',
   grassLight: 'rgba(225, 240, 178, 0.32)',
   sandRipple: 'rgba(166, 132, 72, 0.3)',
+  waterRipple: 'rgba(220, 247, 243, 0.38)',
   bayLine: 'rgba(235, 235, 228, 0.55)',
 };
 
@@ -177,7 +178,18 @@ function makePattern(ctx, cls, style) {
   g.scale(style.patternPxPerM, style.patternPxPerM);
   const rnd = seq(idHash(cls));
   const M = style.patternM;
-  if (cls === 'sand') {
+  if (cls === 'water') {
+    g.strokeStyle = style.waterRipple;
+    g.lineWidth = 0.09;
+    g.lineCap = 'round';
+    for (let k = 0; k < 12; k++) {
+      const x = rnd() * M, y = rnd() * M;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + 0.5, y - 0.16, x + 1, y);
+      g.stroke();
+    }
+  } else if (cls === 'sand') {
     g.strokeStyle = style.sandRipple;
     g.lineWidth = 0.07;
     for (let k = 0; k < 7; k++) {
@@ -211,7 +223,7 @@ function makePattern(ctx, cls, style) {
 }
 
 /** Area classes that get a texture. */
-const TEXTURED = { grass: 'grass', park: 'grass', sand: 'sand' };
+const TEXTURED = { grass: 'grass', park: 'grass', sand: 'sand', water: 'water' };
 
 /**
  * The texture of an area class over its path (after its flat fill).

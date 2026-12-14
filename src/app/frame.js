@@ -22,7 +22,7 @@
  * under the car, streaming, pause) and the render (ground tiles, cars, effects, buildings, minimap, HUD,
  * debug text).
  */
-import { lerpTransform } from '../entities/vehicle-physics.js';
+import { lerpTransform, resetVehicle } from '../entities/vehicle-physics.js';
 import { stepDriving } from '../gameplay/drive-step.js';
 import { drawRaisedRoads, STYLE } from '../render/ground.js';
 import { drawBuildings } from '../render/buildings.js';
@@ -34,6 +34,8 @@ import { drawTerraceFloor, drawUmbrellas } from '../render/terraces-render.js';
 import { drawBirds } from '../render/birds-render.js';
 import { drawShore } from '../render/shore.js';
 import { createSurfaceTracker, SURFACES } from '../world/surface.js';
+import { createWaterMap, waterRecovery } from '../world/water.js';
+import { boxHitsGrid } from '../world/collision.js';
 import { drawVehicle } from '../render/sprites.js';
 import { drawChunkGrid, drawDebugText, drawCollisionDebug, debugLines } from '../render/debug.js';
 import { drawWaypointArrow } from '../render/map-render.js';
@@ -42,6 +44,8 @@ import { cachedBoats } from '../world/boats.js';
 import { createNight } from '../render/night-render.js';
 
 const NO_CARS = [];
+const WATER_RETRY_S = 2;
+const WATER_FALLBACK_MAX_M = 150;
 
 /**
  * @param {object} deps
@@ -88,6 +92,52 @@ export function createFrame(deps) {
   let toWaypoint = null;
   /** The player's surface and its grip (world/surface.js). */
   const surface = createSurfaceTracker();
+  const water = createWaterMap();
+  let waterRetry = 0;
+  let dryCar = null, hasDry = false;
+  const lastDry = { x: 0, y: 0, angle: 0 };
+  function dryBox(car, x, y, angle) {
+    const hl = car.halfLength + 0.3, hw = car.halfWidth + 0.3;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    if (water.contains(x, y, false, 0)) return false;
+    for (let f = -1; f <= 1; f += 2) for (let side = -1; side <= 1; side += 2) {
+      if (water.contains(x + f * hl * c - side * hw * s, y + f * hl * s + side * hw * c, false, 0)) return false;
+    }
+    return true;
+  }
+  function recoverWater() {
+    const car = state.player;
+    if (dryCar !== car) { dryCar = car; hasDry = false; }
+    if (!water.contains(car.x, car.y, false, car.level || 0)) {
+      if (!(car.level || 0) && dryBox(car, car.x, car.y, car.angle)) {
+        lastDry.x = car.x; lastDry.y = car.y; lastDry.angle = car.angle; hasDry = true;
+      }
+      return;
+    }
+    if (waterRetry > 0) return;
+    state.world.flushObstacles();
+    const free = (x, y, angle) => {
+      const hl = car.halfLength + 0.3, hw = car.halfWidth + 0.3;
+      if (boxHitsGrid(state.world.obstacles, x, y, angle, hl, hw)) return false;
+      if (!dryBox(car, x, y, angle)) return false;
+      for (const other of state.fleet.all) {
+        if (other !== car && Math.hypot(other.x - x, other.y - y) < hl + other.halfLength + 0.5) return false;
+      }
+      return !(state.props?.list || NO_CARS).some((p) => !(p.level || 0) && !(p.loose && p.kind.breakaway) &&
+        Math.hypot(p.x - x, p.y - y) < hl + p.halfLength + 0.5);
+    };
+    const fallback = hasDry && Math.hypot(lastDry.x - car.x, lastDry.y - car.y) <= WATER_FALLBACK_MAX_M ? lastDry : null;
+    const spot = waterRecovery(state.world.list('roads'), car.x, car.y, free, fallback);
+    if (!spot) {
+      raceControls.flash('In water: no safe road nearby', 2, 'warn');
+      waterRetry = WATER_RETRY_S;
+      return;
+    }
+    resetVehicle(car, spot.x, spot.y, spot.angle);
+    car.level = 0;
+    state.fleet.clearAround(spot.x, spot.y);
+    raceControls.flash(spot === lastDry ? 'Back on dry ground' : 'Back on the road', 2);
+  }
   const lists = { roads: null, areas: null };
   const surfaceLists = () => {
     lists.roads = state.world.list('roads');
@@ -117,12 +167,14 @@ export function createFrame(deps) {
       if (state.player) arrestControls.update(dt); // busted: fade, tow, release (M18)
       if (state.player) state.clock.step(dt); // the time of day runs while driving
       if (state.player && !arrestControls.frozen) {
+        waterRetry = Math.max(0, waterRetry - dt);
+        water.update(state.world.list('areas'), state.world.list('lines'), state.world.list('roads'));
         // Grip of what the wheels are on, before the car moves.
         surface.update(surfaceLists(), state.player, dt);
         state.player.surface = surface.factors;
         const impact = stepDriving({ input, car: state.player, dt, races: state.races, fleet: state.fleet, life: state.life,
           props: state.props, birds: settings.scenery.birds ? state.birds : null, scenery: settings.scenery, raceControls, world: state.world, effects, audio,
-          locked: arrestControls.locked, onBusted, onEscaped: (stars) => careerControls.escaped(stars) });
+          locked: arrestControls.locked, water, recoverWater, onBusted, onEscaped: (stars) => careerControls.escaped(stars) });
         if (impact > 0) state.lastImpact = impact;
         careerControls.update(state.races, state.player, dt, impact, (state.life?.wanted.stars || 0) > 0);
         if (!arrestControls.locked) careerWorld.update(state.player, dt); // discovery, workshops, tow (M21)

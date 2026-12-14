@@ -53,6 +53,8 @@ export const STYLE = {
     sea: '#438ab4',
   },
   waterway: '#4d96b7',
+  waterwayHighlight: 'rgba(175, 227, 231, 0.32)',
+  waterEdge: 'rgba(38, 101, 125, 0.55)',
   roadCasing: '#292d32',
   sidewalk: '#d2c7af',
   bridgeEdge: '#8e8a7f',
@@ -101,6 +103,11 @@ export function drawGround(ctx, world, rect, opts = {}) {
       const p = ringsPath(f);
       ctx.fill(p, 'evenodd');
       if (detail) drawAreaTexture(ctx, cls, p); // grass tufts, sand ripples (ground-detail.js)
+      if (cls === 'water') {
+        ctx.strokeStyle = STYLE.waterEdge;
+        ctx.lineWidth = 0.6;
+        ctx.stroke(p);
+      }
       drawn++;
     }
   }
@@ -113,10 +120,13 @@ export function drawGround(ctx, world, rect, opts = {}) {
   if (detail && bays.length) drawBays(ctx, bays, rect, SCENERY_CONFIG.bayW, SCENERY_CONFIG.bayD);
 
   const lines = world.list('lines');
-  ctx.strokeStyle = STYLE.waterway;
   for (const f of lines) {
     if (f.cls !== 'waterway' || !visible(f.bbox, rect, f.width)) continue;
+    ctx.strokeStyle = STYLE.waterway;
     ctx.lineWidth = f.width;
+    ctx.stroke(linePath(f));
+    ctx.strokeStyle = STYLE.waterwayHighlight;
+    ctx.lineWidth = f.width * 0.35;
     ctx.stroke(linePath(f));
     drawn++;
   }

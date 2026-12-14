@@ -32,7 +32,7 @@
  */
 import { buildRoadGraph, walkable } from '../osm/roadgraph.js';
 import { boxHitsGrid } from '../world/collision.js';
-import { sameLevel } from '../world/levels.js';
+import { roadLevel, sameLevel } from '../world/levels.js';
 
 export const PEDESTRIAN_CONFIG = {
   maxPeds: 36,
@@ -57,6 +57,11 @@ export const PEDESTRIAN_CONFIG = {
   fleeSpeed: 8,
   fleeM: 14,
   fleeS: 2,
+  /** Horn reactions are limited to this distance and duration. */
+  hornM: 30,
+  hornS: 2,
+  /** Replan a walk after it has been blocked for this long. */
+  waterBlockedS: 2,
   /** Knocked down by cars faster than hitSpeed (m/s); slides, lies down for downS. */
   hitSpeed: 1.5,
   knockback: 1.25,
@@ -153,7 +158,7 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
     return extend(ped);
   }
 
-  function trySpawn(px, py, grid) {
+  function trySpawn(px, py, grid, water) {
     const a = Math.floor(rng.next() * graph.x.length);
     const edges = graph.adj[a];
     if (!edges || !edges.length) return;
@@ -167,9 +172,11 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
     ped.x = ped.prevX = p0.x + (p1.x - p0.x) * t;
     ped.y = ped.prevY = p0.y + (p1.y - p0.y) * t;
     ped.angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+    ped.level = roadLevel(e.road);
     ped.i = 1;
     if (Math.hypot(ped.x - px, ped.y - py) < config.spawnMinM) return;
     if (boxHitsGrid(grid, ped.x, ped.y, 0, config.radius, config.radius)) return;
+    if (water?.contains(ped.x, ped.y, true, ped.level)) return;
     if (!extend(ped)) return;
     peds.push(ped);
   }
@@ -188,13 +195,13 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
   }
 
   /** Move by (dx, dy) unless that walks into a wall. */
-  function moveBy(ped, dx, dy, grid) {
+  function moveBy(ped, dx, dy, grid, water) {
     const nx = ped.x + dx, ny = ped.y + dy;
-    if (!boxHitsGrid(grid, nx, ny, 0, config.radius * 0.8, config.radius * 0.8)) { ped.x = nx; ped.y = ny; return true; }
+    if (!water?.contains(nx, ny, true, ped.level || 0) && !boxHitsGrid(grid, nx, ny, 0, config.radius * 0.8, config.radius * 0.8)) { ped.x = nx; ped.y = ny; return true; }
     return false;
   }
 
-  function stepWalk(ped, dt, cars, grid) {
+  function stepWalk(ped, dt, cars, grid, water) {
     const p = ped.path;
     if (ped.i >= p.length) return;
     let target = p[ped.i];
@@ -221,8 +228,16 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
     const d = Math.hypot(dx, dy) || 1;
     const v = ped.crossing ? ped.walk * 1.3 : ped.walk;
     const step = Math.min(d, v * dt);
-    ped.x += (dx / d) * step;
-    ped.y += (dy / d) * step;
+    if (!moveBy(ped, (dx / d) * step, (dy / d) * step, grid, water)) {
+      ped.blocked = (ped.blocked || 0) + dt;
+      ped.speed = 0;
+      if (ped.blocked >= config.waterBlockedS) {
+        ped.blocked = 0;
+        if (!repath(ped)) ped.gone = true;
+      }
+      return;
+    }
+    ped.blocked = 0;
     ped.angle = Math.atan2(dy, dx);
     ped.speed = v;
     ped.vx = (dx / d) * v;
@@ -255,7 +270,7 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
     return null;
   }
 
-  function stepPed(ped, dt, cars, grid) {
+  function stepPed(ped, dt, cars, grid, water) {
     ped.prevX = ped.x;
     ped.prevY = ped.y;
     ped.phase += dt * (ped.speed * 5 + (ped.state === 'watch' ? 6 : 0));
@@ -276,14 +291,14 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
       }
       // Slow car: push the pedestrian aside.
       const dx = ped.x - car.x, dy = ped.y - car.y, d = Math.hypot(dx, dy) || 1;
-      moveBy(ped, (dx / d) * 0.1, (dy / d) * 0.1, grid);
+      moveBy(ped, (dx / d) * 0.1, (dy / d) * 0.1, grid, water);
     }
     if (ped.state === 'down') {
       ped.t += dt;
       const v = Math.hypot(ped.vx, ped.vy);
       const nv = Math.max(0, v - config.slideDecel * dt);
       if (v > 0) { ped.vx *= nv / v; ped.vy *= nv / v; }
-      if (!moveBy(ped, ped.vx * dt, ped.vy * dt, grid)) { ped.vx = ped.vy = 0; }
+      if (!moveBy(ped, ped.vx * dt, ped.vy * dt, grid, water)) { ped.vx = ped.vy = 0; }
       ped.angle += ped.yawRate * dt;
       ped.yawRate *= Math.exp(-3 * dt);
       ped.speed = 0;
@@ -308,7 +323,7 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
       ped.angle = Math.atan2(ped.fleeY, ped.fleeX);
       ped.vx = ped.fleeX * config.runSpeed;
       ped.vy = ped.fleeY * config.runSpeed;
-      if (!moveBy(ped, ped.vx * dt, ped.vy * dt, grid)) {
+      if (!moveBy(ped, ped.vx * dt, ped.vy * dt, grid, water)) {
         const fx = ped.fleeX; // blocked by a wall: turn 90°
         ped.fleeX = -ped.fleeY;
         ped.fleeY = fx;
@@ -317,20 +332,36 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
       if (ped.t <= 0) { ped.state = 'walk'; ped.t = 0; ped.crossing = false; repath(ped); }
       return;
     }
-    stepWalk(ped, dt, cars, grid);
+    stepWalk(ped, dt, cars, grid, water);
   }
 
   return {
     peds,
     spectators,
 
+    /** Make nearby walking pedestrians run away from a horn.
+     * @param {{ x: number, y: number, angle: number, level?: number }} car */
+    honk(car) {
+      for (const ped of peds) {
+        if (ped.state === 'down' || ped.state === 'watch' || !sameLevel(car, ped)) continue;
+        const dx = ped.x - car.x, dy = ped.y - car.y;
+        const d = Math.hypot(dx, dy);
+        if (d > config.hornM) continue;
+        ped.state = 'flee';
+        ped.t = config.hornS;
+        ped.fleeX = d > 0.01 ? dx / d : Math.cos(car.angle);
+        ped.fleeY = d > 0.01 ? dy / d : Math.sin(car.angle);
+      }
+    },
+
     /**
      * @param {number} dt
      * @param {{ roads: any[], grid: any, player: { x: number, y: number } | null, cars: any[],
-     *   ambient: boolean }} ctx ambient: walking pedestrians wanted (not in a closed race)
+     *   ambient: boolean, water?: ReturnType<import('../world/water.js').createWaterMap> }} ctx
+     *   ambient: walking pedestrians wanted (not in a closed race)
      * @returns {{ ped: any, car: any, speed: number }[]} hits this step (reused array)
      */
-    step(dt, { roads, grid, player, cars, ambient = true }) {
+    step(dt, { roads, grid, player, cars, ambient = true, water = null }) {
       events.length = 0;
       if (!player) { peds.length = 0; return events; }
       rebuildIn -= dt;
@@ -343,15 +374,19 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
       }
       if (!graph) return events;
       if (ambient && graph.x.length) {
-        for (let n = 0; peds.length < config.maxPeds && n < config.spawnTries; n++) trySpawn(player.x, player.y, grid);
+        for (let n = 0; peds.length < config.maxPeds && n < config.spawnTries; n++) trySpawn(player.x, player.y, grid, water);
       }
       for (let k = peds.length - 1; k >= 0; k--) {
         const ped = peds[k];
         const far = Math.hypot(ped.x - player.x, ped.y - player.y);
-        if (ped.gone || far > config.despawnM || (!ambient && far > 60)) { peds.splice(k, 1); continue; }
-        stepPed(ped, dt, cars, grid);
+        if (ped.gone || water?.contains(ped.x, ped.y, true, ped.level || 0) || far > config.despawnM || (!ambient && far > 60)) { peds.splice(k, 1); continue; }
+        stepPed(ped, dt, cars, grid, water);
       }
-      for (const ped of spectators) stepPed(ped, dt, cars, grid);
+      for (let k = spectators.length - 1; k >= 0; k--) {
+        const ped = spectators[k];
+        if (water?.contains(ped.x, ped.y, true, ped.level || 0)) spectators.splice(k, 1);
+        else stepPed(ped, dt, cars, grid, water);
+      }
       return events;
     },
 

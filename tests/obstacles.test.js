@@ -67,7 +67,8 @@ test('obstacles: a ring crossed twice keeps two pieces, joined across its start'
 test('obstacles: solid kinds and which roads open them', () => {
   assertEqual(solidKind('buildings', { layer: 0 }), 'building');
   assertEqual(solidKind('buildings', { layer: -1 }), null);
-  assertEqual(solidKind('areas', { cls: 'water' }), 'water');
+  assertEqual(solidKind('areas', { cls: 'water' }), null, 'inland water is not solid');
+  assertEqual(solidKind('lines', { cls: 'coastline' }), 'water', 'coastline remains solid');
   assertEqual(solidKind('areas', { cls: 'park' }), null);
   assertEqual(solidKind('lines', { cls: 'barrier', solid: true }), 'barrier');
   assertEqual(solidKind('lines', { cls: 'waterway' }), null);
@@ -95,7 +96,7 @@ test('obstacles: world opens a barrier when the crossing road arrives in a later
   water.bbox = bboxOf(water.rings[0]);
   const c = empty(); c.areas.push(water);
   w.addChunk('c', c);
-  assert(boxHitsGrid(w.obstacles, 200, 25, 0, 1, 1), 'water edge is solid');
+  assertEqual(boxHitsGrid(w.obstacles, 200, 25, 0, 1, 1), false, 'inland water edge is not solid');
   w.removeChunk('c');
   assertEqual(boxHitsGrid(w.obstacles, 200, 25, 0, 1, 1), false, 'removed with its chunk');
 });

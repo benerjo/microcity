@@ -77,8 +77,8 @@ garages → unlock harder races elsewhere on the island.
   roads, sidewalks along residential/urban roads.
 - Buildings are solid obstacles, drawn with a fake-3D effect (roof offset away from the
   screen center, scaled by `building:levels`/`height`), roofs drawn above vehicles.
-- Sea and water are solid; parks, grass, forests, sand, parking lots, railways,
-  bridges/tunnels (layer tag) handled progressively.
+- Coastlines are solid; inland water is not. A car in water is returned to a clear
+  ground-level road or its recent dry position. Pedestrians avoid water but use bridges.
 - Trees (`natural=tree`, woods) drawn as vector crowns (palms and conifers by their OSM
   tags) that sway in the wind; barriers and walls as obstacles.
 - A lived-in town: manholes, patches and cracks on the streets, textured grass and sand,
@@ -180,7 +180,7 @@ garages → unlock harder races elsewhere on the island.
 ### Pedestrians
 - Pedestrians walk on sidewalks and footways and cross at crossings; they make towns feel
   alive and are obstacles to avoid during races.
-- They flee from cars driving fast or recklessly nearby and can be hit (knockback);
+- They flee from cars driving fast or recklessly nearby or sounding the horn, and can be hit (knockback);
   hitting one raises the wanted level.
 
 ### Police and wanted level
@@ -272,6 +272,7 @@ garages → unlock harder races elsewhere on the island.
 | Start a race (stopped on a flag) | `Enter` |
 | Restart race / leave race | `R` / `Backspace` |
 | Civilian traffic on / off | `T` |
+| Horn | `H` |
 | Pause menu | `Esc` or `P` |
 | Map screen (also a click on the minimap, or `M` in the pause menu) | `M` |
 | Fast travel to a visited place or owned home (map screen) | `T` |

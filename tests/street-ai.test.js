@@ -30,6 +30,22 @@ import { gridRoads, still } from './street-helpers.js';
 
 const DT = 1 / 60;
 
+test('pedestrians: horn makes only nearby pedestrians on the same level flee', () => {
+  const peds = createPedestrians({ rng: createRng(5) });
+  const near = { x: 4, y: 3, state: 'walk', level: 0 };
+  const far = { x: 100, y: 0, state: 'walk', level: 0 };
+  const raised = { x: 4, y: 3, state: 'walk', level: 1 };
+  const down = { x: 2, y: 0, state: 'down', level: 0 };
+  peds.peds.push(near, far, raised, down);
+  peds.honk({ x: 0, y: 0, angle: 0, level: 0 });
+  assertEqual(near.state, 'flee');
+  assert(near.fleeX > 0 && near.fleeY > 0, 'runs away');
+  assertEqual(near.t, PEDESTRIAN_CONFIG.hornS);
+  assertEqual(far.state, 'walk');
+  assertEqual(raised.state, 'walk');
+  assertEqual(down.state, 'down');
+});
+
 test('walkable: footways and streets with sidewalks, not tunnels', () => {
   const base = { nodes: [1, 2], layer: 0, tunnel: false };
   assert(walkable({ ...base, cls: 'residential', drivable: true, sidewalk: true }));

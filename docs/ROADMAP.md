@@ -16,14 +16,6 @@ remaining review findings are assigned to the milestones below.
 - [ ] An engine voice per handling type, start beeps, checkpoint and finish sounds,
       audible traffic, ambience (town, coast, night)
 
-## M30 — Water, pedestrians and horn (human playtests)
-- [ ] Add a keyboard horn that makes pedestrians run away, with audible feedback;
-      respect pedestrian pathing and keep reactions bounded and testable
-- [ ] Keep only sea water solid; if a car nevertheless ends up in water, recover
-      it to a safe drivable position next to that water without trapping it
-- [ ] Improve the appearance of inland water and prevent pedestrians from walking on
-      water, while allowing them to use valid bridges and crossings
-
 ## M31 — Roads and traffic (human playtests)
 - [ ] Investigate and fix the apparent road-level switching at 34.67181° N,
       33.03893° E: the car appears to go below, above, then below a road; verify the

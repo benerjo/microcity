@@ -82,11 +82,11 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
 
     /**
      * @param {number} dt
-     * @param {{ player: any, cars: any[], others: any[], roads: any[], grid: any, race: any }} ctx
+     * @param {{ player: any, cars: any[], others: any[], roads: any[], grid: any, race: any, water?: any }} ctx
      *   cars: every car; others: cars + pedestrians on the road; race: the active race or null
      * @returns {typeof events}
      */
-    step(dt, { player, cars, others, roads, grid, race }) {
+    step(dt, { player, cars, others, roads, grid, race, water = null }) {
       events.busted = events.escaped = events.star = false;
       events.escapedStars = 0;
       events.pedHits = 0;
@@ -107,7 +107,7 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
       lastPhase = phase;
       grace = Math.max(0, grace - dt);
 
-      for (const hit of pedestrians.step(dt, { roads, grid, player, cars, ambient: !closed })) {
+      for (const hit of pedestrians.step(dt, { roads, grid, player, cars, ambient: !closed, water })) {
         // A thrown prop counts for the driver who threw it.
         if ((hit.car.thrownBy || hit.car) !== player) continue;
         events.pedHits++;

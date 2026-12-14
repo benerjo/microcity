@@ -36,6 +36,7 @@ export const AUDIO_CONFIG = {
   crash: { minImpact: 2.5, fullImpact: 14, volume: 0.9, cooldownS: 0.18 },
   /** Wail between hz ± sweepHz, sweepS per cycle; full volume within nearM. */
   siren: { hz: 950, sweepHz: 330, sweepS: 2.6, volume: 0.09, nearM: 25, farM: 220 },
+  horn: { hz: 420, secondHz: 510, durationS: 0.3, volume: 0.12 },
 };
 
 /**
@@ -163,6 +164,27 @@ export function createCarAudio(config = AUDIO_CONFIG) {
   return {
     get started() { return ctx !== null; },
     get muted() { return muted; },
+
+    /** Sound a short two-tone horn, respecting the master volume and mute. */
+    horn() {
+      if (!ctx || !nodes) return;
+      const { hz, secondHz, durationS, volume: gain } = config.horn;
+      const now = ctx.currentTime;
+      const envelope = ctx.createGain();
+      envelope.gain.setValueAtTime(0.001, now);
+      envelope.gain.linearRampToValueAtTime(gain, now + 0.025);
+      envelope.gain.setValueAtTime(gain, now + durationS - 0.04);
+      envelope.gain.linearRampToValueAtTime(0, now + durationS);
+      envelope.connect(nodes.master);
+      for (const frequency of [hz, secondHz]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'square';
+        osc.frequency.value = frequency;
+        osc.connect(envelope);
+        osc.start(now);
+        osc.stop(now + durationS);
+      }
+    },
 
     /** Create the AudioContext: call from a user gesture (key press). */
     start() {
