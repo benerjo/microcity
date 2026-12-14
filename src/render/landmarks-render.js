@@ -19,16 +19,13 @@
  */
 /**
  * Landmarks of the discovery career (M21), drawn in world meters on the ground where a
- * car stops: a dealer's forecourt flags (in its maker's colour once the makers are in,
- * else a colour of its own), a workshop's wrench pad on the road (orange at a tuning
- * shop), a home's "for sale" board, or a green house for a home the player owns.
+ * car stops: race-style circles with icons for dealers, workshops, homes and police.
  */
 import { insideRings } from '../world/scenery.js';
+import { MAP_STYLE } from './map-render.js';
+import { drawMarkerCircle, RACE_STYLE } from './race-render.js';
 
 export const LANDMARKS = {
-  /** Dealer flag colours when the dealer has no maker colour. */
-  flagColours: ['#d8343f', '#2f6fd6', '#f0b429', '#2fa86b', '#8a4fd8'],
-  padM: 4.2,
   workshop: '#24486e',
   tuning: '#c8641e',
   saleBoard: '#c23b2e',
@@ -105,84 +102,56 @@ export function drawRoofMark(ctx, mark, k, ox, oy) {
   ctx.restore();
 }
 
-/** @param {string} id */
-function hash(id) {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
-
-function flags(ctx, x, y, angle, colour, t) {
-  // Three poles across the forecourt, each with a pennant waving in the breeze.
-  const c = Math.cos(angle), s = Math.sin(angle);
-  for (let i = -1; i <= 1; i++) {
-    const px = x - s * i * 3, py = y + c * i * 3;
-    ctx.fillStyle = '#d9d9d9';
-    ctx.beginPath();
-    ctx.arc(px, py, 0.18, 0, Math.PI * 2);
-    ctx.fill();
-    const wave = Math.sin(t * 4 + i) * 0.35;
-    ctx.fillStyle = colour;
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    ctx.lineTo(px + 2.2, py - 0.5 + wave);
-    ctx.lineTo(px + 0.1, py - 1.1);
-    ctx.closePath();
-    ctx.fill();
-  }
-}
-
-function wrenchPad(ctx, x, y, angle, tuning) {
-  const h = LANDMARKS.padM / 2;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.fillStyle = tuning ? LANDMARKS.tuning : LANDMARKS.workshop;
-  ctx.globalAlpha = 0.85;
-  ctx.beginPath();
-  ctx.roundRect(-h, -h, 2 * h, 2 * h, 0.6);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  // The wrench: a handle and an open jaw.
+function wrench(ctx) {
   ctx.rotate(-Math.PI / 4);
   ctx.strokeStyle = '#f2f2f2';
-  ctx.lineWidth = 0.45;
+  ctx.lineWidth = 0.8;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(0, 1.2);
-  ctx.lineTo(0, -0.4);
+  ctx.moveTo(0, 2.5);
+  ctx.lineTo(0, -0.8);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(0, -0.9, 0.6, Math.PI * 0.25, Math.PI * 1.75, true);
+  ctx.arc(0, -1.5, 1.1, Math.PI * 0.25, Math.PI * 1.75, true);
   ctx.stroke();
-  ctx.restore();
 }
 
-function saleBoard(ctx, x, y) {
-  ctx.fillStyle = '#6b4a2b';
-  ctx.fillRect(x - 0.1, y - 0.2, 0.2, 0.9);
-  ctx.fillStyle = LANDMARKS.saleBoard;
-  ctx.fillRect(x - 1.2, y - 1.1, 2.4, 1);
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(x - 0.95, y - 0.75, 1.9, 0.3);
-}
-
-function house(ctx, x, y) {
-  ctx.fillStyle = 'rgba(80, 200, 120, 0.25)';
-  ctx.strokeStyle = LANDMARKS.home;
-  ctx.lineWidth = 0.6;
+function carIcon(ctx) {
+  ctx.fillStyle = '#fff';
   ctx.beginPath();
-  ctx.arc(x, y, 6, 0, Math.PI * 2);
+  ctx.roundRect(-2, -3, 4, 6, 0.8);
   ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = LANDMARKS.home;
-  ctx.fillRect(x - 1.6, y - 0.6, 3.2, 2.4);
+  ctx.fillStyle = '#29333b';
+  ctx.fillRect(-1.5, -1.7, 3, 1.5);
+  ctx.fillRect(-1.5, 1, 3, 0.8);
+}
+
+function houseIcon(ctx) {
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(-2, -0.5, 4, 3.5);
   ctx.beginPath();
-  ctx.moveTo(x - 2.2, y - 0.5);
-  ctx.lineTo(x, y - 2.6);
-  ctx.lineTo(x + 2.2, y - 0.5);
+  ctx.moveTo(-2.8, -0.5);
+  ctx.lineTo(0, -3);
+  ctx.lineTo(2.8, -0.5);
   ctx.closePath();
   ctx.fill();
+}
+
+function policeIcon(ctx) {
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(-2.5, -3);
+  ctx.lineTo(2.5, -3);
+  ctx.lineTo(2, 1.5);
+  ctx.lineTo(0, 3.2);
+  ctx.lineTo(-2, 1.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = LANDMARKS.roofColours.police;
+  ctx.font = 'bold 4px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('P', 0, -0.2);
 }
 
 /**
@@ -190,21 +159,26 @@ function house(ctx, x, y) {
  * @param {import('../gameplay/discovery.js').Place[]} places
  * @param {(propertyId: string) => boolean} owns
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect
- * @param {number} t seconds (the flags wave)
+ * @param {number} [t] animation time in seconds
  */
-export function drawLandmarks(ctx, places, owns, rect, t) {
-  const m = 8;
+export function drawLandmarks(ctx, places, owns, rect, t = 0) {
+  const m = RACE_STYLE.markerRadius;
   for (const p of places) {
     if (p.kind === 'town' || p.kind === 'race') continue;
     if (p.x < rect.minX - m || p.x > rect.maxX + m || p.y < rect.minY - m || p.y > rect.maxY + m) continue;
-    if (p.kind === 'home') {
-      if (owns(p.property.id)) house(ctx, p.x, p.y);
-      else saleBoard(ctx, p.x, p.y);
-    } else if (p.kind === 'workshop') {
-      wrenchPad(ctx, p.x, p.y, p.garage?.entry?.[2] || 0, !!p.garage?.tuning);
-    } else if (p.kind === 'dealer') {
-      const colour = p.colour || LANDMARKS.flagColours[hash(p.id) % LANDMARKS.flagColours.length];
-      flags(ctx, p.x, p.y, p.garage?.entry?.[2] || 0, colour, t);
-    }
+    let colour;
+    if (p.kind === 'home') colour = owns(p.property.id) ? LANDMARKS.home : LANDMARKS.saleBoard;
+    else if (p.kind === 'workshop') colour = p.garage?.tuning ? LANDMARKS.tuning : LANDMARKS.workshop;
+    else if (p.kind === 'dealer') colour = MAP_STYLE.dealer;
+    else if (p.kind === 'police') colour = LANDMARKS.roofColours.police;
+    else continue;
+    drawMarkerCircle(ctx, p.x, p.y, colour, t);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    if (p.kind === 'home') houseIcon(ctx);
+    else if (p.kind === 'workshop') wrench(ctx);
+    else if (p.kind === 'dealer') carIcon(ctx);
+    else policeIcon(ctx);
+    ctx.restore();
   }
 }

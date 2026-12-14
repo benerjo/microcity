@@ -47,8 +47,9 @@ garages → unlock harder races elsewhere on the island.
 
 ### Discovery
 - The island's places are found by driving within 80 m of them (150 m when driving
-  fast on an open road): race starts, homes for sale ("for sale" board), car dealers
-  (forecourt flags) and workshops (a wrench pad on the road, orange at a tuning shop),
+  fast on an open road): race starts, homes for sale, car dealers and workshops.
+  Their circular world markers use category colours and logos, like the race markers
+  (orange for tuning shops),
   each with a toast ("Discovered: Workshop, Limassol"). The real shops of the OSM data
   (`shop=car`, `shop=car_repair`, `shop=tyres`), thinned to one per 2 km and one dealer
   per brand per town; a fuel station is the village workshop where no workshop is

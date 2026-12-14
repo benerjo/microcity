@@ -537,8 +537,9 @@ including default road widths per `highway` value.
   next level's effects relative to stock),
   `ui/tow-controls.js` (`G`: `loader.travel` to the nearest found workshop or owned
   home, `towFee` $100 + $8/km ≤ $400, refunded when no road is found; offered by a toast
-  after an arrest), `render/landmarks-render.js` (dealer flags, wrench pads, "for sale"
-  boards, owned homes, and cached place-to-building roof badges clipped to each roof;
+  after an arrest), `render/landmarks-render.js` (race-style pulsing circles and category
+  logos for dealers, workshops, homes and police, using `race-render.js`'s circle, and
+  cached place-to-building roof badges clipped to each roof;
   unmatched places remain on the map), `ui/map-list.js` (the map's list of places, `L`),
   `gameplay/map-filter.js` (pure: the kinds of places the map screen draws; `F` cycles
   one kind at a time, a legend click toggles one; the list's tab follows a single kind

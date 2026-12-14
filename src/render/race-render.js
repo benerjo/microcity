@@ -37,6 +37,27 @@ export const RACE_STYLE = {
 const pa = { x: 0, y: 0, dirX: 1, dirY: 0, seg: 0 };
 
 /**
+ * Draw the shared pulsing destination circle.
+ * @param {CanvasRenderingContext2D} ctx @param {number} x @param {number} y
+ * @param {string} colour @param {number} t seconds
+ */
+export function drawMarkerCircle(ctx, x, y, colour, t) {
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+  ctx.save();
+  const alpha = ctx.globalAlpha;
+  ctx.fillStyle = colour;
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 0.6;
+  ctx.beginPath();
+  ctx.arc(x, y, RACE_STYLE.markerRadius, 0, Math.PI * 2);
+  ctx.globalAlpha *= 0.18 + 0.12 * pulse;
+  ctx.fill();
+  ctx.globalAlpha = alpha;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
  * Start markers: a pulsing ring with a chequered flag.
  * @param {CanvasRenderingContext2D} ctx
  * @param {{ x: number, y: number }[]} markers
@@ -47,14 +68,7 @@ export function drawMarkers(ctx, markers, rect, t) {
   const R = RACE_STYLE.markerRadius;
   for (const m of markers) {
     if (m.x + R < rect.minX || m.x - R > rect.maxX || m.y + R < rect.minY || m.y - R > rect.maxY) continue;
-    const pulse = 0.5 + 0.5 * Math.sin(t * 3);
-    ctx.fillStyle = `rgba(255, 154, 31, ${0.18 + 0.12 * pulse})`;
-    ctx.strokeStyle = RACE_STYLE.marker;
-    ctx.lineWidth = 0.6;
-    ctx.beginPath();
-    ctx.arc(m.x, m.y, R, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    drawMarkerCircle(ctx, m.x, m.y, RACE_STYLE.marker, t);
     // Flag: pole + 3 x 2 chequered cloth.
     ctx.fillStyle = '#222';
     ctx.fillRect(m.x - 1.6, m.y - 3, 0.3, 5.5);

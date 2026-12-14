@@ -3,6 +3,12 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M39 — Consistent destination markers (2026-12-14)
+
+- Dealers, workshops, homes and police stations use the same pulsing circles as race
+  starts, with category colours and vector logos.
+- Browser suite: 364 passed; the home marker was checked in the offline fixture.
+
 ## M38 — Police intervention (2026-12-14)
 
 - Pursuing police aim at the player's rear quarter and maintain a limited speed

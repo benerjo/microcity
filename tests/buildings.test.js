@@ -19,7 +19,9 @@
  */
 import { test, assert, assertEqual, assertClose } from './runner.js';
 import { roofScale, idHash, ringArea, BUILDING_STYLE } from '../src/render/buildings.js';
-import { placeRoofMarks, drawRoofMark } from '../src/render/landmarks-render.js';
+import { placeRoofMarks, drawRoofMark, drawLandmarks, LANDMARKS } from '../src/render/landmarks-render.js';
+import { MAP_STYLE } from '../src/render/map-render.js';
+import { RACE_STYLE } from '../src/render/race-render.js';
 import { createNight } from '../src/render/night-render.js';
 
 test('buildings: roof scale is perspective from the camera height, clamped', () => {
@@ -59,6 +61,28 @@ test('buildings: interactive badges match nearby footprints and are clipped to t
   drawRoofMark(ctx, marks.get(building), 1, 0, 0);
   assert(ctx.getImageData(44, 60, 1, 1).data[3] > 0, 'badge visible inside roof');
   assertEqual(ctx.getImageData(36, 60, 1, 1).data[3], 0, 'badge does not cover outside the footprint');
+});
+
+test('landmarks: services use race-sized rings and visible logos', () => {
+  const colours = { dealer: MAP_STYLE.dealer, workshop: LANDMARKS.workshop, home: LANDMARKS.saleBoard, police: LANDMARKS.roofColours.police };
+  for (const kind of ['dealer', 'workshop', 'home', 'police']) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 120;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(5, 5);
+    const place = { id: kind, kind, x: 12, y: 12, property: { id: 'home' } };
+    drawLandmarks(ctx, [place], () => false, { minX: 0, minY: 0, maxX: 24, maxY: 24 });
+    const ring = ctx.getImageData(60 + RACE_STYLE.markerRadius * 5, 60, 1, 1).data;
+    assert(ring[3] > 0, `${kind} has a race-sized ring`);
+    assertEqual(`#${[...ring.slice(0, 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`, colours[kind], `${kind} keeps its category colour`);
+    const pixels = ctx.getImageData(45, 45, 30, 30).data;
+    let white = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 220 && pixels[i + 1] > 220 && pixels[i + 2] > 220 && pixels[i + 3] > 200) white++;
+    }
+    assert(white > 0, `${kind} has a visible logo`);
+    assertEqual(ctx.getImageData(0, 0, 1, 1).data[3], 0, 'outside the circle');
+  }
 });
 
 test('night: headlights illuminate a forward cone on both sides when turned', () => {
