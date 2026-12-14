@@ -32,6 +32,13 @@ const REGION = {
   start: { lat: 35.17, lon: 33.36 }, rows: { 6934: [[6608, 6609]] },
 };
 
+test('source: fixture reports whether coordinates are within a supplied chunk', () => {
+  const src = createFixtureSource({ center: { lat: 34.67, lon: 33.04 }, chunks: { '6934_6608': { elements: [] } } });
+  assert(src.containsChunk(34.671, 33.041));
+  assert(!src.containsChunk(34.68, 33.041));
+  assert(!src.containsChunk(90, 0));
+});
+
 /** Fake fetch serving region.json and chunk files from a map of path -> body. */
 function fakeFetch(files, log) {
   return async (url) => {

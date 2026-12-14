@@ -535,6 +535,8 @@ body.overlay #race-prompt, body.overlay #race-keys, body.overlay #turn-cue { vis
 .pause button:disabled { color: var(--c-faint); cursor: default; }
 .pause .row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .pause .row span { flex: 1; }
+.pause .row input { width: 55%; min-width: 0; padding: 7px 10px; font: inherit; color: var(--c-text); background: var(--c-control); border: 1px solid var(--c-muted); }
+.pause .row input:focus { outline: 3px solid var(--c-accent); outline-offset: 1px; }
 .pause .row button { width: auto; margin: 0; padding: 7px 12px; }
 .pause .row button[data-key^="key-"] { min-width: 120px; text-align: center; }
 .pause .credits { margin: 14px 0 0; font-size: 12px; line-height: 1.45; color: #9a9ea8; }

@@ -61,6 +61,7 @@ import './race-session.test.js';
 import './tour.test.js';
 import './career.test.js';
 import './settings.test.js';
+import './pause-menu.test.js';
 import './road-info.test.js';
 import './world-map.test.js';
 import './props.test.js';

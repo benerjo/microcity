@@ -83,6 +83,10 @@ export const CONFIG = {
   maxPixelRatio: 1.5,
   /** Minimap size limits (CSS px); between them, 22% of the screen's short side. */
   minimapPx: [110, 230],
+  /** Money granted by the debug-only pause menu. */
+  debugMoney: 10000,
+  /** Maximum distance from a debug GPS target to a safe road (m). */
+  debugGpsRoadM: 30,
 };
 
 const params = new URLSearchParams(location.search);
@@ -274,6 +278,33 @@ const pause = createPauseMenu({
     if (SCENERY_OPTIONS.find((o) => o.key === key)?.ground) groundTiles.clear();
   },
   onMap: () => { if (state.player) mapScreen.show(); },
+  travelGps: debug ? async (lat, lon, cancelled) => {
+    const why = travelRefusal({ racing: state.races?.mode === 'racing', stars: state.life?.wanted.stars || 0 });
+    if (why) return why;
+    const source = loader.source;
+    if (!source || (source.contains && !source.contains(lat, lon)) ||
+        (source.kind === 'fixture' && !source.containsChunk(lat, lon))) return 'Coordinates are outside the available map.';
+    const failure = await loader.travel(lat, lon, { maxRoadM: CONFIG.debugGpsRoadM, includeRestricted: true, cancelled });
+    if (!failure && !cancelled()) toasts.show('Arrived near GPS coordinates', 2);
+    return failure;
+  } : null,
+  cheats: debug ? [
+    { key: 'cheat-money', label: `Add ${formatMoney(CONFIG.debugMoney)} (saved)`, run: () => {
+      career.reward(CONFIG.debugMoney);
+      return `Added ${formatMoney(CONFIG.debugMoney)} to this career.`;
+    } },
+    { key: 'cheat-repair', label: 'Repair current car (saved)', run: () => {
+      career.restoreDamage({ id: career.current.id, damage: 0 });
+      loader.replaceCar('tuning');
+      return 'Current car repaired.';
+    } },
+    { key: 'cheat-police', label: 'Clear wanted level and police', run: () => {
+      state.life.release(0);
+      return 'Wanted level and police cleared.';
+    } },
+    { key: 'cheat-noon', label: 'Set time to noon', run: () => { state.clock.hour = 12; return 'Time set to 12:00.'; } },
+    { key: 'cheat-night', label: 'Set time to midnight', run: () => { state.clock.hour = 0; return 'Time set to 00:00.'; } },
+  ] : null,
   position() {
     if (!state.player || !state.projection) return '';
     const g = state.projection.toGeo(state.player.x, state.player.y);

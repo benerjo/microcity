@@ -25,7 +25,7 @@
  *   with the site;
  * - fixture: tests and offline playtests.
  */
-import { chunkBBox, parseChunkKey } from '../geo/chunks.js';
+import { chunkBBox, chunkIndex, chunkKey, parseChunkKey } from '../geo/chunks.js';
 
 export const STATIC_CONFIG = {
   /** Chunk packs kept parsed in memory (each holds up to 16 chunks). */
@@ -40,6 +40,11 @@ export function createFixtureSource(fixture, stations = [], garages = { garages:
   return {
     kind: 'fixture',
     center: fixture.center,
+    /** Whether the fixture actually supplies the chunk at these coordinates. */
+    containsChunk(lat, lon) {
+      const { iy, ix } = chunkIndex(lat, lon);
+      return Object.prototype.hasOwnProperty.call(fixture.chunks, chunkKey(iy, ix));
+    },
     /** Chunks of land (the explored share). */
     landChunks: Object.keys(fixture.chunks).length,
     /** Police stations (gameplay/arrest.js FIXTURE_STATIONS). */

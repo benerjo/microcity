@@ -109,6 +109,8 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   Settings (volume, zoom, Scenery, Controls, credits), Quit. Up / down between lines,
   left / right on a settings row press its ◀ ▶, Esc back one level; key hints in
   `<kbd>`. The start menu's Options opens the same Settings (`showSettings`).
+  In debug mode the pause screen also offers testing cheats for money, repairs, police,
+  time and GPS travel; money and repair changes are saved in the current career.
 - HUD by context: money is not on the HUD; a change shows as a toast under the minimap
   (`ui/toasts.js`, shared with "Traffic off", "Arrived", "Tour saved"; at most 3),
   the balance only where it can be spent (property prompts, garage,
@@ -275,11 +277,23 @@ including default road widths per `highway` value.
   when no way is known); a way stops at its end node, so a car goes up exactly where a
   ramp joins its deck, even onto a flyover right above a parallel road (before, it
   stayed below). The cells around the decks are indexed one cell (32 m) wider, so the
-  way is known before the deck. `fleet.levels.assign` sets
+  way is known before the deck. Vehicle-capable private roads still carry cars for
+  level selection without being opened to AI routing. `fleet.levels.assign` sets
   `level` on every car and pedestrian each step; contacts (`resolveAllPairs`), car
   following, junction yielding, overtaking, pedestrian hits / fleeing / crossings and
   busted only involve the same level (`sameLevel`). Drawing: entities below decks,
   then the raised ways again (`ground.js` `drawRaisedRoads`), then entities on decks.
+- `bridge-profile.js` (pure): estimates a visual height (3 m per OSM layer) along
+  positive-layer ways: smooth ramps up to 12 m long and a flat middle, shortened on
+  small bridges. Connected ways keep their shared deck height, including at a change
+  between elevated layers.
+  `levels.js` assigns this continuous `elevation` separately from the discrete collision
+  level. Road shading and shadow follow the profile, and vehicles and pedestrians scale
+  with height. These are visual estimates, not surveyed elevations or slope physics.
+  Water recovery also accepts a short connected ground-road approach at bridge ends,
+  where mapped water can extend beyond the end node, without exempting unrelated roads.
+  Roads tagged as bridges without a nonzero layer are classified on layer 1 so their
+  drawing order agrees with their collision level.
 - `spawn.js`: `findRoadSpawn` puts a vehicle on the closest drivable road to a point
   (excluding tunnels and negative layers, which often run under buildings), aligned with
   the road (reversed for `oneway=-1`), at the first candidate where the box is free.
@@ -774,7 +788,8 @@ including default road widths per `highway` value.
     restaurants, bars... with `outdoor_seating`, untagged ones 60 %): 2-4 tables on the
     pavement between the place and its nearest street within 30 m; surface car parks
     (`parking` untagged or `surface`) filled with back-to-back rows of 2.6 x 5 m bays
-    along their longest side, 55 % taken, none on the lanes crossing them. Parked cars
+    along their longest side, 55 % taken, none on the lanes crossing them; bay footprints
+    cannot cross a lot boundary or enclose a hole. Parked cars
     are props (`parked`, 1,150 kg, pushed by any car, `knocksPeople`) fed to
     world/props.js with the street furniture; drawn by props-render.js with sprites.js.
     Police cars (M19, `policeCars`): up to two at the kerb of the street nearest each
@@ -976,6 +991,11 @@ kept for render interpolation (`lerpTransform`).
   segments near it, speed/slip/yaw/impact readout, `C` toggles a free camera (later: road
   graph, AI targets). `window.__game` exposes `{ state, world, player, camera, input,
   config, loop, startAt, stop, races, records, career, careerControls, settings, pause }`.
+  The pause menu's Debug cheats can add $10,000 or repair the current car (both saved),
+  clear police, set noon or midnight, and travel to decimal GPS coordinates. GPS travel
+  finds a safe vehicle road within 30 m (including private roads and bridges), requires
+  the target to be in the loaded region and is unavailable while racing or wanted.
+  Use a fixture to avoid changing a real career.
 - `?race=<id>`: start at a race of the catalog and enter it at once.
 - `?fixture=<name>`: replaces the region with `tests/fixtures/<name>.json` so the game and
   tests run offline and deterministically.

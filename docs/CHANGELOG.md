@@ -33,6 +33,13 @@ lives in `ROADMAP.md`; when a milestone is done and verified, its items move her
 - Browser suite: 360 passed; offline fixture driving and steering checked. The embedded
   browser reported about 14 FPS, not a representative performance measurement.
 
+## M35 — Debug testing menu (2026-12-14)
+
+- Added keyboard-accessible pause-menu cheats in debug mode: add $10,000, repair the
+  current car, clear police, and set noon or midnight. Money and repairs are saved.
+- Browser suite: 349 passed; fixture playtest verified the actions and keyboard
+  navigation, and confirmed the menu is absent without debug.
+
 ## M34 — Dealer signs (2026-12-14)
 
 - Replaced dealer flags with circular signs in the same pink as the map; matching roof

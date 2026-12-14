@@ -19,7 +19,7 @@
  */
 /**
  * Pause menu (DOM), short on purpose:
- * - Resume; Restart / Leave (racing); Map; Settings; Quit to the start menu.
+ * - Resume; Restart / Leave (racing); Map; Settings; debug cheats; Quit to the start menu.
  * - Settings: volume and mute, camera zoom (stopped, at full speed), Scenery (each part
  *   of the world's life on or off), Controls (rebind the driving keys), credits.
  * "New career" lives in the start menu only. Opened with Esc or P while driving; the
@@ -40,13 +40,15 @@ address search by Nominatim. Cars, map and sound are drawn and synthesized in co
  *   onQuit: () => void, onMap?: () => void,
  *   bindings: Record<string, string[]>, defaults: Record<string, string[]>,
  *   race?: { kind: () => '' | 'race' | 'tour', restart: () => void, leave: () => void },
- *   onZoom?: () => void, onScenery?: (key: string) => void, position?: () => string }} deps
+ *   onZoom?: () => void, onScenery?: (key: string) => void, position?: () => string,
+ *   cheats?: { key: string, label: string, run: () => string }[] | null,
+ *   travelGps?: (lat: number, lon: number, cancelled: () => boolean) => Promise<string> }} deps
  *   position: where the car is, as text (GPS), '' when unknown
  *   onZoom: the zoom settings changed (applied to the camera); onScenery: a scenery option changed
  *   bindings: the object the input reads (changed in place); defaults: core/input.js BINDINGS;
  *   race: restart / leave the race being driven
  */
-export function createPauseMenu({ el, settings, audio, onQuit, bindings, defaults, race, onZoom, onScenery, onMap, position }) {
+export function createPauseMenu({ el, settings, audio, onQuit, bindings, defaults, race, onZoom, onScenery, onMap, position, cheats = null, travelGps = null }) {
   let open = false;
   /** Opened from the start menu (settings only): Back and Esc close it. */
   let fromMenu = false;
@@ -58,6 +60,7 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
   /** Action waiting for its new key, or ''. */
   let waiting = '';
   let note = '';
+  let gpsLat = '', gpsLon = '', gpsRequest = 0, gpsBusy = false;
   /** Keyboard layout (letters as printed on the player's keys), when the browser tells. */
   let layout = null;
   /** @type {any} */ (navigator).keyboard?.getLayoutMap?.().then((m) => { layout = m; }, () => {});
@@ -88,12 +91,20 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
     }
     if (e.code === 'Escape' && view !== 'main') {
       e.preventDefault();
+      if (view === 'coordinates') {
+        gpsRequest++;
+        view = 'cheats'; focusKey = 'cheat-gps'; note = '';
+        return render();
+      }
       // Back one level: scenery and controls are under the settings.
       focusKey = view;
+      if (view === 'cheats') note = '';
       if (view === 'settings' && fromMenu) return close();
-      view = view === 'settings' ? 'main' : 'settings';
+      view = view === 'settings' || view === 'cheats' ? 'main' : 'settings';
       return render();
     }
+    if (view === 'coordinates' && e.target instanceof HTMLInputElement &&
+        !['ArrowUp', 'ArrowDown'].includes(e.code)) return;
     if (arrowKey(e)) return;
     if (e.code === 'KeyM' && view === 'main' && onMap) {
       e.preventDefault();
@@ -131,14 +142,15 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
   function arrowKey(e) {
     const dir = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -2, ArrowRight: 2 }[e.code];
     if (!dir) return false;
+    if (Math.abs(dir) === 2 && document.activeElement instanceof HTMLInputElement) return false;
     e.preventDefault();
     const active = /** @type {HTMLElement | null} */ (document.activeElement);
-    const lines = [...el.children].filter((c) => (c.tagName === 'BUTTON' && !c.disabled) || (c.classList.contains('row') && c.querySelector('button')));
+    const lines = [...el.children].filter((c) => (c.tagName === 'BUTTON' && !c.disabled) || (c.classList.contains('row') && c.querySelector('button:not(:disabled), input:not(:disabled)')));
     const line = lines.find((l) => l === active || l.contains(active));
     if (Math.abs(dir) === 1) {
       const i = line ? lines.indexOf(line) : -1;
       const next = lines[(i + dir + lines.length) % lines.length];
-      /** @type {HTMLElement | null} */ (next?.tagName === 'BUTTON' ? next : next?.querySelector('button'))?.focus();
+      /** @type {HTMLElement | null} */ (next?.tagName === 'BUTTON' ? next : next?.querySelector('button:not(:disabled), input:not(:disabled)'))?.focus();
       return true;
     }
     if (!line || line.tagName === 'BUTTON') return true;
@@ -280,10 +292,98 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
     /** @type {HTMLElement | null} */ (el.querySelector(`[data-key="${focusKey}"]`) || el.querySelector('button'))?.focus();
   }
 
+  function renderCheats() {
+    const title = document.createElement('h2');
+    title.textContent = 'Debug cheats';
+    const help = document.createElement('p');
+    help.className = 'credits';
+    help.textContent = note || 'Testing only. Actions marked saved permanently change this career.';
+    el.replaceChildren(
+      title,
+      ...cheats.map((action) => button(action.key, action.label, () => { note = action.run(); render(); })),
+      ...(travelGps ? [button('cheat-gps', 'Travel to GPS coordinates', () => {
+        view = 'coordinates'; note = ''; focusKey = 'gps-lat'; render();
+      }, 'more')] : []),
+      button('back', 'Back', () => { view = 'main'; focusKey = 'cheats'; note = ''; render(); }, '', 'Esc'),
+      help,
+    );
+    /** @type {HTMLElement | null} */ (el.querySelector(`[data-key="${focusKey}"]`) || el.querySelector('button'))?.focus();
+  }
+
+  async function submitCoordinates() {
+    if (gpsBusy) return;
+    const decimal = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+    const latText = gpsLat.trim(), lonText = gpsLon.trim();
+    const lat = Number(latText.replace(',', '.')), lon = Number(lonText.replace(',', '.'));
+    if (!decimal.test(latText) || !decimal.test(lonText) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+      note = 'Enter decimal latitude (-90 to 90) and longitude (-180 to 180).';
+      focusKey = 'gps-lat';
+      render();
+      return;
+    }
+    const request = ++gpsRequest;
+    const cancelled = () => !open || view !== 'coordinates' || request !== gpsRequest;
+    gpsBusy = true; note = 'Finding a safe road…'; focusKey = 'back'; render();
+    try {
+      const why = await travelGps(lat, lon, cancelled);
+      if (cancelled()) return;
+      if (!why) { close(); return; }
+      note = why;
+      focusKey = 'gps-go';
+    } catch (err) {
+      console.error('GPS travel failed:', err);
+      if (!cancelled()) { note = `GPS travel failed: ${err instanceof Error ? err.message : String(err)}`; focusKey = 'gps-go'; }
+    } finally {
+      gpsBusy = false;
+      if (open && view === 'coordinates') render();
+    }
+  }
+
+  function renderCoordinates() {
+    const title = document.createElement('h2');
+    title.textContent = 'Travel to GPS';
+    const field = (key, labelText, value, set) => {
+      const row = document.createElement('label');
+      row.className = 'row';
+      const label = document.createElement('span');
+      label.textContent = labelText;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.inputMode = 'decimal';
+      input.autocomplete = 'off';
+      input.dataset.key = key;
+      input.value = value;
+      input.disabled = gpsBusy;
+      input.addEventListener('input', () => set(input.value));
+      input.addEventListener('keydown', (e) => {
+        if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); submitCoordinates(); }
+      });
+      row.append(label, input);
+      return row;
+    };
+    const help = document.createElement('p');
+    help.className = 'credits';
+    help.setAttribute('role', 'status');
+    help.textContent = note || 'Decimal degrees. Lands on a nearby road; Esc cancels.';
+    const go = button('gps-go', 'Travel', submitCoordinates, 'primary', 'Enter');
+    go.disabled = gpsBusy;
+    el.replaceChildren(
+      title,
+      field('gps-lat', 'Latitude', gpsLat, (v) => { gpsLat = v; }),
+      field('gps-lon', 'Longitude', gpsLon, (v) => { gpsLon = v; }),
+      go,
+      button('back', 'Back', () => { gpsRequest++; view = 'cheats'; focusKey = 'cheat-gps'; note = ''; render(); }, '', 'Esc'),
+      help,
+    );
+    /** @type {HTMLElement | null} */ (el.querySelector(`[data-key="${focusKey}"]:not(:disabled)`) || el.querySelector('button:not(:disabled)'))?.focus();
+  }
+
   function render() {
     if (view === 'controls') return renderControls();
     if (view === 'scenery') return renderScenery();
     if (view === 'settings') return renderSettings();
+    if (view === 'cheats') return renderCheats();
+    if (view === 'coordinates') return renderCoordinates();
     const title = document.createElement('h2');
     title.textContent = 'Paused';
     const status = document.createElement('p');
@@ -304,6 +404,7 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
       ...(note ? [status] : []),
       ...(onMap ? [button('map', 'Map', () => { close(); onMap(); }, '', 'M')] : []),
       button('settings', 'Settings', () => { view = 'settings'; note = ''; focusKey = 'volume-up'; render(); }, 'more'),
+      ...(cheats ? [button('cheats', 'Debug cheats', () => { view = 'cheats'; note = ''; focusKey = cheats[0]?.key || (travelGps ? 'cheat-gps' : 'back'); render(); }, 'more')] : []),
       button('quit', 'Quit to the start menu', () => { close(); onQuit(); }),
       ...(where.textContent ? [where] : []),
     );
@@ -318,6 +419,7 @@ export function createPauseMenu({ el, settings, audio, onQuit, bindings, default
   function close() {
     if (!open) return;
     open = false;
+    gpsRequest++;
     note = '';
     view = 'main';
     waiting = '';
