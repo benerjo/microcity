@@ -595,7 +595,9 @@ including default road widths per `highway` value.
 - `police.js`: two graphs on the same nodes (patrols: directed, chase: undirected).
   Patrols wander in their lane to random nodes; chase paths from the road segment under
   the car (no U-turn first), `driver.js` path helpers (`limitTurns`, `advancePath`,
-  `pathLookPoint`, `pathSpeed`); direct pursuit within 45 m in sight; roadblocks;
+  `pathLookPoint`, `pathSpeed`); direct pursuit within 45 m in sight aims at a rear
+  quarter and pushes with a bounded speed advantage, stopping for an already stationary
+  player; roadblocks;
   busted timer. Returns `{ seen, busted, nearestChase }`.
 - `fleet.js`: owns the traffic, collides every pair of cars (player, rivals, police,
   traffic; `onImpact(a, b, strength)`), draws traffic and rivals. `others` = every car +
@@ -609,7 +611,10 @@ including default road widths per `highway` value.
   bust in the 5 s after the finish (`canBust` of the police step); closed roads: police off, wanted frozen,
   spectators). Crashes count when the player drives into the other car. `release(s)`
   (after an arrest): police cleared, no heat (wanted frozen) and no bust for s seconds.
-- Busted (M18): drive-step's `onBusted` (frame.js) pays the fine and starts
+- Busted (M18): a police impact that raises damage to 100% also arrests the player,
+  unless arrest is disabled (closed race, finish grace or release immunity); existing
+  maximum damage or another impact does not. Frame checks the strongest impact after
+  career damage is applied. Drive-step's `onBusted` (frame.js) pays the fine and starts
   `ui/arrest-controls.js`, which runs `gameplay/arrest.js` (pure phases: busted 1.2 s
   with the keys locked — `stepPlayer(..., locked)` brakes —, fade out 0.5 s, tow with
   the world not stepped, at least 1 s and at most 8 s, fade in 0.5 s) and the `#arrest`

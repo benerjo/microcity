@@ -42,6 +42,26 @@ const NONE = Object.freeze([]);
 /** Cars plus moving props, for pedestrian hits (reused). */
 const withProps = [];
 
+function bustPlayer(life, races, raceControls, onBusted) {
+  const stars = life.wanted.stars;
+  const lost = races?.bust();
+  life.bust();
+  const fine = onBusted ? onBusted(stars, lost ? races.active : null) : 0;
+  raceControls.banner((lost ? 'BUSTED — race lost' : 'BUSTED') + (fine ? ` · fine $${fine}` : ''), 1.7, 'warn');
+}
+
+/**
+ * Arrest only when the impact that caused maximum damage was a police car contact.
+ * @param {any} life @param {any} races @param {any} raceControls @param {Function} onBusted
+ * @param {any} hit @param {number} impact @param {number} before @param {number} after
+ * @returns {boolean} whether the arrest started
+ */
+export function bustOnPoliceImpact(life, races, raceControls, onBusted, hit, impact, before, after) {
+  if (!life.canBust || before >= 1 || after < 1 || !hit.other?.police || hit.strength <= 0 || hit.strength !== impact) return false;
+  bustPlayer(life, races, raceControls, onBusted);
+  return true;
+}
+
 /**
  * @param {{ input: any, car: any, dt: number, races: any, fleet: any, life: any, props?: any, birds?: any,
  *   scenery?: Record<string, boolean>, raceControls: any, world: any, effects: any, audio: any,
@@ -99,11 +119,7 @@ export function stepDriving({ input, car, dt, races, fleet, life, props, birds, 
   birds?.step(dt, fleet.all, car, world.list('points'), world.list('areas'));
 
   if (ev.busted) {
-    const stars = life.wanted.stars;
-    const lost = races?.bust();
-    life.bust();
-    const fine = onBusted ? onBusted(stars, lost ? races.active : null) : 0;
-    raceControls.banner((lost ? 'BUSTED — race lost' : 'BUSTED') + (fine ? ` · fine $${fine}` : ''), 1.7, 'warn');
+    bustPlayer(life, races, raceControls, onBusted);
   } else if (ev.escaped) {
     if (onEscaped) onEscaped(ev.escapedStars);
     else raceControls.flash('You lost the police', 2);

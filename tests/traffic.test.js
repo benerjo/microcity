@@ -26,7 +26,27 @@ import { resolveAllPairs } from '../src/world/vehicle-contacts.js';
 import { createFleet } from '../src/ai/fleet.js';
 import { createStreetLife } from '../src/gameplay/street-life.js';
 import { createVehicle } from '../src/entities/vehicle-physics.js';
-import { stepDriving } from '../src/gameplay/drive-step.js';
+import { stepDriving, bustOnPoliceImpact } from '../src/gameplay/drive-step.js';
+
+test('police impact: only a qualifying impact that causes full damage triggers arrest', () => {
+  let arrests = 0, fineStars = 0, banners = 0;
+  const life = { canBust: true, wanted: { stars: 2 }, bust() { arrests++; this.canBust = false; } };
+  const controls = { banner() { banners++; } };
+  const onBusted = (stars) => { fineStars = stars; return 100; };
+  const police = { other: { police: true }, strength: 10 };
+  const bust = (hit, impact, before, after) => bustOnPoliceImpact(life, null, controls, onBusted, hit, impact, before, after);
+  assert(!bust(police, 10, 0.9, 0.99), 'damage below full');
+  assert(!bust(police, 10, 1, 1), 'already fully damaged');
+  assert(!bust({ other: {}, strength: 10 }, 10, 0.9, 1), 'civilian collision');
+  assert(!bust(police, 12, 0.9, 1), 'stronger non-police impact caused the damage');
+  life.canBust = false;
+  assert(!bust(police, 10, 0.9, 1), 'race grace or immunity');
+  life.canBust = true;
+  assert(bust(police, 10, 0.9, 1), 'fatal police impact arrests');
+  assertEqual(arrests, 1);
+  assertEqual(fineStars, 2);
+  assertEqual(banners, 1);
+});
 
 /** 5 x 5 street grid, 200 m blocks; node id = row * 10 + col. */
 function gridRoads(props = {}) {

@@ -95,7 +95,9 @@ test('arrest: the car lands on a ground road, not on a bridge', () => {
 test('arrest: released, no heat and no police for a while', () => {
   const life = createStreetLife({ side: 1 });
   life.wanted.atLeast(2);
+  assert(life.canBust, 'wanted player can be arrested');
   life.release(10);
+  assert(!life.canBust, 'release immunity prevents impact arrests');
   assertEqual(life.wanted.stars, 0);
   const player = { x: 0, y: 0, vx: 0, vy: 0, speed: 0, angle: 0 };
   life.step(1, { player, cars: [player], others: [player], roads: [], grid: null, race: null });
@@ -104,6 +106,7 @@ test('arrest: released, no heat and no police for a while', () => {
   for (let i = 0; i < 10; i++) life.step(1, { player, cars: [player], others: [player], roads: [], grid: null, race: null });
   life.wanted.atLeast(1);
   assertEqual(life.wanted.stars, 1, 'heat again after the grace');
+  assert(life.canBust, 'arrests resume after the grace');
 });
 
 test('arrest: escape event preserves the cleared wanted stars for its reward', () => {

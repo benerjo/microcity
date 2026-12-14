@@ -192,7 +192,8 @@ garages → unlock harder races elsewhere on the island.
   the road graph, ramming, boxing in, roadblocks at 4–5 stars.
 - Speeding or racing alone never goes past 3 stars; crashes into police and hit
   pedestrians do.
-- Escape by breaking line of sight long enough; busted when stopped and surrounded:
+- Escape by breaking line of sight long enough; busted when stopped and surrounded, or
+  when a police impact causes the car to reach 100% damage:
   the race is lost and a fine is paid (at most half the race's first prize, never more
   than the player's money). The screen fades to black ("Arrested — taken to ...") and
   the car, unchanged, is released on a road by the nearest police station (else the

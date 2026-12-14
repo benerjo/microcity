@@ -31,7 +31,7 @@ import { driveTowards, lookahead, reverseOut, advancePath, pathLookPoint, pathSp
 import { laneOffset } from './traffic.js';
 import { drawVehicle } from '../render/sprites.js';
 import { sameLevel } from '../world/levels.js';
-import { POLICE_CONFIG, nodeAhead } from './police-config.js';
+import { POLICE_CONFIG, nodeAhead, policePursuitTarget } from './police-config.js';
 
 export { POLICE_CONFIG, nodeAhead };
 
@@ -46,7 +46,7 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
   let graph = null, chaseGraph = null, graphRoads = null, rebuildIn = 0;
   const graphFor = (chasing) => (chasing ? chaseGraph : graph);
   let sightIn = 0, bustT = 0, roadblockIn = config.roadblockEveryS;
-  const look = { x: 0, y: 0 };
+  const look = { x: 0, y: 0, speed: 0 };
   const pose = { x: 0, y: 0, angle: 0 };
   const state = { seen: false, busted: false, nearestChase: Infinity };
   const start = { from: -1, back: -1 };
@@ -181,12 +181,8 @@ export function createPolice({ rng, side, config = POLICE_CONFIG }) {
     const chasing = agent.mode === 'chase';
     const d = Math.hypot(player.x - car.x, player.y - car.y);
     if (chasing && agent.sees && d < config.directM) {
-      // Close and in sight: straight at the player (ram). In contact, slower than the
-      // player: a police car never pushes it along (the player could then never stop
-      // and be arrested); one ahead brakes it, one behind falls back to ram again.
-      const tx = player.x + player.vx * config.ramLeadS, ty = player.y + player.vy * config.ramLeadS;
-      const ps = Math.abs(player.speed);
-      driveTowards(car, tx, ty, d < config.contactM ? Math.max(0, ps - config.contactSlowMS) : Math.max(ps + 8, 14));
+      policePursuitTarget(car, player, d, look, config);
+      driveTowards(car, look.x, look.y, look.speed);
       agent.replan = 0;
     } else {
       agent.replan -= dt;

@@ -3,6 +3,14 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M38 — Police intervention (2026-12-14)
+
+- Pursuing police aim at the player's rear quarter and maintain a limited speed
+  advantage for side pushes; they stop close to a stationary player for normal arrests.
+- A police impact that raises damage to 100% triggers arrest, respecting race and
+  release immunity. Other impacts and already-maxed damage do not trigger this arrest.
+- Browser suite: 364 passed; a fixture playtest verified a police impact and arrest.
+
 ## M37 — Fast-travel usability (2026-12-14)
 
 - The places list identifies fast-travel destinations and lets players select one with

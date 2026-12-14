@@ -23,7 +23,7 @@
  * debug text).
  */
 import { lerpTransform, resetVehicle } from '../entities/vehicle-physics.js';
-import { stepDriving } from '../gameplay/drive-step.js';
+import { stepDriving, bustOnPoliceImpact } from '../gameplay/drive-step.js';
 import { drawRaisedRoads, STYLE } from '../render/ground.js';
 import { drawBuildings } from '../render/buildings.js';
 import { placeRoofMarks } from '../render/landmarks-render.js';
@@ -173,11 +173,15 @@ export function createFrame(deps) {
         // Grip of what the wheels are on, before the car moves.
         surface.update(surfaceLists(), state.player, dt);
         state.player.surface = surface.factors;
+        const damageBefore = careerControls.damage;
         const impact = stepDriving({ input, car: state.player, dt, races: state.races, fleet: state.fleet, life: state.life,
           props: state.props, birds: settings.scenery.birds ? state.birds : null, scenery: settings.scenery, raceControls, world: state.world, effects, audio,
           locked: arrestControls.locked, water, recoverWater, onBusted, onEscaped: (stars) => careerControls.escaped(stars) });
         if (impact > 0) state.lastImpact = impact;
         careerControls.update(state.races, state.player, dt, impact, (state.life?.wanted.stars || 0) > 0);
+        if (!arrestControls.active && damageBefore < 1 && careerControls.damage >= 1) {
+          bustOnPoliceImpact(state.life, state.races, raceControls, onBusted, state.fleet.playerHit, impact, damageBefore, careerControls.damage);
+        }
         if (!arrestControls.locked) careerWorld.update(state.player, dt); // discovery, workshops, tow (M21)
         roadInfo.update(state.world.list('roads'), state.player, dt);
         toWaypoint = waypoint.from(state.projection, state.player);

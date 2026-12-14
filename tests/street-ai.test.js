@@ -20,12 +20,15 @@
 import { test, assert, assertEqual } from './runner.js';
 import { createPedestrians, PEDESTRIAN_CONFIG } from '../src/ai/pedestrians.js';
 import { createPolice, nodeAhead } from '../src/ai/police.js';
+import { policePursuitTarget, POLICE_CONFIG } from '../src/ai/police-config.js';
 import { createWanted } from '../src/gameplay/wanted.js';
 import { closeRoads, crossesRoute } from '../src/gameplay/closed-roads.js';
 import { buildRoadGraph, walkable } from '../src/osm/roadgraph.js';
 import { createSegmentGrid } from '../src/world/spatial-hash.js';
 import { segmentBlocked } from '../src/world/collision.js';
 import { createRng } from '../src/core/rng.js';
+import { createVehicle } from '../src/entities/vehicle-physics.js';
+import { resolveAllPairs } from '../src/world/vehicle-contacts.js';
 import { gridRoads, still } from './street-helpers.js';
 
 const DT = 1 / 60;
@@ -118,6 +121,39 @@ test('police: nodeAhead follows the street', () => {
   assertEqual(a.dx, 1);
   const lane = buildRoadGraph([gridRoads()[0]]);
   assertEqual(nodeAhead(lane, lane.index.get(4), 1, 0, 100), null, 'dead end');
+});
+
+test('police: close pursuit targets the rear quarter and keeps a controlled speed advantage', () => {
+  const player = { x: 0, y: 0, angle: 0, vx: 10, vy: 0, speed: 10 };
+  const car = { x: -8, y: -2, lightPhase: 0 };
+  const target = policePursuitTarget(car, player, 8, { x: 0, y: 0, speed: 0 });
+  assert(target.y < 0, 'aims at the nearer side of the player');
+  assert(target.speed > player.speed && target.speed <= player.speed + POLICE_CONFIG.pushAdvantageMS, 'pushes rather than dropping back');
+  player.speed = player.vx = 0;
+  assertEqual(policePursuitTarget(car, player, 5, target).speed, 0, 'stops to arrest a stationary player');
+});
+
+test('police: a pursuing car can make contact with a moving player', () => {
+  const roads = gridRoads(), grid = createSegmentGrid(), wanted = createWanted();
+  const config = { ...POLICE_CONFIG, counts: [0, 0, 0, 0, 0, 0] };
+  const police = createPolice({ rng: createRng(4), side: 1, config });
+  const player = createVehicle('compact', 400, 400, 0);
+  player.vx = player.speed = 10;
+  const car = createVehicle('police', 392, 399, 0);
+  car.vx = car.speed = 12;
+  car.police = true;
+  car.lightPhase = 0;
+  police.cars.push(car);
+  police.agents.push({ car, mode: 'chase', path: [], i: 1, replan: 0, sees: false, stuck: 0, reverse: 0, stuckCount: 0 });
+  wanted.atLeast(1);
+  let contacts = 0;
+  for (let i = 0; i < 360 && !contacts; i++) {
+    player.x += player.vx * DT;
+    player.y += player.vy * DT;
+    police.step(DT, { roads, grid, player, wanted, enabled: true, others: [player, car] });
+    resolveAllPairs([player, car], () => { contacts++; });
+  }
+  assert(contacts > 0, 'police makes contact instead of merely following');
 });
 
 test('police: patrols without stars, chase and bust a stopped wanted player', () => {

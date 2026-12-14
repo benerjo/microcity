@@ -42,10 +42,13 @@ export const POLICE_CONFIG = {
   /** Close and in sight: drive straight at the player, aiming this far ahead (s). */
   directM: 45,
   ramLeadS: 0.5,
-  /** Closer than this (m, centre to centre) a chasing car is in contact: it aims below
-   * the player's speed by contactSlowMS (m/s) instead of pushing it. */
+  /** Close pursuit aims at the player's rear quarter with a limited speed advantage. */
   contactM: 12,
-  contactSlowMS: 2,
+  pushAdvantageMS: 2.5,
+  pushSideM: 0.9,
+  pushBehindM: 1.6,
+  chaseAdvantageMS: 8,
+  chaseMinMS: 14,
   replanS: 1,
   /** Busted: player slower than bustSpeed within bustM of a police car for bustS. */
   bustM: 7,
@@ -62,6 +65,27 @@ export const POLICE_CONFIG = {
   reverseS: 1.2,
   rebuildS: 2,
 };
+
+/**
+ * Aim for a rear quarter and continue pushing at a controlled speed. Stop close to an
+ * already-stationary player so the normal arrest can proceed.
+ * @param {any} car @param {any} player @param {number} distance
+ * @param {{x:number,y:number,speed:number}} out @param {typeof POLICE_CONFIG} [config]
+ */
+export function policePursuitTarget(car, player, distance, out, config = POLICE_CONFIG) {
+  const fx = Math.cos(player.angle), fy = Math.sin(player.angle);
+  const side = (car.x - player.x) * -fy + (car.y - player.y) * fx;
+  const sign = side === 0 ? (car.lightPhase < 0.5 ? -1 : 1) : Math.sign(side);
+  out.x = player.x + player.vx * config.ramLeadS - fx * config.pushBehindM - fy * sign * config.pushSideM;
+  out.y = player.y + player.vy * config.ramLeadS - fy * config.pushBehindM + fx * sign * config.pushSideM;
+  const speed = Math.abs(player.speed);
+  out.speed = speed < config.bustSpeed && distance < config.bustM
+    ? 0
+    : Math.min(config.chaseSpeed, distance < config.contactM
+      ? speed + config.pushAdvantageMS
+      : Math.max(speed + config.chaseAdvantageMS, config.chaseMinMS));
+  return out;
+}
 
 /**
  * Node reached by driving from `start` along the edges most aligned with (dirX, dirY)

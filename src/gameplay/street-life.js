@@ -74,6 +74,8 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
     pedestrians,
     police,
     events,
+    /** Whether an impact arrest is permitted at this point in the race/pursuit. */
+    get canBust() { return grace <= 0 && !wanted.frozen && wanted.stars > 0; },
 
     /** Pedestrians on the carriageway, for AI drivers (refreshed by each call). */
     roadPeds() {
