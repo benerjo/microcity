@@ -7,27 +7,13 @@ is implemented **and** verified (tests pass, playtest OK), move its items to
 Human playtests with the debug race log (`?debug=1`, M14) should tune the rivals'
 skills (`RIVAL_CONFIG.tierSkill`) and the medal factors before the release.
 
-## Studio review and director's decisions (2026-12-13)
+## Studio review and director's decisions
 
-The studio audited the prototype (game design, UI, art and audio, tech, world, QA): the
-engine and the foundations are sound; content, race feel and sound are missing. The
-director then reshaped the career around **discovering the island**:
-- a minimal start screen; a session starts only where the last one stopped or at one
-  of the player's homes; no address search, no free choice of the start place;
-- building and shop names are no longer drawn in the game;
-- cars are bought at dealers of invented makers (docs/CARS.md), a few known at the
-  start, the others discovered by driving past them; models with colours and options;
-- repairs only in dedicated workshops.
-Answers to the open questions: stored cars stay **physically** in the home where they
-were parked (drive there to switch); free fast travel **between owned homes only**
-(not racing, not wanted); at the start **one dealer per city** is known (6 cities)
-besides the Limassol home, workshop and races; **the north is playable with a capped
-density** of places (it holds 46 % of the real dealers, mostly Gönyeli).
-
-Map data (world-designer census of the extract): 293 `shop=car`, 246
-`shop=car_repair`, 78 `shop=tyres`, 428 `amenity=fuel`, all within 80 m of a drivable
-road and already in the chunks (no format bump). `place=*` nodes (6 cities, 39 towns,
-465 villages) are not in the chunks: extract them into a region-level `towns.json`.
+The discovery-career decisions already delivered in M20–M22 are recorded in
+`CHANGELOG.md`; completed decisions are not repeated here. Remaining review findings
+are assigned to the milestones below. One director decision is still outstanding:
+M27 must reveal one dealer per city at the start of a new career, not just the Aphra
+dealer nearest the Limassol starter home.
 
 ## M23 — Races across the island  ← next
 - [ ] A race generator in the deploy-time tools only (world-designer, Python stdlib,
@@ -55,12 +41,24 @@ road and already in the chunks (no format bump). `place=*` nodes (6 cities, 39 t
       without a suitable car sees which maker sells one
 - [ ] Every race start discovered by driving past its flag (about 60 m); stop on it and
       press Enter for the race card; the race board lists only discovered races
+- [ ] Route only on roads legal for motor vehicles: handle `access=private`,
+      `vehicle=no` and `motorcar=no` consistently in game classification and deploy-time
+      race/tour generation
+- [ ] Keep generated circuit closure paths inside the town's configured radius, and
+      reconcile the island-tour distance in the catalog, architecture docs and generator
 
 ## M24 — Race feel (from the audit)
 - [ ] Race guidance: the route in its own colour with chevrons (yellow reads as the
       Cypriot road marking), a warning when leaving the course, a marker on the
       player's car on the grid
 - [ ] Rewards for escaping the police; properties as bases that pay a rent
+- [ ] Remove race entry fees completely: no charge, fee-based eligibility, discounts or
+      fee prompts; keep race prizes, tier unlocks and police fines
+- [ ] Give the first free drive a brief keyboard-controls hint, including how to enter a
+      race at its flag
+- [ ] Add Police and Places left to discover to the map's keyboard place list and filters
+- [ ] Add integration tests for a complete arrest/lost-race/save/recovery cycle and for
+      civil traffic being absent from closed-road races
 
 ## M25 — Sound (from the audit: the furthest from the target quality)
 - [ ] An engine voice per handling type, start beeps, checkpoint and finish sounds,
@@ -69,8 +67,24 @@ road and already in the chunks (no format bump). `place=*` nodes (6 cities, 39 t
 ## M26 — Look of the island (from the audit)
 - [ ] A brighter palette: ground, roofs and pedestrian areas all share one grey-beige
       today; Cyprus should read white and sunny
-- [ ] Roads readable at night
-- [ ] Garage and dealer screens that make buying a car feel like a reward
+- [ ] Improve night-time contrast on roads and road markings without washing out the scene
+- [ ] Add a vector car preview to garage and dealer screens; update it for selected paint
+      and options so buying and repainting feel tangible
+
+## M27 — Career and quality follow-up (from the studio review)
+- [ ] At the start of a new career, reveal one dealer in each of the six cities; keep
+      other dealers undiscovered until found by driving
+- [ ] Apply the owned-town prize bonus to the first-win bonus as well as the race prize
+- [ ] Validate the complete structure of loaded career and tour saves before using fields
+- [ ] Remove pause-repair claims from the pause-menu documentation; repairs remain
+      workshop-only
+- [ ] Use coherent accessible semantics for the start-menu button list
+- [ ] Test worker failure with queued chunks; avoid an unbounded synchronous parse on
+      the main thread and make the degraded loading behavior explicit
+- [ ] Add stable performance regression checks, and split `map-screen.js` and `career.js`
+      by responsibility where useful
+- [ ] Set early-career earning targets and verify race, medal and exploration rewards in
+      human playtests before changing payout values
 
 ## M15b — Release tuning (needs human playtests)
 - [ ] Rival skill and medal times tuned against human laps (race log); traffic lights or
@@ -79,6 +93,8 @@ road and already in the chunks (no format bump). `place=*` nodes (6 cities, 39 t
       scenery option on, at night too: 1.8-2.9 ms of CPU in the in-app browser), a long
       drive across the island (heap stable, chunk unloads), Firefox and Safari checks
       (the in-app browser runs throttled: its numbers are not representative)
+- [ ] Include a stable automated performance regression check where the test environment
+      can measure it reliably; keep GPU-dependent rendering benchmarks on suitable hardware
 - [ ] Offline play: a service worker caching the release folder and the chunks already
       visited (decide first: the versioned folders and the 331 MB of map data make a
       full offline copy unreasonable; replay of visited areas only)
