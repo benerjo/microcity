@@ -50,7 +50,7 @@ import { addGeneratedRaces } from '../gameplay/race-catalog.js';
  * @param {any} deps.effects @param {any} deps.minimap
  * @param {{ minimapCanvas: HTMLElement, streaming: HTMLElement, setStatus: (text: string) => void,
  *   hideMenu: () => void, showMenu: (source: any, note?: string) => void, viewH: () => number,
- *   loadFailed: (err: Error) => void }} deps.ui
+ *   loadFailed: (err: Error) => void, parserDegraded: () => void }} deps.ui
  */
 /** Travel from the map screen: area kept around the target (m), farthest landing road (m). */
 export const TRAVEL = {
@@ -198,7 +198,7 @@ export function createLoader({ state, config, map, careerControls, camera, groun
       return;
     }
     onSession(state.projection, source);
-    const parser = (state.parser = createParser({ lat, lon }));
+    const parser = (state.parser = createParser({ lat, lon }, { onDegraded: () => ui.parserDegraded() }));
     let lastError = '';
     let startKey = '';
     const spawnWhenReady = () => {
@@ -254,7 +254,10 @@ export function createLoader({ state, config, map, careerControls, camera, groun
     state.loadStartedAt = performance.now();
     const initial = streamer.update(lat, lon, lat, lon);
     startKey = streamer.states.keys().next().value;
+    const initialKeys = [...streamer.states.keys()];
     await initial;
+    if (session !== state.session) return;
+    await streamer.settled(initialKeys);
     if (session !== state.session) return;
     state.loadedMs = Math.round(performance.now() - state.loadStartedAt);
     spawnWhenReady(); // start chunk failed or had no road: use whatever loaded

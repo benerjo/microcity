@@ -187,6 +187,18 @@ test('career: races pay prizes, keep the best position; fines; locked tiers', ()
   assertEqual(c.money, m2 - 2 * ECONOMY.finePerStar);
 });
 
+test('career: first-win bonus includes the owned-town prize increase only once', () => {
+  const c = createCareer(memStorage());
+  const home = { id: 'home-win', tier: 1, town: 'Limassol', region: 'cyprus' };
+  const away = { id: 'away-win', tier: 1, town: 'Larnaca', region: 'cyprus' };
+  assertEqual(c.winBonus(home, 1), winBonus(home, 1, undefined, true));
+  assert(c.winBonus(home, 1) > c.winBonus(away, 1));
+  const expected = c.prizeFor(home, 1) + c.winBonus(home, 1);
+  assertEqual(c.finishRace(home, 1), expected);
+  assertEqual(c.winBonus(home, 1), 0);
+  assertEqual(c.finishRace(home, 1), c.prizeFor(home, 1));
+});
+
 test('career: an unsuitable car cannot enter a category race', () => {
   const c = createCareer(memStorage());
   const race = { id: 'offroad', category: '4x4', tier: 1, town: 'Nicosia', region: 'cyprus' };
@@ -201,6 +213,40 @@ test('career: a broken save starts a new career', () => {
   assertEqual(createCareer(store).money, newCareer().money);
   store.setItem(CAREER_KEY, 'not json');
   assertEqual(createCareer(store).cars.length, 1);
+});
+
+test('career: malformed nested saved fields are rejected before use', () => {
+  const store = memStorage();
+  for (const corrupt of [
+    (d) => { d.properties = null; },
+    (d) => { d.cars[0].model = 'unknown'; },
+    (d) => { d.cars[0].upgrades.engine = 'fast'; },
+    (d) => { d.found.cyprus = {}; },
+    (d) => { d.targets.test = [10, 'bad', 30]; },
+    (d) => { d.lastPlace = { region: 'cyprus', lat: 34, lon: 'bad' }; },
+  ]) {
+    const save = newCareer();
+    save.money = 12345;
+    corrupt(save);
+    store.setItem(CAREER_KEY, JSON.stringify(save));
+    assertEqual(createCareer(store).money, ECONOMY.startMoney);
+  }
+});
+
+test('career: legacy last stop without heading or resume is preserved', () => {
+  const store = memStorage();
+  const old = newCareer();
+  old.money = 12345;
+  old.cars[0].model = 'hatch';
+  old.lastPlace = { region: 'cyprus', lat: 34.7, lon: 33 };
+  delete old.initialDealersRevealed;
+  store.setItem(CAREER_KEY, JSON.stringify(old));
+  const c = createCareer(store);
+  assertEqual(c.money, 12345);
+  assertEqual(c.current.model, 'aphra-strada');
+  assertEqual(c.lastPlace.heading, 0);
+  assertEqual(c.lastPlace.resume, 'here');
+  assert(c.initialDealersRevealed, 'existing careers are not treated as new');
 });
 
 test('career: a wrecked starter car is repaired at a workshop, partly when money is short; broke, half for free', () => {

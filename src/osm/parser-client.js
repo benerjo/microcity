@@ -26,23 +26,40 @@ import { createProjection } from '../geo/projection.js';
 
 /**
  * @param {{ lat: number, lon: number }} origin projection origin of the session
- * @param {{ useWorker?: boolean }} [opts]
+ * @param {{ useWorker?: boolean, onDegraded?: (reason: unknown) => void }} [opts]
  */
-export function createParser(origin, { useWorker = true } = {}) {
+export function createParser(origin, { useWorker = true, onDegraded = () => {} } = {}) {
   const projection = createProjection(origin);
   /** @type {Map<number, { raw: any, resolve: Function, reject: Function }>} */
   const pending = new Map();
   let nextId = 1;
   let worker = null;
+  let scheduled = false;
+  let disposed = false;
+
+  function scheduleFallback() {
+    if (scheduled || disposed || !pending.size) return;
+    scheduled = true;
+    setTimeout(() => {
+      scheduled = false;
+      if (disposed || worker) return;
+      const entry = pending.entries().next().value;
+      if (!entry) return;
+      const [id, p] = entry;
+      pending.delete(id);
+      try { p.resolve(parseOsm(p.raw, projection)); } catch (err) { p.reject(err); }
+      scheduleFallback();
+    }, 0);
+  }
 
   function fallBackToMainThread(reason) {
     if (worker) worker.terminate();
     worker = null;
-    if (reason) console.warn('Parser worker unavailable, parsing on the main thread:', reason);
-    for (const [id, p] of pending) {
-      pending.delete(id);
-      try { p.resolve(parseOsm(p.raw, projection)); } catch (err) { p.reject(err); }
+    if (reason) {
+      console.warn('Parser worker unavailable, parsing on the main thread:', reason);
+      onDegraded(reason);
     }
+    scheduleFallback();
   }
 
   if (useWorker && typeof Worker !== 'undefined') {
@@ -60,9 +77,10 @@ export function createParser(origin, { useWorker = true } = {}) {
         fallBackToMainThread(e.message || 'worker error');
       };
     } catch (err) {
-      worker = null;
-      console.warn('Parser worker unavailable, parsing on the main thread:', err);
+      fallBackToMainThread(err);
     }
+  } else if (useWorker) {
+    fallBackToMainThread('Web Workers are not supported');
   }
 
   return {
@@ -70,17 +88,24 @@ export function createParser(origin, { useWorker = true } = {}) {
 
     /** @param {{ elements: any[] }} raw @returns {Promise<ReturnType<typeof parseOsm>>} */
     parse(raw) {
-      if (!worker) return Promise.resolve().then(() => parseOsm(raw, projection));
+      if (disposed) return Promise.reject(new Error('Parser has been disposed'));
       return new Promise((resolve, reject) => {
         const id = nextId++;
         pending.set(id, { raw, resolve, reject });
-        worker.postMessage({ id, raw, origin });
+        if (!worker) {
+          scheduleFallback();
+        } else {
+          try { worker.postMessage({ id, raw, origin }); }
+          catch (err) { fallBackToMainThread(err); }
+        }
       });
     },
 
     dispose() {
+      disposed = true;
       if (worker) worker.terminate();
       worker = null;
+      for (const p of pending.values()) p.reject(new Error('Parser has been disposed'));
       pending.clear();
     },
   };

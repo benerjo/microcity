@@ -235,6 +235,7 @@ const loader = createLoader({
     hideMenu: () => menu.hide(),
     showMenu: (source, note) => startMenu.show(source, note),
     loadFailed,
+    parserDegraded: () => toasts.show('Map worker unavailable: loading may be slower', 8),
     viewH: () => view.h,
   },
 });

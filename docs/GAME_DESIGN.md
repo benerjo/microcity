@@ -53,10 +53,13 @@ garages → unlock harder races elsewhere on the island.
   (`shop=car`, `shop=car_repair`, `shop=tyres`), thinned to one per 2 km and one dealer
   per brand per town; a fuel station is the village workshop where no workshop is
   within 5 km. Their real names are never shown.
+- A new Cyprus career knows one non-hidden dealer in each of the six cities; other
+  dealers are discovered by driving. Older careers retain their existing discoveries.
 - Rewards: the first visit of a town $250 (a district capital $500); the island
   explored at 10 / 25 / 50 / 75 %: $1,000 / $2,500 / $5,000 / $10,000 and a special
-  paint. Buying a home reveals the map and the places within 1.5 km (the starter home
-  too, at the first drive); a home is bought only once its board was found.
+  paint. Buying a home reveals the map and nearby races, workshops and homes within
+  1.5 km (the starter home too, at the first drive); dealers still require discovery.
+  A home is bought only once its board was found.
 - The map screen is the discovery log: only what was found is drawn, a faint "?" over
   a town with something left to find, and a list of the places (`L`) filtered by kind
   with counts ("Dealers 1/7"), including police stations and places left to discover;
@@ -201,6 +204,12 @@ garages → unlock harder races elsewhere on the island.
   Races come in three tiers: a tier opens after podiums in the tier below. Tier-1 prizes
   $2,000 / $1,300 / $900 / $600 / $400: five tier-1 races at mixed positions, repairs
   paid, always leave the player richer. Gold medal times are about the best rival's.
+- Provisional early-career playtest targets: within 15 minutes, a new player should
+  discover and finish a race and be able to afford a basic $400 upgrade after repairs;
+  within 30 minutes, mixed racing and exploration should plausibly fund the cheapest
+  $8,000 additional home. Record race finishes, medal and exploration income and
+  repair costs in human sessions before adjusting payouts; these are targets, not
+  measured guarantees.
 - **Cars**: buy cars at the dealers, each with its own tuning; sell them there (60 %
   of what they cost). Eight invented car makers (`docs/CARS.md`), each with a story, a customer segment,
   a price band, its own dealers and a design language recognisable from above (lamp

@@ -23,7 +23,7 @@
  * first visit of a town and the share of the island explored paid, the map around a
  * home revealed when it is bought (and around the starter home at the first drive).
  */
-import { createDiscovery, townReward, exploredRewards, nearestService, DISCOVERY } from '../gameplay/discovery.js';
+import { createDiscovery, initialCityDealers, townReward, exploredRewards, nearestService, DISCOVERY } from '../gameplay/discovery.js';
 import { placesOf } from '../gameplay/garages.js';
 import { formatMoney } from '../gameplay/economy.js';
 
@@ -69,19 +69,11 @@ export function createDiscoveryControls({ career, careerControls, region, races,
     return found;
   }
 
-  /** Homes owned but never revealed (the starter home of a new career): the places
-   * around, and the nearest Aphra dealer (the dealer known from the start). */
+  /** Homes owned but never revealed (the starter home of a new career): the places around. */
   function revealOwned() {
     for (const p of places) {
       if (p.kind !== 'home' || !career.owns(p.property.id) || disc.has(p.id)) continue;
       revealAround(p.x, p.y);
-      let best = null, bestD = Infinity;
-      for (const d of places) {
-        if (d.kind !== 'dealer' || d.garage?.maker !== 'aphra') continue;
-        const dist = Math.hypot(d.x - p.x, d.y - p.y);
-        if (dist < bestD) { best = d; bestD = dist; }
-      }
-      if (best) disc.reveal(best.x, best.y, 1);
       save();
     }
   }
@@ -108,6 +100,17 @@ export function createDiscoveryControls({ career, careerControls, region, races,
           if (projection !== proj) return;
           places = placesOf(data, properties.filter((p) => p.region === region), races, proj);
           disc = createDiscovery(places, career.foundOf(region));
+          if (region === 'cyprus' && !career.initialDealersRevealed) {
+            const cities = source?.region?.places || [];
+            const dealers = initialCityDealers(places, cities.map((p) => proj.toWorld(p.lat, p.lon)));
+            if (cities.length === 6 && dealers.length === cities.length) {
+              for (const dealer of dealers) disc.revealPlace(dealer);
+              save();
+              career.markInitialDealersRevealed();
+            } else {
+              console.warn('Cannot reveal the initial city dealers: incomplete city or dealer data');
+            }
+          }
           revealOwned();
         });
     },

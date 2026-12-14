@@ -42,6 +42,8 @@ export const DISCOVERY = {
   revealM: 1500,
   /** Checked this often while driving (s). */
   checkEveryS: 0.25,
+  /** Maximum distance of an initial dealer from its city center (m). */
+  cityDealerReachM: 6000,
 };
 
 /**
@@ -62,6 +64,25 @@ export function encodeFound(ids) {
 }
 
 /**
+ * Select the nearest distinct non-hidden dealer to each city center.
+ * @param {Place[]} places @param {{ x: number, y: number }[]} cities
+ * @returns {Place[]}
+ */
+export function initialCityDealers(places, cities) {
+  const selected = [];
+  for (const city of cities) {
+    let best = null, bestD = Infinity;
+    for (const p of places) {
+      if (p.kind !== 'dealer' || p.hidden || selected.includes(p)) continue;
+      const d = Math.hypot(p.x - city.x, p.y - city.y);
+      if (d <= DISCOVERY.cityDealerReachM && (d < bestD || (d === bestD && p.id < best.id))) { best = p; bestD = d; }
+    }
+    if (best) selected.push(best);
+  }
+  return selected;
+}
+
+/**
  * @param {Place[]} places @param {string} [saved] the career's text for this map
  * @param {typeof DISCOVERY} [config]
  */
@@ -78,6 +99,13 @@ export function createDiscovery(places, saved = '', config = DISCOVERY) {
     /** @param {string} id */
     has: (id) => found.has(id),
     get count() { return found.size; },
+    /** Reveal one known place without revealing its neighbours. @param {Place} place */
+    revealPlace(place) {
+      if (!places.includes(place) || place.hidden || found.has(place.id)) return false;
+      found.add(place.id);
+      dirty = true;
+      return true;
+    },
     /**
      * Places newly within reach of a point.
      * @param {number} x @param {number} y @param {boolean} [openRoad] the car is on an open road
@@ -97,14 +125,14 @@ export function createDiscovery(places, saved = '', config = DISCOVERY) {
       return out || [];
     },
     /**
-     * Every place within `radius` of a point is found (a home bought), towns excepted
-     * (their first visit is a reward for driving there).
+     * Every place within `radius` of a point is found (a home bought), except towns
+     * and dealers, which are found by driving.
      * @returns {Place[]} the new ones
      */
     reveal(x, y, radius) {
       const out = [];
       for (const p of places) {
-        if (found.has(p.id) || p.kind === 'town' || p.hidden) continue;
+        if (found.has(p.id) || p.kind === 'town' || p.kind === 'dealer' || p.hidden) continue;
         if (Math.hypot(p.x - x, p.y - y) > radius) continue;
         found.add(p.id);
         dirty = true;

@@ -233,7 +233,17 @@ def select(found):
     for kind, items in (("dealer", dealers), ("workshop", workshops)):
         kept = thin(items, SPACING_M)
         north = [it for it in kept if north_of_line(it["lat"], it["lon"])]
-        drop = {id(it) for it in north[NORTH_CAP:]}
+        # Reserve a nearby dealer for every city before applying the northern cap.
+        reserved = []
+        if kind == "dealer":
+            for town in (t for t in towns if t["kind"] == "city"):
+                candidates = [it for it in kept if dist_m(it["lat"], it["lon"], town["lat"], town["lon"]) <= TOWN_REACH_M["city"]]
+                if candidates:
+                    best = min(candidates, key=lambda it: (dist_m(it["lat"], it["lon"], town["lat"], town["lon"]), it["id"]))
+                    if best in north and best not in reserved:
+                        reserved.append(best)
+        allowed = reserved + [it for it in north if it not in reserved]
+        drop = {id(it) for it in allowed[NORTH_CAP:]}
         for it in kept:
             if id(it) not in drop:
                 it["kind"] = kind

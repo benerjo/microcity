@@ -17,8 +17,9 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
-import { test, assertEqual } from './runner.js';
+import { test, assert, assertEqual } from './runner.js';
 import { createWorld } from '../src/world/world.js';
+import { createSegmentGrid } from '../src/world/spatial-hash.js';
 
 const empty = () => ({ areas: [], roads: [], lines: [], buildings: [], points: [] });
 
@@ -52,4 +53,15 @@ test('world: adding the same chunk twice is a no-op', () => {
   w.addChunk('a', chunk('w1'));
   w.removeChunk('a');
   assertEqual(w.list('roads').length, 0);
+});
+
+test('spatial grid: a local collision query stays local as the world grows', () => {
+  const grid = createSegmentGrid(16);
+  for (let x = 0; x < 100; x++) {
+    for (let y = 0; y < 100; y++) grid.addSegment(`${x},${y}`, x * 16 + 1, y * 16 + 1, x * 16 + 4, y * 16 + 1);
+  }
+  const result = grid.query(800, 800, 815, 815);
+  assertEqual(grid.size, 10000);
+  assert(result.length <= 1, `local query returned ${result.length} candidates for 10,000 distant segments`);
+  assertEqual(result.length, 1, 'the local segment is still found');
 });

@@ -113,6 +113,22 @@ test('streamer: a failed chunk is retried after retryS, then backs off', async (
   assertEqual(s.failed, 0);
 });
 
+test('streamer: settled waits for parsing after the source has delivered chunks', async () => {
+  const d = fakeDeps();
+  const releases = [];
+  d.parse = (raw) => new Promise((resolve) => releases.push(() => resolve(raw)));
+  const s = createStreamer({ ...d, clock: () => 0 });
+  await s.update(LAT, LON, LAT, LON);
+  let done = false;
+  const settled = s.settled([...s.states.keys()]).then(() => { done = true; });
+  await Promise.resolve();
+  assert(!done && s.pending > 0, 'download completion does not mean parsing is finished');
+  for (const release of releases) release();
+  await settled;
+  assertEqual(s.pending, 0);
+  assertEqual(d.world.added.size, releases.length);
+});
+
 test('streamer: pinned chunks load, settle, and survive moving away until unpinned', async () => {
   const d = fakeDeps();
   const s = createStreamer({ ...d, clock: () => 0 });
@@ -148,4 +164,42 @@ test('parser worker: same output as the main thread, buffers transferred', async
   } finally {
     parser.dispose();
   }
+});
+
+test('parser worker: queued chunks fall back one task at a time after a failure', async () => {
+  const OriginalWorker = globalThis.Worker;
+  let fake;
+  class FailingWorker {
+    constructor() { fake = this; }
+    postMessage() {}
+    terminate() { this.terminated = true; }
+  }
+  globalThis.Worker = FailingWorker;
+  let degraded = 0;
+  const parser = createParser({ lat: 35, lon: 33 }, { onDegraded: () => { degraded++; } });
+  globalThis.Worker = OriginalWorker;
+  try {
+    const raw = { elements: [] };
+    let completed = 0;
+    const first = parser.parse(raw).then(() => { completed++; });
+    const second = parser.parse(raw).then(() => { completed++; });
+    fake.onerror({ message: 'test failure', preventDefault() {} });
+    assert(!parser.usesWorker && fake.terminated);
+    assertEqual(degraded, 1, 'failure is reported to the game');
+    assertEqual(completed, 0, 'failure does not synchronously drain queued chunks');
+    await first;
+    assertEqual(completed, 1, 'another task is scheduled for the next chunk');
+    await second;
+    assertEqual(completed, 2);
+  } finally {
+    parser.dispose();
+    globalThis.Worker = OriginalWorker;
+  }
+});
+
+test('parser worker: dispose rejects queued work', async () => {
+  const parser = createParser({ lat: 35, lon: 33 }, { useWorker: false });
+  const pending = parser.parse({ elements: [] }).then(() => '', (err) => err.message);
+  parser.dispose();
+  assertEqual(await pending, 'Parser has been disposed');
 });

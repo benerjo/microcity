@@ -19,8 +19,7 @@
  */
 /**
  * Pause menu (DOM), short on purpose:
- * - Resume; Restart / Leave (racing); Repair (free driving, damaged car: the one place
- *   it shows money); Map; Settings; Quit to the start menu.
+ * - Resume; Restart / Leave (racing); Map; Settings; Quit to the start menu.
  * - Settings: volume and mute, camera zoom (stopped, at full speed), Scenery (each part
  *   of the world's life on or off), Controls (rebind the driving keys), credits.
  * "New career" lives in the start menu only. Opened with Esc or P while driving; the

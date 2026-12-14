@@ -21,13 +21,32 @@
  * Saved progress of tours (long races played over several sessions), in localStorage:
  * the race state of the player and of each rival, and where their cars were, taken
  * when a checkpoint is passed and when the player leaves the race. One JSON object for
- * all tours. The storage is injectable for tests; storage errors are ignored. Pure.
+ * all tours. The storage is injectable for tests. Pure.
  */
 
 export const TOUR_SAVE_KEY = 'microcity.tours.v1';
 
 /** Race fields that are saved (race.js createRace; checkpoints and config are not). */
 const RACE_FIELDS = ['phase', 'time', 'lap', 'next', 'splits', 'lapTimes', 'lapStart'];
+
+const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const nonnegative = (v) => Number.isFinite(v) && v >= 0;
+const times = (v) => Array.isArray(v) && v.every(nonnegative);
+const raceValid = (r) => object(r) && ['countdown', 'running', 'finished'].includes(r.phase)
+  && nonnegative(r.time) && Number.isSafeInteger(r.lap) && r.lap >= 1
+  && Number.isSafeInteger(r.next) && r.next >= 0 && times(r.splits) && times(r.lapTimes)
+  && nonnegative(r.lapStart);
+const poseValid = (p) => object(p) && Number.isFinite(p.lat) && Math.abs(p.lat) <= 90
+  && Number.isFinite(p.lon) && Math.abs(p.lon) <= 180 && Number.isFinite(p.angle);
+const driverValid = (p) => object(p) && raceValid(p.race) && poseValid(p.car);
+
+/** @param {unknown} save @returns {boolean} */
+export function validTourSave(save) {
+  const s = save;
+  return object(s) && s.version === 1 && nonnegative(s.dist) && nonnegative(s.savedAt)
+    && driverValid(s.player) && Array.isArray(s.rivals) && s.rivals.every((r) =>
+      driverValid(r) && Number.isFinite(r.dist) && typeof r.gone === 'boolean');
+}
 
 /**
  * Car positions are saved as latitude / longitude: world meters depend on where the
@@ -97,17 +116,22 @@ export function snapshotTour(active, car, toGeo, now = Date.now()) {
 export function createTourSaves(storage = globalThis.localStorage || null) {
   let all = {};
   try {
-    all = JSON.parse(storage?.getItem(TOUR_SAVE_KEY) || '{}') || {};
-  } catch { all = {}; }
+    const saved = JSON.parse(storage?.getItem(TOUR_SAVE_KEY) || '{}');
+    if (object(saved)) all = saved;
+    else console.warn('Invalid tour save collection');
+  } catch (err) { console.warn('Could not load tour saves:', err); }
   const write = () => {
-    try { storage?.setItem(TOUR_SAVE_KEY, JSON.stringify(all)); } catch { /* not saved */ }
+    try { storage?.setItem(TOUR_SAVE_KEY, JSON.stringify(all)); } catch (err) { console.warn('Could not save tour progress:', err); }
   };
 
   return {
     /** @param {string} id @returns {TourSave | null} */
     get(id) {
       const s = all[id];
-      return s && s.version === 1 && s.player && Number.isFinite(s.player.car?.lat) ? s : null;
+      if (s === undefined) return null;
+      if (validTourSave(s)) return s;
+      console.warn(`Invalid tour save for "${id}"`);
+      return null;
     },
     /** @param {string} id @param {TourSave} save */
     put(id, save) {

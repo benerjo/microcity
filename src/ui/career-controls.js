@@ -190,7 +190,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
         return {
           kind: 'garage', mine, x: m.x, y: m.y, label: p.name,
           detail: mine
-            ? `your garage · ${career.carsIn(p.id).length}/${p.capacity} cars · dealer, repairs, upgrades`
+            ? `your garage · ${career.carsIn(p.id).length}/${p.capacity} cars`
             : `${p.town} · for sale ${formatMoney(p.price)} · ${p.capacity} cars · dealer inside once it is yours`,
         };
       });
@@ -325,7 +325,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
     /**
      * Money is not on the HUD while driving: a change shows for a moment under the
      * minimap ("+$1,200", "−$300"); the balance is shown where it can be spent (prompts,
-     * garage, pause repair, race results, start menu).
+     * garage, workshop repair, race results, start menu).
      * @param {boolean} visible a car is driven (else no toast for what changed meanwhile)
      */
     updateHud(visible) {

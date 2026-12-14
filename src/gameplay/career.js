@@ -32,6 +32,7 @@ import { ECONOMY, prizeFor, fineFor, openTier, raceTier, winBonus, unlockNeed } 
 import { raceAllowsModel, raceAllowedMakers, raceCategoryName } from './race-categories.js';
 import { propertyOf, PROPERTIES, starterProperties } from './properties.js';
 import { medalFor, medalReward } from './medals.js';
+import { validCareerSave } from './career-save.js';
 
 export const CAREER_KEY = 'microcity.career.v1';
 
@@ -66,6 +67,8 @@ export function newCareer() {
     explored: {},
     /** map -> places found (gameplay/discovery.js ids); map -> exploration steps paid. */
     found: {},
+    /** New careers reveal one dealer per city when the island data first loads. */
+    initialDealersRevealed: false,
     exploreSteps: {},
     /** Special paints earned (exploration rewards). */
     paints: [],
@@ -87,7 +90,7 @@ export function createCareer(storage = globalThis.localStorage || null, properti
   function load() {
     try {
       const d = JSON.parse(storage?.getItem(CAREER_KEY) || 'null');
-      if (d && d.version === 1 && Array.isArray(d.cars) && d.cars.some((c) => c.garage === null)) {
+      if (validCareerSave(d)) {
         if (!d.starterGiven) {
           for (const id of starterProperties(properties)) if (!d.properties.includes(id)) d.properties.push(id);
           d.starterGiven = true;
@@ -98,17 +101,25 @@ export function createCareer(storage = globalThis.localStorage || null, properti
         d.introSeen ??= true;
         d.driveHintSeen ??= true;
         d.found ??= {};
+        d.initialDealersRevealed ??= true;
         d.exploreSteps ??= {};
         d.paints ??= [];
         d.rentTimeS ??= 0;
+        if (d.lastPlace) {
+          d.lastPlace.heading ??= 0;
+          d.lastPlace.resume ??= 'here';
+        }
         for (const c of d.cars) migrateCar(c);
         return d;
       }
-    } catch { /* new career */ }
+      if (d !== null) console.warn('Invalid career save; starting a new career');
+    } catch (err) {
+      console.warn('Could not load career save; starting a new career:', err);
+    }
     return newCareer();
   }
   function save() {
-    try { storage?.setItem(CAREER_KEY, JSON.stringify(data)); } catch { /* not saved */ }
+    try { storage?.setItem(CAREER_KEY, JSON.stringify(data)); } catch (err) { console.warn('Could not save career:', err); }
   }
   const owned = (pid) => data.properties.includes(pid);
   const carsIn = (pid) => data.cars.filter((c) => c.garage === pid);
@@ -163,6 +174,8 @@ export function createCareer(storage = globalThis.localStorage || null, properti
     },
     /** Places found on a map (gameplay/discovery.js text), '' when none. */
     foundOf(region) { return data.found[region] || ''; },
+    get initialDealersRevealed() { return data.initialDealersRevealed; },
+    markInitialDealersRevealed() { data.initialDealersRevealed = true; save(); },
     setFound(region, text) {
       data.found[region] = text;
       save();
@@ -382,7 +395,7 @@ export function createCareer(storage = globalThis.localStorage || null, properti
 
     /** First-win bonus that a finish at `position` would pay now. */
     winBonus(def, position) {
-      return winBonus(def, position, data.bestPositions[def.id]);
+      return winBonus(def, position, data.bestPositions[def.id], this.homeTown(def));
     },
 
     /**

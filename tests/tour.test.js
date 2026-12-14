@@ -143,6 +143,26 @@ test('tour save: race state and car poses round-trip through the storage', () =>
   assertEqual(createTourSaves({ getItem: () => '{bad json', setItem() {} }).get('t'), null);
 });
 
+test('tour save: malformed nested race and rival data is rejected', () => {
+  const store = memStorage();
+  const race = createRace({ checkpoints: [{ dist: 0 }] });
+  const save = snapshotTour({ race, checkpoints: [{ dist: 0 }], rivals: {
+    rivals: [{ race, car: { x: 0, y: 0, angle: 0 }, dist: 0 }],
+  } }, { x: 0, y: 0, angle: 0 }, () => ({ lat: 35, lon: 33 }), 42);
+  for (const corrupt of [
+    (s) => { s.player.car.lon = 'bad'; },
+    (s) => { s.player.race.splits = null; },
+    (s) => { s.player.race.next = -1; },
+    (s) => { s.rivals[0].race = null; },
+    (s) => { s.rivals[0].gone = 'yes'; },
+  ]) {
+    const broken = JSON.parse(JSON.stringify(save));
+    corrupt(broken);
+    store.setItem(TOUR_SAVE_KEY, JSON.stringify({ tour: broken }));
+    assertEqual(createTourSaves(store).get('tour'), null);
+  }
+});
+
 function tourSetup(rivals = 2) {
   const projection = createProjection(ORIGIN);
   const doc = squareTour();

@@ -3,6 +3,21 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M27 — Career and quality follow-up (2026-12-14)
+
+- New Cyprus careers reveal one dealer per city; other dealers require discovery.
+  Dealer generation reserves city coverage before applying the northern cap.
+- Included the home-town prize factor in the first-win bonus. Added validation of
+  career and tour saves, including legacy career migration and malformed nested data.
+- Corrected pause and home-garage repair descriptions and start-menu accessibility.
+- Worker failure now warns the player and queues main-thread parsing one chunk per
+  task; the loader waits for initial parsing before reporting a missing road. Added
+  failure, disposal and spatial-query selectivity regression tests.
+- Established provisional early-career targets; human reward tuning and stable
+  hardware-dependent timing benchmarks remain in M15b.
+- Browser suite: 327 passed; the dealer-generation test passed, and an offline
+  fixture race and start-menu keyboard navigation were checked.
+
 ## M26 — Look of the island (2026-12-14)
 
 - Brightened the ground, pedestrian areas and roofs for a sunnier Cyprus palette.

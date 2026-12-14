@@ -9,30 +9,12 @@ skills (`RIVAL_CONFIG.tierSkill`) and the medal factors before the release.
 
 ## Studio review and director's decisions
 
-The discovery-career decisions already delivered in M20–M22 are recorded in
-`CHANGELOG.md`; completed decisions are not repeated here. Remaining review findings
-are assigned to the milestones below. One director decision is still outstanding:
-M27 must reveal one dealer per city at the start of a new career, not just the Aphra
-dealer nearest the Limassol starter home.
+The discovery-career decisions already delivered are recorded in `CHANGELOG.md`;
+remaining review findings are assigned to the milestones below.
 
 ## M25 — Sound (from the audit: the furthest from the target quality)
 - [ ] An engine voice per handling type, start beeps, checkpoint and finish sounds,
       audible traffic, ambience (town, coast, night)
-
-## M27 — Career and quality follow-up (from the studio review)
-- [ ] At the start of a new career, reveal one dealer in each of the six cities; keep
-      other dealers undiscovered until found by driving
-- [ ] Apply the owned-town prize bonus to the first-win bonus as well as the race prize
-- [ ] Validate the complete structure of loaded career and tour saves before using fields
-- [ ] Remove pause-repair claims from the pause-menu documentation; repairs remain
-      workshop-only
-- [ ] Use coherent accessible semantics for the start-menu button list
-- [ ] Test worker failure with queued chunks; avoid an unbounded synchronous parse on
-      the main thread and make the degraded loading behavior explicit
-- [ ] Add stable performance regression checks, and split `map-screen.js` and `career.js`
-      by responsibility where useful
-- [ ] Set early-career earning targets and verify race, medal and exploration rewards in
-      human playtests before changing payout values
 
 ## M15b — Release tuning (needs human playtests)
 - [ ] Rival skill and medal times tuned against human laps (race log); traffic lights or
@@ -42,7 +24,11 @@ dealer nearest the Limassol starter home.
       drive across the island (heap stable, chunk unloads), Firefox and Safari checks
       (the in-app browser runs throttled: its numbers are not representative)
 - [ ] Include a stable automated performance regression check where the test environment
-      can measure it reliably; keep GPU-dependent rendering benchmarks on suitable hardware
+      can measure it reliably; the spatial-query candidate bound is covered, but
+      timing and GPU-dependent rendering benchmarks need suitable hardware
+- [ ] Verify the provisional 15- and 30-minute early-career earning targets in
+      `GAME_DESIGN.md` through human playtests, recording race, medal and exploration
+      income and repair costs before changing payouts
 - [ ] Offline play: a service worker caching the release folder and the chunks already
       visited (decide first: the versioned folders and the 331 MB of map data make a
       full offline copy unreasonable; replay of visited areas only)

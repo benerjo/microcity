@@ -98,10 +98,11 @@ export function typicalRepair(def) {
  * One-off bonus of a first win: paid when `position` is 1 and the race was never won.
  * @param {{ tier?: number, tour?: boolean }} def @param {number | null} position
  * @param {number | undefined} bestBefore best position before this race
+ * @param {boolean} [homeTown] the player owns a property in the race's town
  */
-export function winBonus(def, position, bestBefore) {
+export function winBonus(def, position, bestBefore, homeTown = false) {
   if (position !== 1 || bestBefore === 1) return 0;
-  return Math.round((prizeFor(def, 1) * (ECONOMY.firstWinFactor - 1)) / 50) * 50;
+  return Math.round((prizeFor(def, 1, homeTown) * (ECONOMY.firstWinFactor - 1)) / 50) * 50;
 }
 
 /**

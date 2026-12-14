@@ -200,7 +200,9 @@ Pure function `parseOsm(raw, projection)`. Reads both `out geom` (coordinates in
 relation members get synthetic negative node ids per distinct coordinate so rings can be
 stitched) and the older `out body; >; out skel` format. Runs in a module worker
 (`parser.worker.js`, 11–18 ms per dense chunk) through `createParser(origin)`
-(`parser-client.js`), which falls back to the main thread if workers fail. Output, per chunk:
+(`parser-client.js`), which falls back to the main thread if workers fail. The player
+gets a warning; queued chunks are parsed one per browser task instead of all at once,
+and disposing the parser rejects pending work. Output, per chunk:
 
 - `roads`: `{ id, cls, width, drivable, oneway, roundabout, layer, bridge, tunnel, passage, lanes, sidewalk, name, points, nodes, bbox }`
   (`passage` = `tunnel=building_passage` or `covered=yes`; `lanes` from the tag or the
@@ -333,11 +335,11 @@ including default road widths per `highway` value.
   kind: 'city' | 'town' | 'village', lat, lon }]}` (the chunks keep `place` nodes for it,
   `region_features.py WANTED_PLACE_NODES`). Dealers (`shop=car`): one per brand per town;
   workshops (`shop=car_repair`, `shop=tyres`); each kind thinned to one per 2 km, at most
-  10 north of a coarse Green Line; a fuel station is the village workshop where no
+  10 north of a coarse Green Line, reserving a dealer near each city first; a fuel station is the village workshop where no
   workshop is within 5 km; one tuning shop per city (its nearest workshop). `entry` =
   the place projected on the nearest drivable road within 120 m, with its heading
-  (x east, y south). Cyprus (2026-12-13): 39 dealers, 121 workshops (6 tuning), 510
-  towns, 4.5 s. `source.loadGarages()` (missing: none); fixtures: `FIXTURE_GARAGES` in
+  (x east, y south). Cyprus (2026-12-14): 40 dealers, 121 workshops (6 tuning), 510
+  towns. `source.loadGarages()` (missing: none); fixtures: `FIXTURE_GARAGES` in
   `gameplay/garages.js`. Makers (`tools/region_makers.py`, M22): a premium `brand=`
   steers a dealer (Volvo -> Meridian, Mitsubishi -> Karavi, ...); the dealer nearest each
   city node is Aphra's, the nearest each of two marinas (Limassol, Ayia Napa) Aetos's,
@@ -345,7 +347,7 @@ including default road widths per `highway` value.
   the least-served maker of their zone (Nicosia: Elaia, Meridian, Talos; other cities:
   Meridian, Talos, Halcyon, Elaia; elsewhere: Karavi, Halcyon, Talos). Ostro's dealer
   (`hidden`) is added at the end of the Akamas track (the road or track nearest Cape
-  Arnaoutis, within 6 km). Cyprus: Aphra 5, Elaia 6, Meridian 6, Talos 6, Halcyon 5,
+  Arnaoutis, within 6 km). Cyprus: Aphra 6, Elaia 6, Meridian 6, Talos 5, Halcyon 5,
   Karavi 5, Aetos 2, Ostro 1, used lots 4.
 - Tours (`tools/region_tours.py`, run by `fetch_region.py` after the chunks): routes too
   long to compute in the browser, from the waypoints in `tools/tours.json`. It reads every
@@ -454,7 +456,7 @@ including default road widths per `highway` value.
   tier (×2.4, ×5), again for tours (×6) and ×1.25 in a town where the player owns a
   property (`prizeFor(def, position, homeTown)`); a podium pays at least `typicalRepair`
   (40 % damage on the tier's car: hatchback, saloon, coupé); the first win of a race
-  pays ×1.5 once (`winBonus`); no race entry fees; police fine per wanted star; escape
+  pays ×1.5 once (`winBonus`, including the owned-town factor); no race entry fees; police fine per wanted star; escape
   reward per cleared star; property rent of $50 per owned property every 10 minutes of
   active play, capped at $350 per interval; `openTier(races, bestPositions)`:
   tier 2 opens after podiums on 3 tier-1 races, tier 3 after 4 tier-2 races
@@ -471,7 +473,8 @@ including default road widths per `highway` value.
 - `properties.js`: properties for sale per map (`[lat, lon]` on a road, price, capacity);
   `starter: true` (price 0) is given to every career, and added on load to careers saved
   before it existed (`starterGiven`).
-- `career.js`: the career in localStorage (`microcity.career.v1`): money, cars
+- `career.js` and `career-save.js`: the career in localStorage (`microcity.career.v1`),
+  with validated save structure and migration of legacy fields: money, cars
   `{ id, model, upgrades, damage, garage }` (`garage: null` = the car being driven, else
   the property it is parked in), properties, best position per race, best medal and
   medal targets per race (`awardMedal`, `setTargets`). Operations (buy a
@@ -513,7 +516,8 @@ including default road widths per `highway` value.
   open roads, towns within 1 / 2 km; `reveal` around a point; saved as "id|id|..." per
   map; `townReward`, `exploredRewards`, `nearestService`), `ui/discovery-controls.js`
   (the session's places once `loadGarages` answers, toasts, rewards, the reveal of an
-  owned or bought home: places and explored chunks within 1.5 km; the map's POIs and
+  owned or bought home: non-dealer places and explored chunks within 1.5 km; a new
+  Cyprus career reveals one dealer within 6 km of each city center once; the map's POIs and
   counts; the forecourt test), `ui/workshop-controls.js` (Enter on a found workshop's
   forecourt: repair, free repair once a session, upgrades at tuning shops),
   `ui/tow-controls.js` (`G`: `loader.travel` to the nearest found workshop or owned

@@ -20,14 +20,14 @@
 /**
  * Properties for sale around the island. Each one is a garage holding `capacity` cars
  * and a home base: the start menu offers to start there, and stopping on its marker
- * opens the garage screen (switch, sell, repair and upgrade cars, buy new ones).
+ * opens the garage screen (switch cars or repaint the driven car).
  * Positions are on a drivable road (the car stops on the marker).
  */
 
 /**
  * @typedef {{ id: string, region: string, town: string, name: string, lat: number, lon: number,
  *   price: number, capacity: number, starter?: boolean }} Property
- *   starter: given to every career (a place to keep a second car and to repair)
+ *   starter: given to every career (a place to keep a second car)
  */
 
 /** @type {Property[]} */
