@@ -83,6 +83,7 @@ test('landmarks: services use race-sized rings and visible logos', () => {
     assert(white > 0, `${kind} has a visible logo`);
     assertEqual(ctx.getImageData(0, 0, 1, 1).data[3], 0, 'outside the circle');
   }
+  assertEqual(LANDMARKS.roofColours.dealer, MAP_STYLE.dealer, 'roof badge matches the map');
 });
 
 test('night: headlights illuminate a forward cone on both sides when turned', () => {

@@ -47,7 +47,7 @@ export const FIXTURE_GARAGES = {
   },
 };
 
-/** Flag colour of the used lots (the makers' dealers fly their first colour). */
+/** Used lots' colour metadata; makers' dealers use their first palette colour. */
 const USED_LOT_COLOUR = '#8d939b';
 
 /** What the player sees of a garage (never the real shop's name or brand). */

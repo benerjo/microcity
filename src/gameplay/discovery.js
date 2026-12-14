@@ -51,7 +51,7 @@ export const DISCOVERY = {
  *   label: string, town?: string, city?: boolean, hidden?: boolean, colour?: string }} Place
  *   id: unique on the map ("home:<property id>", "race:<race id>", "g:<garage id>",
  *   "town:<name>"); city: a town that is a district capital; hidden: only found by
- *   driving past (never revealed); colour: a dealer's flags
+ *   driving past (never revealed); colour: a dealer's maker colour
  */
 
 /** Saved text <-> set of ids ("id1|id2|..."). */

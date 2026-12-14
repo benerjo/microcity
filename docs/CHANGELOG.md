@@ -33,6 +33,11 @@ lives in `ROADMAP.md`; when a milestone is done and verified, its items move her
 - Browser suite: 360 passed; offline fixture driving and steering checked. The embedded
   browser reported about 14 FPS, not a representative performance measurement.
 
+## M34 — Dealer signs (2026-12-14)
+
+- Replaced dealer flags with circular signs in the same pink as the map; matching roof
+  badges use that colour too. Verified the sign visually in the offline fixture.
+
 ## M33 — Parking and bridge fixes (2026-12-14)
 
 - Vehicle-capable private ways now support bridge-level detection without becoming

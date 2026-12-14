@@ -32,7 +32,7 @@ export const LANDMARKS = {
   home: '#50c878',
   roofMatchM: 15,
   roofMarkM: 3,
-  roofColours: { police: '#315b9c', workshop: '#24486e', dealer: '#b84036', home: '#36895a' },
+  roofColours: { police: '#315b9c', workshop: '#24486e', dealer: MAP_STYLE.dealer, home: '#36895a' },
   roofLetters: { police: 'P', workshop: 'W', dealer: 'D', home: 'H' },
 };
 
