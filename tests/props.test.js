@@ -20,7 +20,7 @@
 import { test, assert, assertEqual, assertClose } from './runner.js';
 import { createProps, benchAngle, PROP_KINDS } from '../src/world/props.js';
 import { propColour } from '../src/render/props-render.js';
-import { drawFallenLamps, drawFurniture } from '../src/render/furniture-render.js';
+import { drawFallenFurniture, drawFurniture } from '../src/render/furniture-render.js';
 import { classify } from '../src/osm/classify.js';
 
 const bench = (id, x, y, extra = {}) => ({ id, cls: 'bench', x, y, colour: '', material: '', backrest: '', armrest: '', seats: 0, direction: '', ...extra });
@@ -39,10 +39,13 @@ test('furniture: fallen lamps are drawn only in their level pass, standing lamps
   const lamp = (x, level, loose) => ({ cls: 'lamp', x, y: 5, angle: 0, level, loose, kind: {}, feature: {} });
   const props = [lamp(2, 0, true), lamp(2, 1, true), lamp(2, 0, false)];
   const rect = { minX: 0, minY: 0, maxX: 20, maxY: 20 };
-  drawFallenLamps(ctx, [props[1]], rect, false);
+  drawFallenFurniture(ctx, [props[1]], rect, false);
   assertEqual(ctx.getImageData(50, 50, 1, 1).data[3], 0, 'high lamp is not drawn on the ground');
-  drawFallenLamps(ctx, [props[0]], rect, false);
+  drawFallenFurniture(ctx, [props[0]], rect, false);
   assert(ctx.getImageData(50, 50, 1, 1).data[3] > 0, 'ground lamp is drawn');
+  ctx.clearRect(0, 0, 20, 20);
+  drawFallenFurniture(ctx, [{ ...props[0], cls: 'signal' }], rect, false);
+  assert(ctx.getImageData(50, 50, 1, 1).data[3] > 0, 'fallen signal is drawn');
   ctx.clearRect(0, 0, 20, 20);
   drawFurniture(ctx, [props[0]], rect, 0, false);
   assertEqual(ctx.getImageData(50, 50, 1, 1).data[3], 0, 'fallen lamp is not drawn with standing furniture');
@@ -155,21 +158,27 @@ test('props: a bin barely slows the car and flies away', () => {
   assert(bin.loose && bin.vx > 15, `bin thrown: ${bin.vx}`);
 });
 
-test('props: a bollard stops a slow car like a wall, breaks off at speed', () => {
-  const props = createProps();
-  const bollard = { id: 'n7', cls: 'bollard', x: 0, y: 0, colour: '', material: '', bollard: '' };
-  props.sync([bollard], []);
-  const slow = car(-3, 0, 10);
-  const impact = run(props, [slow], 0.5);
-  assert(!props.list[0].loose, 'still standing');
-  assert(slow.vx < 0, `the car bounces back: ${slow.vx}`);
-  assert(impact > 9, `felt as a crash: ${impact}`);
-  const fast = createProps();
-  fast.sync([bollard], []);
-  const c = car(-3, 0, 25);
-  run(fast, [c], 0.3);
-  assert(fast.list[0].loose, 'broken off');
-  assert(c.vx < 25 * PROP_KINDS.bollard.kept + 0.5 && c.vx > 5, `car loses about half its speed: ${c.vx}`);
+test('props: bollards and traffic lights break away like lamp posts', () => {
+  for (const cls of ['bollard', 'signal']) {
+    const props = createProps();
+    const post = { id: `n-${cls}`, cls, x: 0, y: 0, angle: 0 };
+    props.sync([post], []);
+    const slow = car(-3, 0, 3);
+    const impact = run(props, [slow], 0.5);
+    assert(!props.list[0].loose, 'still standing');
+    assert(slow.vx < 0, `the car bounces back: ${slow.vx}`);
+    assert(impact > 2, `felt as a crash: ${impact}`);
+    const fast = createProps();
+    fast.sync([post], []);
+    const c = car(-3, 0, 25);
+    run(fast, [c], 0.3);
+    assert(fast.list[0].loose, 'broken off');
+    assert(c.vx > 25 * 0.6 && c.vx < 25 * 0.7, `car keeps about 65 %: ${c.vx}`);
+    run(fast, [], 3);
+    const next = car(fast.list[0].x - 3, fast.list[0].y, 20);
+    run(fast, [next], 0.4);
+    assertClose(next.vx, 20, 1e-9, 'fallen post does not stop another car');
+  }
 });
 
 const lampProp = (props) => {

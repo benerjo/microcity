@@ -47,6 +47,24 @@ test('water: polygons, holes, waterways and mapped bridges', () => {
   assert(water.contains(5, 14, false), 'off the carriageway');
 });
 
+test('water: a road sharing a stream node crosses only that stream near the node', () => {
+  const water = createWaterMap();
+  const track = road([0, -20, 0, 0, 0, 20], { cls: 'track', drivable: true, width: 3.5, nodes: [1, 2, 3] });
+  const stream = road([-20, 0, 0, 0, 20, 0], { cls: 'waterway', width: 2, nodes: [4, 2, 5] });
+  const other = road([-20, 8, 20, 8], { cls: 'waterway', width: 2, nodes: [6, 7] });
+  const roads = [track];
+  water.update([], [], roads);
+  water.update([], [stream, other], roads);
+  assert(!water.contains(0, 0, false, 0), 'shared OSM node is passable');
+  assert(water.contains(5, 0, false, 0), 'water remains off the road');
+  assert(water.contains(0, 8, false, 0), 'unconnected stream still blocks the road');
+  assert(water.contains(0, 0, false, 1), 'crossing does not lift a different level');
+  water.update([], [stream, { ...stream, nodes: [4, 9, 5] }], roads);
+  assert(water.contains(0, 0, false, 0), 'a second unconnected stream remains water');
+  water.update([], [{ ...stream, nodes: [4, 9, 5] }], roads);
+  assert(water.contains(0, 0, false, 0), 'geometric crossing without a shared node stays water');
+});
+
 test('water: recovery finds the nearest clear dry road, including another point on the same way', () => {
   const outer = ring(-5, -20, 5, 20);
   const water = createWaterMap();

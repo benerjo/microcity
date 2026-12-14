@@ -12,6 +12,19 @@ skills (`RIVAL_CONFIG.tierSkill`) and the medal factors before the release.
 The discovery-career decisions already delivered are recorded in `CHANGELOG.md`;
 remaining review findings are assigned to the milestones below.
 
+## M37 — Fast-travel usability
+- [ ] Make eligible destinations and the fast-travel action easier to find and use,
+      with clear destination selection, confirmation and failure feedback.
+
+## M38 — Police intervention
+- [ ] Make pursuing police attempt controlled side pushes and rams instead of only
+      following; arrest the player when police ramming causes maximum vehicle damage,
+      while retaining the existing stopped-and-surrounded arrest.
+
+## M39 — Consistent destination markers
+- [ ] Give repair shops, car dealers, police stations and other service locations
+      race-style circular world markers with recognizable category logos.
+
 ## M25 — Sound (from the audit: the furthest from the target quality)
 - [ ] An engine voice per handling type, start beeps, checkpoint and finish sounds,
       audible traffic, ambience (town, coast, night)

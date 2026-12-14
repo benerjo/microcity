@@ -20,16 +20,14 @@
 /**
  * Street props from OSM points that cars can knock over: public benches
  * (amenity=bench), waste baskets (amenity=waste_basket) and bollards (barrier=bollard);
- * and the street furniture of street-layout.js: lamp posts break away (the car keeps
- * most of its speed, the lamp lies on the ground as debris, without collision); stop
- * signs, traffic lights and zebra beacons never move: a car bounces off them as off a wall.
+ * and the street furniture of street-layout.js: lamp posts and traffic lights break away;
+ * stop signs and zebra beacons never move.
  * Kinds and tunables: prop-kinds.js.
  * A prop stands still until a car hits it:
  * - a bench is torn off: the car loses speed, the bench flies, spins, lands and slides;
  * - a waste basket barely slows the car and is knocked a few car lengths away;
- * - a bollard is anchored: below `breakSpeed` the car bounces off it as off a wall (an
- *   impact, with damage); above, it breaks off and the car loses a lot of speed.
- * A moving prop hits other props, cars, and (benches, bollards) pedestrians: it is handed
+ * - a bollard, lamp or traffic light bounces a slow car and breaks away at speed.
+ * A moving prop hits other props, cars, and (benches) pedestrians: it is handed
  * to them as a "car" (see pedestrians.js), and the hit counts for the driver who threw it.
  *
  * Lifetime: a prop lives as long as the chunk it lies in is loaded. When that chunk is
@@ -233,10 +231,10 @@ export function createProps(config = PROP_CONFIG) {
     moving,
     playerHit,
     config,
-    /** Lamp posts the player knocked down in the last step (wanted level). */
+    /** Breakaway posts the player knocked down in the last step (wanted level). */
     get lampsDown() { return lampsDown; },
 
-    /** Moving props that knock pedestrians down (benches, bollards), refreshed per call. */
+    /** Moving props that knock pedestrians down (benches), refreshed per call. */
     hitters() {
       hitters.length = 0;
       for (const p of moving) if (p.kind.knocksPeople) hitters.push(p);
@@ -308,9 +306,8 @@ export function createProps(config = PROP_CONFIG) {
         const standing = standingNear(car.x, car.y, car.halfLength + reach);
         for (let i = 0, n = standing.length + moving.length; i < n; i++) {
           const p = i < standing.length ? standing[i] : moving[i - standing.length];
-          // AI drivers cannot steer around a post in the middle of a street: standing
-          // bollards and fixed furniture only stop the player. Lamp posts break away for
-          // the race and police cars too (fair), not for the traffic.
+          // AI cannot steer around posts: fixed furniture only stops the player;
+          // breakaway posts also stop race and police cars, but not traffic.
           if (p.kind.wall && !p.loose && car !== player && !(p.kind.breakaway && !car.traffic)) continue;
           const wasUp = !p.loose;
           if (hit(car, p, m) > 0 && car === player && wasUp && p.loose && p.kind.breakaway) lampsDown++;

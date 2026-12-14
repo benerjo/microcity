@@ -3,6 +3,15 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M36 — Street furniture and water crossings (2026-12-14)
+
+- Traffic lights and bollards break away like lamps; fallen lights lie below vehicles.
+- Removed bridge shadows while retaining raised-road layering and deck shading.
+- At-grade roads cross waterways near their shared OSM nodes without opening unrelated
+  waterways or water areas. Verified the reported crossing against the local Cyprus data.
+- Browser suite: 360 passed; offline fixture driving and steering checked. The embedded
+  browser reported about 14 FPS, not a representative performance measurement.
+
 ## M32 — World readability (2026-12-14)
 
 - Fallen lamps draw below cars at their road level; standing furniture remains above.

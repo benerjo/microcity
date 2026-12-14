@@ -95,9 +95,8 @@ garages → unlock harder races elsewhere on the island.
   the roofs; their feet are solid.
 - Street props from OSM: public benches (~1,900), waste baskets (~1,100) and bollards
   (~400), in a few vector models, in their OSM colour or material. A bench torn off
-  slows the car and flies; a bin barely slows it and lands a few car lengths away; a bollard is anchored: the car
-  bounces off it like off a wall unless it hits it at about 60 km/h or more, then it
-  breaks off and the car loses about half its speed. Thrown benches and bollards knock
+  slows the car and flies; a bin barely slows it and lands a few car lengths away; a
+  bollard breaks away like a lamp post. Thrown benches knock
   down pedestrians (counted for the driver who threw them), push cars and other props.
   A prop stays where it fell while its chunk is loaded, back in place once it was
   unloaded.
@@ -106,10 +105,10 @@ garages → unlock harder races elsewhere on the island.
   with little damage; the lamp lies on the ground. Rivals and police knock them down
   too, by the same rules; the police add a little heat for it. Lamps are outlined and
   have a warm halo, readable at race speed.
-- Street furniture from OSM, fixed in the ground (a car bounces off it, never knocks it
-  over): stop signs, traffic lights on
-  every approach of a junction (cycling red / amber / green), orange beacons at zebra
-  crossings. Road markings in the Cyprus style: zebra crossings, stop lines with "STOP"
+- Street furniture from OSM: stop signs and zebra beacons are fixed; traffic lights
+  break away like lamp posts. Lights stand on every approach of a junction (cycling
+  red / amber / green), and orange beacons mark zebra crossings. Road markings in the
+  Cyprus style: zebra crossings, stop lines with "STOP"
   painted, give-way lines and triangles, signal lines, double yellow lines along main
   town roads and single ones along the others, white motorway edges. Signs stand on
   the driver's left (left-hand traffic).

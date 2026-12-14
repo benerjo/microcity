@@ -24,6 +24,9 @@ import { roadLevel } from './levels.js';
 export const WATER_CONFIG = {
   /** Sidewalks extend this far beyond a drivable bridge's edge. */
   sidewalkM: 2,
+  /** Bound the extent of a mapped at-grade waterway crossing (m). */
+  fordMaxM: 15,
+  fordMarginM: 3,
   /** Recovery searches road segments at this spacing (m). */
   recoveryStepM: 5,
 };
@@ -47,12 +50,40 @@ function nearBox(b, x, y, pad = 0) {
 export function createWaterMap() {
   let oldAreas = null, oldLines = null, oldRoads = null;
   let areas = [], lines = [], bridges = [];
+  let crossings = new Map();
   return {
     /** @param {any[]} nextAreas @param {any[]} nextLines @param {any[]} roads */
     update(nextAreas, nextLines, roads) {
+      const crossingsChanged = nextLines !== oldLines || roads !== oldRoads;
       if (nextAreas !== oldAreas) { oldAreas = nextAreas; areas = nextAreas.filter((a) => a.cls === 'water' || a.cls === 'sea'); }
       if (nextLines !== oldLines) { oldLines = nextLines; lines = nextLines.filter((l) => l.cls === 'waterway'); }
       if (roads !== oldRoads) { oldRoads = roads; bridges = roads.filter((r) => r.bridge && !r.tunnel); }
+      if (crossingsChanged) {
+        crossings = new Map();
+        const byNode = new Map();
+        for (const road of roads) {
+          if (roadLevel(road) !== 0 || road.tunnel || !road.drivable || !road.nodes) continue;
+          for (let i = 0; i < road.nodes.length; i++) {
+            const node = road.nodes[i];
+            let list = byNode.get(node);
+            if (!list) byNode.set(node, (list = []));
+            list.push({ road, x: road.points[2 * i], y: road.points[2 * i + 1] });
+          }
+        }
+        for (const line of lines) {
+          if (!line.nodes) continue;
+          for (let i = 0; i < line.nodes.length; i++) {
+            const roadsAtNode = byNode.get(line.nodes[i]);
+            if (!roadsAtNode) continue;
+            let list = crossings.get(line);
+            if (!list) crossings.set(line, (list = []));
+            const x = line.points[2 * i], y = line.points[2 * i + 1];
+            for (const entry of roadsAtNode) {
+              if (Math.hypot(entry.x - x, entry.y - y) < 0.1) list.push({ road: entry.road, x, y });
+            }
+          }
+        }
+      }
     },
     /** True on water except on a mapped bridge.
      * @param {number} x @param {number} y @param {boolean} [walking] include bridge sidewalks
@@ -69,7 +100,17 @@ export function createWaterMap() {
       if (!wet) {
         for (const l of lines) {
           const r = (l.width || 1) / 2;
-          if (nearBox(l.bbox, x, y, r) && nearLine(l.points, x, y, r)) { wet = true; break; }
+          if (!nearBox(l.bbox, x, y, r) || !nearLine(l.points, x, y, r)) continue;
+          let ford = false;
+          if (level === null || level === 0) {
+            const nearby = crossings.get(l);
+            if (nearby) for (const c of nearby) {
+              const radius = Math.min(WATER_CONFIG.fordMaxM, r + WATER_CONFIG.fordMarginM);
+              const reach = (c.road.width || 6) / 2 + (walking && c.road.drivable ? WATER_CONFIG.sidewalkM : 0);
+              if (Math.hypot(x - c.x, y - c.y) <= radius && nearLine(c.road.points, x, y, reach)) { ford = true; break; }
+            }
+          }
+          if (!ford) { wet = true; break; }
         }
       }
       if (!wet) return false;

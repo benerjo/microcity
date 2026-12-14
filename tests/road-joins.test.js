@@ -97,15 +97,17 @@ test('road rendering: a short bridge does not extend its surface or parapet onto
   const bridge = road('secondary', 6.4, 2, [[1, -7, -2], [2, 6.5, 2.6]],
     { layer: 1, bridge: true, sidewalk: false, bbox: { minX: -7, minY: -2, maxX: 6.5, maxY: 2.6 } });
   const strokes = [];
+  let translations = 0;
   const ctx = {
     lineCap: 'round', strokeStyle: '', lineWidth: 0,
-    save() {}, restore() {}, translate() {}, beginPath() {}, fill() {}, setLineDash() {},
+    save() {}, restore() {}, translate() { translations++; }, beginPath() {}, fill() {}, setLineDash() {},
     stroke() { strokes.push({ color: this.strokeStyle, cap: this.lineCap }); },
   };
   drawRoadLayer(ctx, [bridge], 0, 1, { minX: -20, minY: -20, maxX: 20, maxY: 20 });
   for (const colour of [STYLE.bridgeEdge, STYLE.road]) {
     assert(strokes.some((s) => s.color === colour && s.cap === 'butt'), 'bridge strokes stop at their endpoints');
   }
+  assertEqual(translations, 0, 'bridge rendering casts no offset shadow');
 });
 
 test('road joins: a wide way ending on a narrower road narrows down to it', () => {

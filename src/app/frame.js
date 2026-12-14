@@ -30,7 +30,7 @@ import { placeRoofMarks } from '../render/landmarks-render.js';
 import { drawPower, supportKey } from '../render/power-render.js';
 import { drawTreeCrowns } from '../render/trees.js';
 import { drawProps } from '../render/props-render.js';
-import { drawFurniture, drawFallenLamps } from '../render/furniture-render.js';
+import { drawFurniture, drawFallenFurniture } from '../render/furniture-render.js';
 import { drawTerraceFloor, drawUmbrellas } from '../render/terraces-render.js';
 import { drawBirds } from '../render/birds-render.js';
 import { drawShore } from '../render/shore.js';
@@ -247,7 +247,7 @@ export function createFrame(deps) {
     for (let h = 0; h < 2; h++) {
       const high = h === 1;
       if (high) drawRaisedRoads(ctx, state.world.list('roads'), rect);
-      if (state.props) drawFallenLamps(ctx, state.props.list, rect, high);
+      if (state.props) drawFallenFurniture(ctx, state.props.list, rect, high);
       state.life?.draw(ctx, alpha, rect, now, high);
       state.fleet?.draw(ctx, races ? races.rivalCars : NO_CARS, alpha, rect, high);
       if (car && (car.level > 0) === high) {

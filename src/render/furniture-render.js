@@ -101,14 +101,14 @@ export function drawFurniture(ctx, props, rect, time, lit, style = FURNITURE_STY
   }
 }
 
-/** Draw fallen lamps under vehicles on their own road level.
+/** Draw fallen posts under vehicles on their own road level.
  * @param {CanvasRenderingContext2D} ctx @param {any[]} props
  * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect
  * @param {boolean} high elevated road pass
  */
-export function drawFallenLamps(ctx, props, rect, high, style = FURNITURE_STYLE) {
+export function drawFallenFurniture(ctx, props, rect, high, style = FURNITURE_STYLE) {
   for (const p of props) {
-    if (p.cls !== 'lamp' || !p.loose || ((p.level || 0) > 0) !== high || !inRect(p, rect)) continue;
+    if ((p.cls !== 'lamp' && p.cls !== 'signal') || !p.loose || ((p.level || 0) > 0) !== high || !inRect(p, rect)) continue;
     ctx.save();
     ctx.translate(p.x, p.y);
     drawFallenLamp(ctx, p, style);
@@ -117,7 +117,7 @@ export function drawFallenLamps(ctx, props, rect, high, style = FURNITURE_STYLE)
 }
 
 /** Fixed furniture and lamp posts (which break away). */
-export const isFurniture = (p) => (p.kind.fixed && !p.kind.power) || p.cls === 'lamp';
+export const isFurniture = (p) => (p.kind.fixed && !p.kind.power) || p.cls === 'lamp' || p.cls === 'signal';
 
 const inRect = (p, r) => p.x > r.minX - 6 && p.x < r.maxX + 6 && p.y > r.minY - 6 && p.y < r.maxY + 6;
 
@@ -180,7 +180,7 @@ function drawLamp(ctx, p, r, lit, style) {
 /** A knocked-down lamp: the pole lying along the way it fell, its head dark. */
 function drawFallenLamp(ctx, p, style) {
   ctx.rotate(p.fallAngle ?? p.angle);
-  const len = style.heights.lamp;
+  const len = style.heights[p.cls];
   ctx.fillStyle = style.shadow;
   ctx.fillRect(0, -0.05, len, 0.3);
   ctx.strokeStyle = style.lampOutline;
@@ -192,10 +192,13 @@ function drawFallenLamp(ctx, p, style) {
   ctx.strokeStyle = style.fallenPole;
   ctx.lineWidth = 0.16;
   ctx.stroke();
-  ctx.fillStyle = style.lampHead;
-  ctx.beginPath();
-  ctx.ellipse(len, 0, 0.38, 0.2, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = p.cls === 'signal' ? style.signalHead : style.lampHead;
+  if (p.cls === 'signal') ctx.fillRect(len - 0.5, -0.2, 1, 0.4);
+  else {
+    ctx.beginPath();
+    ctx.ellipse(len, 0, 0.38, 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 /** Local +x is the traffic's direction: the sign faces the oncoming driver. */

@@ -22,6 +22,12 @@
  * and bollards, and the street furniture of street-layout.js. Pure data.
  */
 
+const BREAKAWAY_POST = {
+  mass: 150, breakSpeed: 5, kept: 0.72, wall: true, wallRestitution: 0.15, restitution: 0.1,
+  liftPerSpeed: 0, maxLift: 0, spinPerSpeed: 0.3, slideDecel: 80, knocksPeople: false,
+  breakaway: true, maxCarLoss: 10, yawKick: 0.02,
+};
+
 /** Per kind. mass (kg); breakSpeed: closing speed (m/s) that tears it off; kept: fraction
  * of its speed a car keeps when it tears it off (on top of the impulse); wall: below
  * breakSpeed the car bounces off (else it is just held back); airDrag (1/s): horizontal
@@ -43,17 +49,14 @@ export const PROP_KINDS = {
     halfLength: 0.25, halfWidth: 0.25,
   },
   bollard: {
-    mass: 90, breakSpeed: 16, kept: 0.55, wall: true, wallRestitution: 0.2, restitution: 0.15,
-    liftPerSpeed: 0.06, maxLift: 2, spinPerSpeed: 0.5, slideDecel: 11, knocksPeople: true,
+    ...BREAKAWAY_POST,
     halfLength: 0.13, halfWidth: 0.13,
   },
   // Lamp posts break away: below ~18 km/h the car bounces off; above, the lamp falls and
   // the car keeps ~65 % of its speed (the impulse, then `kept`), ~5 % damage at most.
   // The pole drags on the ground: it lies a few meters from its base.
   lamp: {
-    mass: 150, breakSpeed: 5, kept: 0.72, wall: true, wallRestitution: 0.15, restitution: 0.1,
-    liftPerSpeed: 0, maxLift: 0, spinPerSpeed: 0.3, slideDecel: 80, knocksPeople: false,
-    breakaway: true, maxCarLoss: 10, yawKick: 0.02, halfLength: 0.15, halfWidth: 0.15,
+    ...BREAKAWAY_POST, halfLength: 0.15, halfWidth: 0.15,
   },
   // Parked cars (world/scenery.js): heavy, brakes on, pushed by any car that hits them
   // (the impulse alone slows the hitting car); size from the scenery (by vehicle type).
@@ -90,7 +93,7 @@ export const PROP_KINDS = {
   // Set in concrete, never torn off; a car bounces off as off a wall whatever its speed.
   stop_sign: { ...fixed(0.1) },
   flagpole: { ...fixed(0.12) },
-  signal: { ...fixed(0.16) },
+  signal: { ...BREAKAWAY_POST, halfLength: 0.16, halfWidth: 0.16 },
   beacon: { ...fixed(0.11) },
   // Power line supports (drawn by render/power-render.js): a lattice pylon's footing never
   // moves; a wooden or concrete pole breaks away like a lamp post (heavier: the car keeps

@@ -134,7 +134,7 @@ export function drawGround(ctx, world, rect, opts = {}) {
   drawn += drawPiers(ctx, lines, areas, rect);
 
   // Roads layer by layer (lists are sorted by layer): bridges and footbridges are drawn
-  // with their shadow over what passes below them.
+  // above what passes below them.
   const roads = world.list('roads');
   for (let i = 0; i < roads.length;) {
     const layer = roads[i].layer;

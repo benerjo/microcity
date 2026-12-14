@@ -247,7 +247,10 @@ including default road widths per `highway` value.
   openings of road width + 1 m per side (wider for oblique crossings, max 30 m), with road
   ends extended 3 m because bridge ways often stop exactly on the bank.
 - `water.js` (pure): tests water areas, sea and waterways, excluding bridges at the
-  entity's level. Inland water is not a wall. A submerged car is recovered to a clear
+  entity's level. At-grade roads may cross a waterway near a shared OSM node, but do
+  not exempt other waterways or water areas. Parsed lines retain their OSM node ids
+  to distinguish these mapped crossings from disconnected overlaps. Inland water is
+  not a wall. A submerged car is recovered to a clear
   ground-level road or its recent dry position; if neither is available, the game warns
   and retries. Pedestrians avoid water, use bridges and replan blocked walks.
 - `spatial-hash.js`: `createSegmentGrid(cellSize = 16 m)`. Flat `coords` array
@@ -659,8 +662,8 @@ including default road widths per `highway` value.
   a full frame at 5160x2160 device px costs ~26 ms of GPU fill for 1.3 ms of JS.
   Tiles are not rendered in a worker: canvas drawing is main-thread here, and the
   gain did not justify it.
-- **Ground content** (`ground.js`): areas, waterways, then roads layer by layer (bridge
-  shadow, sidewalks, footways, casing or bridge parapets, surface, dashed lane markings
+- **Ground content** (`ground.js`): areas, waterways, then roads layer by layer
+  (sidewalks, footways, casing or bridge parapets, surface, dashed lane markings
   from `lanes`, tunnel walls; lane markings near junctions are clipped against connected
   roads at the same level with a clearance, and bridge strokes stop at their endpoints rather than extending
   round caps onto the approaches), rails and tree rows, then barriers (solid: a light core
@@ -677,25 +680,25 @@ including default road widths per `highway` value.
   speed that tears it off, the share of speed the car keeps then, lift and spin. A bench
   (110 kg) tears off above 2 m/s, the car keeping 88 %; a bin (12 kg) above 0.3 m/s,
   99.5 %, and lands ~24 m away after a hit at 25 m/s (restitution 0.1, a low hop,
-  `airDrag` in the air, tumbling on the ground; it flew ~210 m before M15); a bollard is a wall below 16 m/s (the car bounces, an impact with damage) and
-  breaks off above it, the car keeping 55 %. AI cars pass through standing bollards
+  `airDrag` in the air, tumbling on the ground; it flew ~210 m before M15); bollards,
+  lamps and traffic lights break away using the same parameters. AI traffic passes through standing bollards
   (they cannot steer around one in a street). Thrown props fly over cars above 1.6 m,
-  bounce off walls (collision.js), knock the other props, and benches and bollards join
+  bounce off walls (collision.js), knock the other props, and benches join
   the cars handed to the pedestrians, with `thrownBy` for the wanted level. Kept by OSM
   id across chunk reloads; when a chunk unloads (loader.js), the props lying in it go
   home if their point is still loaded, else are dropped. Drawn before the cars, flying
   ones after. Standing props are bucketed in 8 m cells for the contact tests. The
-  street furniture comes from street-layout.js. Lamp posts break away (`breakaway`):
+  street furniture comes from street-layout.js. Lamp posts, bollards and signals break away (`breakaway`):
   below 5 m/s a wall; above, the lamp falls along the car's way and lies a few meters on
   as debris without collision, the car keeping ~63 % of its speed (the impulse, then
   `kept` 0.72), its felt impact capped at 10 m/s (~5 % damage), a small yaw kick. Race and
-  police cars knock lamps down too (traffic drives through, as through bollards);
-  `lampsDown` counts the player's for the wanted level (`lampHit` 0.15, doubled when
-  seen, never past `drivingMaxStars`). The fixed kinds (stop_sign, signal, beacon):
+  police cars knock them down too (traffic drives through);
+  `lampsDown` counts the player's broken posts for the wanted level (`lampHit` 0.15, doubled when
+  seen, never past `drivingMaxStars`). The fixed kinds (stop_sign, beacon):
   never torn off, a wall at any speed. Standing furniture is drawn above the cars by
   render/furniture-render.js (long thin shadow, base plate, current traffic light
   colour; lamps outlined, drawn wider than their hitbox, at least 3 device px, with a
-  warm halo under the head and a darker, longer shadow); fallen lamps are drawn as
+  warm halo under the head and a darker, longer shadow); fallen lamps and signals are drawn as
   lying poles below cars on the corresponding road level.
 - **Street layout** (`world/street-layout.js`, pure): from the road node index (arms
   per OSM node, 3+ = junction) and the `stop`, `give_way`, `traffic_signals`,

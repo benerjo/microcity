@@ -27,7 +27,7 @@
  *   roads:     { id, cls, width, drivable, oneway, roundabout, layer, bridge, tunnel, passage, lanes, sidewalk, maxspeed, surface, lit, name, points, nodes, bbox }
  *   buildings: { id, height, layer, rings, bbox }       rings[0] = outer, rest = holes
  *   areas:     { id, cls, layer, surface, rings, bbox }
- *   lines:     { id, cls, width, points, bbox, ... }
+ *   lines:     { id, cls, width, points, nodes, bbox, ... }
  *   points:    { id, cls, x, y, kind?, name? } (cls 'tree', 'poi', or a street prop:
  *              'bench' with colour, material, backrest, armrest, seats, direction;
  *              'bin' with colour, material; 'bollard' with colour, material, bollard)
@@ -151,7 +151,7 @@ export function parseOsm(raw, projection) {
     if (c.group === 'road') {
       out.roads.push({ id, ...stripGroup(c), points: pts, nodes: w.nodes, bbox: bboxOf(pts) });
     } else if (c.group === 'line') {
-      out.lines.push({ id, ...stripGroup(c), points: pts, bbox: bboxOf(pts) });
+      out.lines.push({ id, ...stripGroup(c), points: pts, nodes: w.nodes, bbox: bboxOf(pts) });
     } else if (isClosed(w.nodes)) {
       const target = c.group === 'building' ? out.buildings : out.areas;
       target.push({ id, ...stripGroup(c), rings: [pts], bbox: bboxOf(pts) });

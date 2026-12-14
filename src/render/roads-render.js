@@ -23,7 +23,6 @@
  * again over what passes under them (drawRaisedRoads, every frame).
  */
 
-import { BUILDING_STYLE } from './buildings.js';
 import { offsetPolyline } from '../core/geometry.js';
 import { cachedRoadJoins, taperOutline, capped } from '../world/road-joins.js';
 import { drawIslands } from './islands-render.js';
@@ -127,31 +126,15 @@ function edgesPath(f) {
 }
 
 /**
- * Draw roads[i0..i1), all on the same layer: bridge shadows, sidewalks, footways,
+ * Draw roads[i0..i1), all on the same layer: sidewalks, footways,
  * casings, surfaces, markings; tunnels as faint surfaces with dashed walls.
  */
 export function drawRoadLayer(ctx, roads, i0, i1, rect) {
   let drawn = 0;
   const layer = roads[i0].layer;
-  const elevated = layer > 0;
   const joins = cachedRoadJoins(roads);
   const pad = 2 * SIDEWALK + BRIDGE_EDGE;
   const vis = (f) => visible(f.bbox, rect, f.width + pad);
-
-  if (elevated) {
-    const S = BUILDING_STYLE;
-    ctx.save();
-    ctx.translate(-S.light.x * 2.5, -S.light.y * 2.5);
-    ctx.strokeStyle = S.shadow;
-    for (let i = i0; i < i1; i++) {
-      const f = roads[i];
-      if (f.tunnel || !vis(f)) continue;
-      ctx.lineWidth = f.width + (f.drivable ? 2 * BRIDGE_EDGE : 0);
-      ctx.lineCap = f.bridge ? 'butt' : 'round';
-      ctx.stroke(linePath(f));
-    }
-    ctx.restore();
-  }
 
   ctx.strokeStyle = STYLE.sidewalk;
   for (let i = i0; i < i1; i++) {
