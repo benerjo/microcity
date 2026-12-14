@@ -137,6 +137,9 @@ The main agent is the **producer** (`.claude/agents/producer.md`, set by `"agent
 `.claude/settings.json`): the user talks to it, it delegates to seven studio members in
 `.claude/agents/`: `game-designer`, `world-designer`, `ui-designer`, `art-director`,
 `tech-lead`, `gameplay-programmer`, `playtester`.
+For GitHub Copilot in VS Code, select `producer` in the agent picker. Copilot project
+instructions are in `.github/copilot-instructions.md`, and project skills have moved to
+`.github/skills/`; their slash commands are no longer installed in `.claude/skills/`.
 
 ## Workflow
 

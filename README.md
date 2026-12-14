@@ -42,6 +42,19 @@ Open http://localhost:8000/ — tests at http://localhost:8000/tests/, or headle
 
 **Play online:** https://benerjo.github.io/microcity/ (deployed on every push to `main`).
 
+## GitHub Copilot in VS Code
+
+Open the repository in VS Code with GitHub Copilot Chat enabled. Project-wide
+instructions are in [`.github/copilot-instructions.md`](.github/copilot-instructions.md).
+Select `producer` in the chat agent picker for studio coordination; the other
+specialists can also be selected or used as subagents. Project skills include
+`/playtest`, `/add-osm-feature` and `/next-milestone`.
+
+Use **Chat: Open Customizations** to inspect the agents, skills and instructions.
+Start a new chat after changes and check the available tools: browser interaction and
+subagent delegation depend on the session. Claude Code permission settings are not
+Copilot security controls; review Copilot's own tool approvals before running commands.
+
 ## Docs
 
 - [Game design](docs/GAME_DESIGN.md)

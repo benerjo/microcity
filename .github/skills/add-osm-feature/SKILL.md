@@ -7,8 +7,10 @@ description: Add support for a new kind of OpenStreetMap feature (tag) in MicroC
 
 1. Check the tag on the OSM wiki (`wiki.openstreetmap.org/wiki/Key:<key>`): geometry type
    (node / way / area / multipolygon relation), common values, related tags.
-2. `src/osm/overpass.js`: make sure the query fetches it. If the query changes, bump
-   `QUERY_VERSION`.
+2. `tools/region_features.py`: make sure the extract retains the relevant tags and
+   geometry. Update the conversion and packed chunk format as needed; when the format
+   changes, bump `FORMAT_VERSION` in `tools/region_extract.py` and update `expandChunk`
+   in the parser. Never add a runtime Overpass query.
 3. `src/osm/classify.js`: map the tags to a feature class (and width / height / style
    defaults). Add cases to `tests/classify.test.js`, including tag combinations that must
    **not** match.
