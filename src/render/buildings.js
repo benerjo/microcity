@@ -37,6 +37,7 @@
 
 import { roofLook, drawRoofDetail } from './roof-look.js';
 import { washingLayout, drawWashing } from './washing-lines.js';
+import { drawRoofMark } from './landmarks-render.js';
 
 export const BUILDING_STYLE = {
   /** Height of the virtual camera above the ground, meters. Lower = stronger effect. */
@@ -142,9 +143,11 @@ function bboxDistance(b, x, y) {
  * @param {number} camX @param {number} camY perspective center (screen center in world)
  * @param {boolean} [roofDetail] ridges, domes and solar heaters (render/roof-look.js)
  * @param {boolean} [washing] washing lines on flat roofs (render/washing-lines.js)
+ * @param {typeof BUILDING_STYLE} [style]
+ * @param {Map<any, { kind: string, x: number, y: number }> | null} [marks] interactive place roof badges
  * @returns {number} buildings drawn
  */
-export function drawBuildings(ctx, buildings, rect, camX, camY, roofDetail = true, washing = true, style = BUILDING_STYLE) {
+export function drawBuildings(ctx, buildings, rect, camX, camY, roofDetail = true, washing = true, style = BUILDING_STYLE, marks = null) {
   const lx = style.light.x, ly = style.light.y;
   const shades = style.shades;
   visible.length = 0;
@@ -242,6 +245,15 @@ export function drawBuildings(ctx, buildings, rect, camX, camY, roofDetail = tru
       drawWashing(ctx, m.washing, k, ox, oy, style.light);
       ctx.lineWidth = 0.3;
       ctx.strokeStyle = style.roofEdge;
+    }
+    if (marks?.has(f)) {
+      ctx.beginPath();
+      for (const ring of f.rings) {
+        ctx.moveTo(ring[0] * k + ox, ring[1] * k + oy);
+        for (let i = 2; i < ring.length; i += 2) ctx.lineTo(ring[i] * k + ox, ring[i + 1] * k + oy);
+        ctx.closePath();
+      }
+      drawRoofMark(ctx, marks.get(f), k, ox, oy);
     }
   }
   return visible.length;

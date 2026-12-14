@@ -534,7 +534,8 @@ including default road widths per `highway` value.
   `ui/tow-controls.js` (`G`: `loader.travel` to the nearest found workshop or owned
   home, `towFee` $100 + $8/km ≤ $400, refunded when no road is found; offered by a toast
   after an arrest), `render/landmarks-render.js` (dealer flags, wrench pads, "for sale"
-  boards, owned homes), `ui/map-list.js` (the map's list of places, `L`),
+  boards, owned homes, and cached place-to-building roof badges clipped to each roof;
+  unmatched places remain on the map), `ui/map-list.js` (the map's list of places, `L`),
   `gameplay/map-filter.js` (pure: the kinds of places the map screen draws; `F` cycles
   one kind at a time, a legend click toggles one; the list's tab follows a single kind
   and sets it back).
@@ -691,10 +692,11 @@ including default road widths per `highway` value.
   police cars knock lamps down too (traffic drives through, as through bollards);
   `lampsDown` counts the player's for the wanted level (`lampHit` 0.15, doubled when
   seen, never past `drivingMaxStars`). The fixed kinds (stop_sign, signal, beacon):
-  never torn off, a wall at any speed. All are drawn above the cars by
+  never torn off, a wall at any speed. Standing furniture is drawn above the cars by
   render/furniture-render.js (long thin shadow, base plate, current traffic light
   colour; lamps outlined, drawn wider than their hitbox, at least 3 device px, with a
-  warm halo under the head and a darker, longer shadow; a fallen lamp as a lying pole).
+  warm halo under the head and a darker, longer shadow); fallen lamps are drawn as
+  lying poles below cars on the corresponding road level.
 - **Street layout** (`world/street-layout.js`, pure): from the road node index (arms
   per OSM node, 3+ = junction) and the `stop`, `give_way`, `traffic_signals`,
   `crossing` and `street_lamp` points: stop signs and signal poles on the driver's

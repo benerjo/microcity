@@ -131,9 +131,9 @@ function beam(c, x, y, angle, len, half, colours) {
   gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
   c.fillStyle = gr;
   c.beginPath();
-  c.moveTo(x + Math.cos(angle + Math.PI / 2) * 0.7, y + Math.sin(angle + Math.PI / 2) * 0.7);
+  c.moveTo(x + Math.cos(angle - Math.PI / 2) * 0.7, y + Math.sin(angle - Math.PI / 2) * 0.7);
   c.arc(x, y, len, angle - half, angle + half);
-  c.lineTo(x + Math.cos(angle - Math.PI / 2) * 0.7, y + Math.sin(angle - Math.PI / 2) * 0.7);
+  c.lineTo(x + Math.cos(angle + Math.PI / 2) * 0.7, y + Math.sin(angle + Math.PI / 2) * 0.7);
   c.closePath();
   c.fill();
 }

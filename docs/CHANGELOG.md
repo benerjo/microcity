@@ -3,6 +3,17 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M32 — World readability (2026-12-14)
+
+- Fallen lamps draw below cars at their road level; standing furniture remains above.
+- Added badges on nearby building roofs for police stations, workshops, dealers and
+  homes, clipped to their roofs. Places without a nearby mapped building remain on the
+  map; 18 of 20 sampled local station chunks had a matching roof.
+- Fixed the crossed headlight paths, so the beams extend forward during turns at night.
+- Browser suite: 345 passed. An offline night playtest checked driving, steering,
+  lamps, a workshop badge and the beams without console errors; the embedded browser
+  showed 13–15 FPS, not a representative performance measurement.
+
 ## M31 — Roads and traffic (2026-12-14)
 
 - The reported short bridge is genuinely elevated in the OSM data; flat bridge ends

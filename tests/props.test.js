@@ -20,6 +20,7 @@
 import { test, assert, assertEqual, assertClose } from './runner.js';
 import { createProps, benchAngle, PROP_KINDS } from '../src/world/props.js';
 import { propColour } from '../src/render/props-render.js';
+import { drawFallenLamps, drawFurniture } from '../src/render/furniture-render.js';
 import { classify } from '../src/osm/classify.js';
 
 const bench = (id, x, y, extra = {}) => ({ id, cls: 'bench', x, y, colour: '', material: '', backrest: '', armrest: '', seats: 0, direction: '', ...extra });
@@ -29,6 +30,25 @@ const car = (x, y, vx, vy = 0) => ({
   tuning: { length: 4.2, width: 1.8 },
 });
 const road = { points: new Float32Array([-50, 10, 50, 10]), bbox: { minX: -50, minY: 10, maxX: 50, maxY: 10 } };
+
+test('furniture: fallen lamps are drawn only in their level pass, standing lamps remain separate', () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 200;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(10, 10);
+  const lamp = (x, level, loose) => ({ cls: 'lamp', x, y: 5, angle: 0, level, loose, kind: {}, feature: {} });
+  const props = [lamp(2, 0, true), lamp(2, 1, true), lamp(2, 0, false)];
+  const rect = { minX: 0, minY: 0, maxX: 20, maxY: 20 };
+  drawFallenLamps(ctx, [props[1]], rect, false);
+  assertEqual(ctx.getImageData(50, 50, 1, 1).data[3], 0, 'high lamp is not drawn on the ground');
+  drawFallenLamps(ctx, [props[0]], rect, false);
+  assert(ctx.getImageData(50, 50, 1, 1).data[3] > 0, 'ground lamp is drawn');
+  ctx.clearRect(0, 0, 20, 20);
+  drawFurniture(ctx, [props[0]], rect, 0, false);
+  assertEqual(ctx.getImageData(50, 50, 1, 1).data[3], 0, 'fallen lamp is not drawn with standing furniture');
+  drawFurniture(ctx, [props[2]], rect, 0, false);
+  assert(ctx.getImageData(20, 50, 1, 1).data[3] > 0, 'standing lamp remains visible');
+});
 
 function run(props, cars, seconds) {
   let worst = 0;

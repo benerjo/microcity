@@ -16,14 +16,6 @@ remaining review findings are assigned to the milestones below.
 - [ ] An engine voice per handling type, start beeps, checkpoint and finish sounds,
       audible traffic, ambience (town, coast, night)
 
-## M32 — World readability (human playtests)
-- [ ] Draw fallen lamps below cars rather than over them, preserving appropriate
-      layering for standing furniture and other road levels
-- [ ] Make police stations and other buildings with interactive places more visually
-      identifiable without obscuring roads or their entrances
-- [ ] Correct the hourglass-shaped car headlights so beams read as cones extending
-      forward, including during turns and at night
-
 ## M15b — Release tuning (needs human playtests)
 - [ ] Rival skill and medal times tuned against human laps (race log); traffic lights or
       stop signs if junction priority feels too polite

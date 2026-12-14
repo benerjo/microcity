@@ -23,6 +23,7 @@
  * else a colour of its own), a workshop's wrench pad on the road (orange at a tuning
  * shop), a home's "for sale" board, or a green house for a home the player owns.
  */
+import { insideRings } from '../world/scenery.js';
 
 export const LANDMARKS = {
   /** Dealer flag colours when the dealer has no maker colour. */
@@ -32,7 +33,77 @@ export const LANDMARKS = {
   tuning: '#c8641e',
   saleBoard: '#c23b2e',
   home: '#50c878',
+  roofMatchM: 15,
+  roofMarkM: 3,
+  roofColours: { police: '#315b9c', workshop: '#24486e', dealer: '#b84036', home: '#36895a' },
+  roofLetters: { police: 'P', workshop: 'W', dealer: 'D', home: 'H' },
 };
+
+let marksBuildings = null, marksPlaces = null, marksProjection = null;
+let cachedMarks = new Map();
+
+/** Match interactive places to nearby building footprints, cached while the world is unchanged.
+ * @param {any[]} buildings @param {import('../gameplay/discovery.js').Place[]} places
+ * @param {{ toWorld: (lat: number, lon: number) => { x: number, y: number } }} projection
+ * @returns {Map<any, { kind: string, x: number, y: number }>}
+ */
+export function placeRoofMarks(buildings, places, projection) {
+  if (buildings === marksBuildings && places === marksPlaces && projection === marksProjection) return cachedMarks;
+  marksBuildings = buildings; marksPlaces = places; marksProjection = projection;
+  cachedMarks = new Map();
+  const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  for (const b of buildings) {
+    bounds.minX = Math.min(bounds.minX, b.bbox.minX);
+    bounds.minY = Math.min(bounds.minY, b.bbox.minY);
+    bounds.maxX = Math.max(bounds.maxX, b.bbox.maxX);
+    bounds.maxY = Math.max(bounds.maxY, b.bbox.maxY);
+  }
+  for (const p of places) {
+    if (!['police', 'home', 'dealer', 'workshop'].includes(p.kind)) continue;
+    const loc = p.garage ? projection.toWorld(p.garage.lat, p.garage.lon) : p;
+    if (loc.x < bounds.minX - LANDMARKS.roofMatchM || loc.x > bounds.maxX + LANDMARKS.roofMatchM ||
+        loc.y < bounds.minY - LANDMARKS.roofMatchM || loc.y > bounds.maxY + LANDMARKS.roofMatchM) continue;
+    let best = null, bestD = LANDMARKS.roofMatchM;
+    for (const b of buildings) {
+      if ((b.layer || 0) < 0) continue;
+      const box = b.bbox;
+      const dx = Math.max(box.minX - loc.x, 0, loc.x - box.maxX);
+      const dy = Math.max(box.minY - loc.y, 0, loc.y - box.maxY);
+      const d = Math.hypot(dx, dy);
+      if (d > bestD) continue;
+      const inside = insideRings(b.rings, loc.x, loc.y);
+      const x = inside ? loc.x : (box.minX + box.maxX) / 2;
+      const y = inside ? loc.y : (box.minY + box.maxY) / 2;
+      if (!inside && !insideRings(b.rings, x, y)) continue;
+      best = { building: b, x, y }; bestD = d;
+      if (inside) break;
+    }
+    if (best && !cachedMarks.has(best.building)) {
+      cachedMarks.set(best.building, { kind: p.kind, x: best.x, y: best.y });
+    }
+  }
+  return cachedMarks;
+}
+
+/** Draw a place badge clipped to the already constructed roof path.
+ * @param {CanvasRenderingContext2D} ctx @param {{kind: string, x: number, y: number}} mark
+ * @param {number} k @param {number} ox @param {number} oy
+ */
+export function drawRoofMark(ctx, mark, k, ox, oy) {
+  const x = mark.x * k + ox, y = mark.y * k + oy;
+  ctx.save();
+  ctx.clip('evenodd');
+  ctx.fillStyle = LANDMARKS.roofColours[mark.kind];
+  ctx.beginPath();
+  ctx.arc(x, y, LANDMARKS.roofMarkM * k, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = `bold ${LANDMARKS.roofMarkM * 1.3 * k}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(LANDMARKS.roofLetters[mark.kind], x, y);
+  ctx.restore();
+}
 
 /** @param {string} id */
 function hash(id) {

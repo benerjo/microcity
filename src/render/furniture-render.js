@@ -24,8 +24,8 @@
  * the lane and the light they show now, zebra beacons (black and white posts with a
  * flashing orange globe), flags on their poles (flags-render.js). Each stands on a base
  * plate and casts a long thin shadow away from the light, so it reads as tall and set in
- * the ground. Drawn above the cars (they are taller), with the camera transform applied
- * (meters).
+ * the ground. Standing furniture is drawn above cars; fallen lamps are drawn below cars
+ * on the same road level, with the camera transform applied (meters).
  */
 import { BUILDING_STYLE } from './buildings.js';
 import { signalColour } from '../world/street-layout.js';
@@ -88,16 +88,30 @@ export function drawFurniture(ctx, props, rect, time, lit, style = FURNITURE_STY
     ctx.stroke();
   }
   for (const p of props) {
-    if (!isFurniture(p) || !inRect(p, rect)) continue;
+    if (!isFurniture(p) || p.loose || !inRect(p, rect)) continue;
     ctx.save();
     ctx.translate(p.x, p.y);
-    if (p.loose) { drawFallenLamp(ctx, p, style); ctx.restore(); continue; }
     ctx.rotate(p.angle);
     if (p.cls === 'lamp') drawLamp(ctx, p, Math.max(style.lampPoleR, minR), lit, style);
     else if (p.cls === 'stop_sign') drawStopSign(ctx, p, style);
     else if (p.cls === 'signal') drawSignal(ctx, p, time, style);
     else if (p.cls === 'flagpole') drawFlag(ctx, p, time);
     else drawBeacon(ctx, p, time, style);
+    ctx.restore();
+  }
+}
+
+/** Draw fallen lamps under vehicles on their own road level.
+ * @param {CanvasRenderingContext2D} ctx @param {any[]} props
+ * @param {{ minX: number, minY: number, maxX: number, maxY: number }} rect
+ * @param {boolean} high elevated road pass
+ */
+export function drawFallenLamps(ctx, props, rect, high, style = FURNITURE_STYLE) {
+  for (const p of props) {
+    if (p.cls !== 'lamp' || !p.loose || ((p.level || 0) > 0) !== high || !inRect(p, rect)) continue;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    drawFallenLamp(ctx, p, style);
     ctx.restore();
   }
 }

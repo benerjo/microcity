@@ -26,10 +26,11 @@ import { lerpTransform, resetVehicle } from '../entities/vehicle-physics.js';
 import { stepDriving } from '../gameplay/drive-step.js';
 import { drawRaisedRoads, STYLE } from '../render/ground.js';
 import { drawBuildings } from '../render/buildings.js';
+import { placeRoofMarks } from '../render/landmarks-render.js';
 import { drawPower, supportKey } from '../render/power-render.js';
 import { drawTreeCrowns } from '../render/trees.js';
 import { drawProps } from '../render/props-render.js';
-import { drawFurniture } from '../render/furniture-render.js';
+import { drawFurniture, drawFallenLamps } from '../render/furniture-render.js';
 import { drawTerraceFloor, drawUmbrellas } from '../render/terraces-render.js';
 import { drawBirds } from '../render/birds-render.js';
 import { drawShore } from '../render/shore.js';
@@ -246,6 +247,7 @@ export function createFrame(deps) {
     for (let h = 0; h < 2; h++) {
       const high = h === 1;
       if (high) drawRaisedRoads(ctx, state.world.list('roads'), rect);
+      if (state.props) drawFallenLamps(ctx, state.props.list, rect, high);
       state.life?.draw(ctx, alpha, rect, now, high);
       state.fleet?.draw(ctx, races ? races.rivalCars : NO_CARS, alpha, rect, high);
       if (car && (car.level > 0) === high) {
@@ -264,7 +266,9 @@ export function createFrame(deps) {
     // Tree crowns over the cars (their shadows are in the ground tiles), under the buildings.
     drawTreeCrowns(ctx, state.world.list('points'), rect, sc.windTrees ? now : 0);
     if (sc.terraces && state.props) drawUmbrellas(ctx, state.props.list, alpha, rect);
-    state.buildingsDrawn = drawBuildings(ctx, state.world.list('buildings'), rect, camera.x, camera.y, sc.roofDetail, sc.washing);
+    const buildings = state.world.list('buildings');
+    const marks = placeRoofMarks(buildings, careerWorld.discovery.places, state.projection);
+    state.buildingsDrawn = drawBuildings(ctx, buildings, rect, camera.x, camera.y, sc.roofDetail, sc.washing, undefined, marks);
     if (sc.powerLines) {
       fallenPoles.clear();
       if (state.props) {
