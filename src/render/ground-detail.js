@@ -42,9 +42,9 @@ export const DETAIL_STYLE = {
   /** Texture patterns: tile size in meters, drawn at this many px per meter. */
   patternM: 8,
   patternPxPerM: 16,
-  grassTuft: 'rgba(40, 70, 30, 0.35)',
-  grassLight: 'rgba(150, 190, 110, 0.25)',
-  sandRipple: 'rgba(150, 120, 70, 0.3)',
+  grassTuft: 'rgba(55, 85, 38, 0.32)',
+  grassLight: 'rgba(225, 240, 178, 0.32)',
+  sandRipple: 'rgba(166, 132, 72, 0.3)',
   bayLine: 'rgba(235, 235, 228, 0.55)',
 };
 

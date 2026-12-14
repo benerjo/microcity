@@ -3,6 +3,16 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M26 — Look of the island (2026-12-14)
+
+- Brightened the ground, pedestrian areas and roofs for a sunnier Cyprus palette.
+- Improved the contrast of road markings at maximum night darkness without changing
+  the night veil.
+- Added vector previews to the home garage, new-car dealer and used-car listings.
+  Paint, livery and wheel options are reflected in the previews.
+- Added palette and preview tests. Automated suite: 317 passed; fixture playtest
+  visually verified the garage and dealer previews and their cosmetic selections.
+
 ## M24 — Race feel (2026-12-14)
 
 - Added yellow route chevrons, an off-course warning and a player marker on the

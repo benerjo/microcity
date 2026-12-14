@@ -483,6 +483,13 @@ body.overlay #race-prompt, body.overlay #race-keys, body.overlay #turn-cue { vis
 .garage .msg.ok { color: var(--c-money); }
 .garage .msg.error { color: var(--c-bad); }
 .garage h3 { margin: 12px 0 4px; font-size: 14px; color: var(--c-accent); }
+.garage .car-preview {
+  display: block;
+  margin: 4px 0 8px;
+  border: 1px solid #536171;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 45%, rgba(119, 147, 168, 0.3), rgba(24, 31, 40, 0.92));
+}
 .garage .row { display: flex; align-items: center; gap: 10px; padding: 3px 0; border-bottom: 1px solid var(--c-control); }
 .garage .row span:first-child { min-width: 120px; font-weight: bold; }
 .garage .row span:nth-child(2) { flex: 1; color: var(--c-muted); font-size: 12px; }

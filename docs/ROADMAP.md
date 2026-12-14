@@ -19,13 +19,6 @@ dealer nearest the Limassol starter home.
 - [ ] An engine voice per handling type, start beeps, checkpoint and finish sounds,
       audible traffic, ambience (town, coast, night)
 
-## M26 — Look of the island (from the audit)
-- [ ] A brighter palette: ground, roofs and pedestrian areas all share one grey-beige
-      today; Cyprus should read white and sunny
-- [ ] Improve night-time contrast on roads and road markings without washing out the scene
-- [ ] Add a vector car preview to garage and dealer screens; update it for selected paint
-      and options so buying and repainting feel tangible
-
 ## M27 — Career and quality follow-up (from the studio review)
 - [ ] At the start of a new career, reveal one dealer in each of the six cities; keep
       other dealers undiscovered until found by driving

@@ -500,10 +500,12 @@ including default road widths per `highway` value.
   game's input. `ui/garage.js` on it: the driven car (repaint: palette or earned special
   paints), cars parked in this home (drive). `ui/dealer-controls.js` on it (M22): Enter
   on a found dealer's forecourt; a maker's dealer lists its models, a model page has
-  stat bars against the current car (`STATS`, scaled on the catalogue's best), colour
-  swatches, livery and wheels toggles, Buy (to `career.freeHome` nearest the dealer, or
-  "need $x" / "No room"); a used lot lists `usedStock` (bought ones gone for the
-  session); both sell parked cars.
+  stat bars against the current car (`STATS`, scaled on the catalogue's best), a vector
+  preview from `ui/car-preview.js` that follows its paint, livery and wheel choices,
+  colour swatches, livery and wheels toggles, Buy (to `career.freeHome` nearest the
+  dealer, or "need $x" / "No room"); a used lot lists `usedStock` (bought ones gone for
+  the session) with the same preview; both sell parked cars. The home garage uses it for
+  the current car and updates it after a repaint.
 - Discovery career (M21, `app/career-world.js` wires it): `gameplay/garages.js`
   (pure: `placesOf` turns garages, towns (cities and towns), homes and race starts into
   places in world meters, `garageLabel`: never the real shop's name),

@@ -29,6 +29,7 @@ import { makerOf } from '../gameplay/makers.js';
 import { carPrice } from '../gameplay/career.js';
 import { formatMoney } from '../gameplay/economy.js';
 import { propertyOf } from '../gameplay/properties.js';
+import { createCarPreview } from './car-preview.js';
 
 /** The stat bars: [tuning field, label]; scaled on the best new car of the catalogue. */
 const STATS = [['maxSpeed', 'Top speed'], ['accel', 'Acceleration'], ['grip', 'Grip'], ['brake', 'Brakes']];
@@ -121,7 +122,9 @@ export function createDealerControls({ shop, career, discovery, input, propertie
         return [list, sellSection(ui)];
       }
       const m = pick.model;
-      const head = ui.section(`${m.name} · ${m.body}`, ui.row([`"${m.line}"`, m.damageFactor ? `takes ${Math.round(m.damageFactor * 100)} % of the damage` : '']),
+      const previewCar = { model: m.id, paint: pick.paint, livery: pick.livery, wheels: pick.wheels };
+      const head = ui.section(`${m.name} · ${m.body}`, createCarPreview(previewCar),
+        ui.row([`"${m.line}"`, m.damageFactor ? `takes ${Math.round(m.damageFactor * 100)} % of the damage` : '']),
         statBars(fresh(m.id), cur));
       const swatches = maker.palette.map((hex, i) => {
         const b = ui.button(maker.colours[i], () => { pick.paint = i; shop.render(); });
@@ -150,12 +153,13 @@ export function createDealerControls({ shop, career, discovery, input, propertie
         ...(stock.length ? stock.flatMap((c) => {
           const m = modelOf(c.model);
           const t = tuningOf({ model: c.model, upgrades: noUpgrades(), damage: 0, wear: c.wear });
-          return [ui.row([m.name, `${m.body} · engine at ${Math.round(c.wear * 100)} % · new ${formatMoney(m.price)}`],
-            buyButton(ui, place, c.price, 'Buy', (home) => {
-              const why = career.buyCar(c.model, home, { used: { wear: c.wear, price: c.price } });
-              if (!why) sold.set(place.id, [...gone, c.model]);
-              return why;
-            })), statBars(t, cur)];
+          return [createCarPreview({ model: c.model, wear: c.wear }),
+            ui.row([m.name, `${m.body} · engine at ${Math.round(c.wear * 100)} % · new ${formatMoney(m.price)}`],
+              buyButton(ui, place, c.price, 'Buy', (home) => {
+                const why = career.buyCar(c.model, home, { used: { wear: c.wear, price: c.price } });
+                if (!why) sold.set(place.id, [...gone, c.model]);
+                return why;
+              })), statBars(t, cur)];
         }) : [ui.row(['Sold out: come back another day'])]));
       return [cars, sellSection(ui)];
     }, () => (homeFor(place) ? '' : 'Your homes are full: sell a parked car first.'));

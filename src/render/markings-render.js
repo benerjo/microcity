@@ -27,8 +27,8 @@
  */
 
 export const MARKING_STYLE = {
-  white: 'rgba(238, 236, 226, 0.88)',
-  yellow: 'rgba(232, 188, 52, 0.9)',
+  white: '#fff9e7',
+  yellow: '#fff0ad',
   kerbWidth: 0.12,
   stopWidth: 0.3,
   giveWayWidth: 0.15,
@@ -41,7 +41,7 @@ export const MARKING_STYLE = {
   font: 'bold 10px sans-serif',
   /** Kerb ramp: depth into the pavement (m), its concrete, the tactile paving's studs. */
   rampM: 1.5,
-  ramp: '#b9b2a4',
+  ramp: '#d8ceb9',
   rampEdge: 'rgba(60, 55, 48, 0.35)',
   studs: 'rgba(176, 96, 70, 0.85)',
   studStep: 0.3,

@@ -26,6 +26,7 @@
  */
 import { modelOf, tuningOf } from '../gameplay/cars.js';
 import { makerOf, paintName, SPECIAL_PAINTS } from '../gameplay/makers.js';
+import { createCarPreview } from './car-preview.js';
 
 /** "150 km/h · accel 9.0 · grip 16.0" for a car's tuning. */
 export function specs(t) {
@@ -43,7 +44,7 @@ export function createGarage({ shop, career, onCarChanged }) {
     show(property) {
       shop.show(`${property.name} · ${property.town}`, (ui) => {
         const cur = career.current;
-        const driving = ui.section(`Driving: ${modelOf(cur.model).name}`,
+        const driving = ui.section(`Driving: ${modelOf(cur.model).name}`, createCarPreview(cur),
           ui.row([specs(tuningOf(cur)), cur.damage > 0 ? `${Math.round(cur.damage * 100)}% damage: repair it at a workshop` : 'no damage']));
         const model = modelOf(cur.model);
         const maker = makerOf(model.maker);

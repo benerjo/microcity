@@ -29,12 +29,12 @@
 
 export const ROOF_STYLE = {
   /** Untagged roofs: light concrete and stone, as before. */
-  flat: ['#b3a690', '#a89c88', '#bcae96', '#9d968a', '#b8a58c', '#a59a8e', '#c2b49c', '#968d80'],
-  tiles: ['#ad5a3d', '#a24f38', '#b8653f', '#9a4a36', '#b25e44'],
-  metal: ['#8e979c', '#9ba2a5', '#848c91'],
-  glass: ['#d4ded8', '#cbd8d1'],
-  police: ['#7f8b9b'],
-  ruins: ['#9b8c76', '#8f826e'],
+  flat: ['#dfd0b1', '#d4c3a3', '#ead9b8', '#d0c3ac', '#e1caa0', '#d9ccb3', '#e6d5b5', '#c9bda6'],
+  tiles: ['#c45b3a', '#b34c31', '#d07045', '#a74730', '#c86644'],
+  metal: ['#a6b0b4', '#b7bfc1', '#9da8ad'],
+  glass: ['#d8ece3', '#c5e0d4'],
+  police: ['#9aaabd'],
+  ruins: ['#aa9a7f', '#9d8e74'],
   /** Share of untagged houses (and churches) with a tiled pitched roof. */
   tiledHouses: 0.35,
   /** Share of flat residential roofs with solar water heaters. */
@@ -43,7 +43,7 @@ export const ROOF_STYLE = {
   minBoxFill: 0.8,
   ridge: 'rgba(60, 30, 20, 0.55)',
   slopeShade: 'rgba(0, 0, 0, 0.13)',
-  dome: '#c9c1ae',
+  dome: '#e1d4b8',
   domeLight: 'rgba(255, 255, 255, 0.35)',
   panel: '#2e4057',
   panelFrame: '#cfd3d6',

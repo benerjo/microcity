@@ -49,7 +49,7 @@ export const BUILDING_STYLE = {
   heightCap: 45,
   /** Direction the light comes from (unit vector, world axes: x east, y south). */
   light: { x: -0.6, y: -0.8 },
-  roofs: ['#b3a690', '#a89c88', '#bcae96', '#9d968a', '#b8a58c', '#a59a8e', '#c2b49c', '#968d80'],
+  roofs: ['#dfd0b1', '#d4c3a3', '#ead9b8', '#d0c3ac', '#e1caa0', '#d9ccb3', '#e6d5b5', '#c9bda6'],
   roofEdge: 'rgba(40, 34, 28, 0.55)',
   /** Wall color = roof color darkened by this factor, then lit 0..1 by orientation. */
   wallDark: 0.45,
