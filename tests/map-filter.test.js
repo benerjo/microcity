@@ -19,6 +19,7 @@
  */
 import { test, assert, assertEqual } from './runner.js';
 import { createMapFilter, groupOf } from '../src/gameplay/map-filter.js';
+import { createMapList } from '../src/ui/map-list.js';
 
 test('map filter: cycle one kind at a time, toggle kinds, the player always shown', () => {
   const f = createMapFilter();
@@ -42,4 +43,22 @@ test('map filter: cycle one kind at a time, toggle kinds, the player always show
   assert(f.shows({ kind: 'police' }));
   f.only('workshop');
   assertEqual(f.mode, 'workshop');
+});
+
+test('map places list: police stations and undiscovered places are filterable', () => {
+  const filters = [];
+  const list = createMapList({ onPick: () => {}, onFilter: (key) => filters.push(key) });
+  list.set([
+    { kind: 'police', label: 'Police station' },
+    { kind: 'unknown', label: 'Limassol: something left to find' },
+  ], {});
+  list.toggle();
+  assert(list.el.textContent.includes('Police station'));
+  assert(list.el.textContent.includes('something left to find'));
+  list.setFilter('police');
+  assert(list.el.textContent.includes('Police station'));
+  assert(!list.el.textContent.includes('something left to find'));
+  list.key('ArrowRight');
+  assertEqual(filters.at(-1), 'unknown');
+  assert(list.el.textContent.includes('something left to find'));
 });

@@ -20,7 +20,7 @@
 /**
  * The race board of the start menu: each race's state for the player (locked, new,
  * raced, podium, won), why a locked race is locked, its card (length, kind, laps,
- * rivals, fee, prizes, best time and position, what it unlocks), the race to start
+ * rivals, prizes, best time and position, what it unlocks), the race to start
  * from on a first launch and the race the menu focuses first. Pure (no DOM).
  */
 import { ECONOMY, raceTier, unlockNeed } from './economy.js';
@@ -58,13 +58,12 @@ export function approxLength(def, config = BOARD_CONFIG) {
 
 /**
  * @typedef {{ bestPositions: Record<string, number>, openTier: number,
- *   fee: (def: any) => number, prize: (def: any, position: number) => number,
- *   best: (id: string) => ({ time: number } | null), halfFee?: (def: any) => boolean,
+ *   prize: (def: any, position: number) => number,
+ *   best: (id: string) => ({ time: number } | null),
  *   bonus?: (def: any) => number, home?: (def: any) => boolean, medal?: (def: any) => number,
  *   targets?: (def: any) => (number[] | null), playerModel?: string }} BoardContext
- *   fee: entry fee for this player (discounts included); halfFee: the fee is lowered (an
- *   owned property in the race's town); bonus: what a first win would add; home: the
- *   player owns a property in its town; medal: best medal (1 gold .. 3 bronze, 0 none);
+ *   bonus: what a first win would add; home: the player owns a property in its town;
+ *   medal: best medal (1 gold .. 3 bronze, 0 none);
  *   targets: gold, silver, bronze times once known
  */
 
@@ -132,8 +131,6 @@ export function raceCard(def, races, ctx) {
     type: def.tour ? 'island tour, progress saved' : def.type,
     laps: def.type === 'circuit' ? def.laps || 1 : 0,
     rivals: rosterFor(def, rivals).map(driverLabel),
-    fee: ctx.fee(def),
-    halfFee: !!(ctx.halfFee && ctx.halfFee(def)),
     prizes: [1, 2, 3].map((p) => ctx.prize(def, p)),
     bonus: ctx.bonus ? ctx.bonus(def) : 0,
     home: !!(ctx.home && ctx.home(def)),

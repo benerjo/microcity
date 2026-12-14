@@ -45,7 +45,7 @@ export const HUD_CONFIG = {
  *   turn: HTMLElement, keys: HTMLElement }} els
  * @param {{ raceInfo?: (def: any) => string, hint?: (car: any) => string, locked?: (def: any) => boolean,
  *   keyName?: (action: string) => string }} [extra]
- *   raceInfo: HTML added to a start marker's prompt (entry fee, prize, locked);
+ *   raceInfo: HTML added to a start marker's prompt (category, eligible car, prize, locked);
  *   hint: prompt HTML when no race prompt is shown (e.g. a property marker);
  *   locked: the race cannot be started yet (its prompt does not offer Enter);
  *   keyName: label of the key bound to an action (rebindable keys)

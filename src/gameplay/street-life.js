@@ -61,7 +61,7 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
   const pedestrians = createPedestrians({ rng: createRng(config.pedSeed) });
   const police = createPolice({ rng: createRng(config.policeSeed), side });
   const roadPeds = [];
-  const events = { busted: false, escaped: false, star: false, pedHits: 0 };
+  const events = { busted: false, escaped: false, escapedStars: 0, star: false, pedHits: 0 };
   let spectatorsOf = NONE;
   let lastPhase = '';
   let crashCooldown = 0;
@@ -88,6 +88,7 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
      */
     step(dt, { player, cars, others, roads, grid, race }) {
       events.busted = events.escaped = events.star = false;
+      events.escapedStars = 0;
       events.pedHits = 0;
       crashCooldown -= dt;
       const closed = race?.mode === 'closed';
@@ -115,8 +116,10 @@ export function createStreetLife({ side, config = LIFE_CONFIG }) {
       if (!player) return events;
       const ps = police.step(dt, { roads, grid, player, wanted, enabled: !closed, others, canBust: grace <= 0 });
       const racing = race?.mode === 'street' && phase === 'running';
+      const starsBeforeEscape = wanted.stars;
       const ev = wanted.step(dt, { seen: ps.seen, x: player.x, y: player.y, speed: player.speed, racing });
       events.escaped = ev === 'escaped';
+      if (events.escaped) events.escapedStars = starsBeforeEscape;
       events.star = ev === 'star';
       events.busted = ps.busted;
       if (events.escaped) police.standDown();

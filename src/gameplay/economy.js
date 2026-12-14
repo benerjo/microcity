@@ -18,8 +18,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 /**
- * Race money and progression: prize money by position, entry fees, police fines, and the
- * race tiers unlocked by podiums. Pure (no DOM, no storage).
+ * Race money and progression: prizes, police fines, rent and the race tiers unlocked by
+ * podiums. Pure (no DOM, no storage).
  */
 import { modelOf, CARS_CONFIG } from './cars.js';
 
@@ -28,10 +28,8 @@ export const ECONOMY = {
   startMoney: 1000,
   /** Prize by finishing position (1st, 2nd...) for a tier-1 race; none past the list. */
   prizes: [2000, 1300, 900, 600, 400],
-  /** Prize and fee multipliers per tier (index = tier). */
+  /** Prize multipliers per tier (index = tier). */
   tierFactor: [0, 1, 2.4, 5],
-  /** Entry fee per tier (index = tier). */
-  entryFees: [0, 0, 400, 1500],
   /** Tours are long: their prizes are multiplied again. */
   tourFactor: 6,
   /** Tier n is open after podiums (top 3) on this many different races of tier n - 1
@@ -44,8 +42,6 @@ export const ECONOMY = {
    * (finishing on the podium of a hard race never leaves the player poorer). */
   podiumRepairDamage: 0.4,
   tierCar: ['aphra-strada', 'aphra-strada', 'meridian-corsa', 'halcyon-vela'],
-  /** Races in the town of a property the player owns cost this share of the fee. */
-  homeTownFeeShare: 0.5,
   /** ...and pay this much more prize money. */
   homeTownPrizeFactor: 1.25,
   /** Busted: fine per wanted star (at least one star's worth)... */
@@ -53,11 +49,24 @@ export const ECONOMY = {
   /** ...at most this share of the race's first prize when busted in a race... */
   fineShareOfPrize: 0.5,
   /** ...and never more than the money the player has. */
+  /** A property pays this much rent after this many seconds of active play. */
+  rentIntervalS: 600,
+  rentPerProperty: 50,
+  /** The island has at most seven rentable properties, bounding income to $350 per interval. */
+  maxRentProperties: 7,
+  /** A successful escape pays this much per wanted star cleared. */
+  escapeRewardPerStar: 150,
+  escapeMaxStars: 5,
 };
 
 /** @param {{ tier?: number }} def @returns {number} */
 export function raceTier(def) {
   return def.tier || 1;
+}
+
+/** Bounded reward for escaping with a wanted level. @param {number} stars */
+export function escapeReward(stars) {
+  return Math.min(ECONOMY.escapeMaxStars, Math.max(0, Math.round(stars))) * ECONOMY.escapeRewardPerStar;
 }
 
 /**
@@ -93,16 +102,6 @@ export function typicalRepair(def) {
 export function winBonus(def, position, bestBefore) {
   if (position !== 1 || bestBefore === 1) return 0;
   return Math.round((prizeFor(def, 1) * (ECONOMY.firstWinFactor - 1)) / 50) * 50;
-}
-
-/**
- * Entry fee of a race; a share of it (`homeTownFeeShare`) in a town where the player
- * owns a property.
- * @param {{ tier?: number }} def @param {boolean} [homeTown]
- */
-export function entryFee(def, homeTown = false) {
-  const fee = ECONOMY.entryFees[raceTier(def)] || 0;
-  return homeTown ? Math.round((fee * ECONOMY.homeTownFeeShare) / 50) * 50 : fee;
 }
 
 /**

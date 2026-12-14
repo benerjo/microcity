@@ -105,3 +105,19 @@ test('arrest: released, no heat and no police for a while', () => {
   life.wanted.atLeast(1);
   assertEqual(life.wanted.stars, 1, 'heat again after the grace');
 });
+
+test('arrest: escape event preserves the cleared wanted stars for its reward', () => {
+  const life = createStreetLife({ side: 1 });
+  life.wanted.atLeast(2);
+  const player = { x: 0, y: 0, vx: 0, vy: 0, speed: 0, angle: 0 };
+  life.step(1, { player, cars: [player], others: [player], roads: [], grid: null, race: null });
+  player.x = 500;
+  let event = null;
+  for (let i = 0; i < 20 && !event; i++) {
+    const result = life.step(1, { player, cars: [player], others: [player], roads: [], grid: null, race: null });
+    if (result.escaped) event = result;
+  }
+  assert(event, 'wanted level escaped');
+  assertEqual(event.escapedStars, 2);
+  assertEqual(life.wanted.stars, 0);
+});

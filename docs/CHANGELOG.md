@@ -3,6 +3,18 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M24 — Race feel (2026-12-14)
+
+- Added yellow route chevrons, an off-course warning and a player marker on the
+  countdown grid.
+- Removed race entry fees entirely. Added a capped reward for escaping police and
+  active-play rent for owned properties ($50 each per 10 minutes, capped at seven).
+- Added the first-drive keyboard hint, including Enter at race flags, and map-list
+  filters for police stations and places still to discover.
+- Added arrest/recovery and closed-road civilian-traffic integration coverage.
+  Automated suite: 313 passed; fixture race playtest showed the grid marker, route
+  guidance and controls hint.
+
 ## M23 — Races across the island (2026-12-14)
 
 - Added deterministic build-time planning and generation for a fixed 80-race Cyprus

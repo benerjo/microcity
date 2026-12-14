@@ -19,7 +19,7 @@
  */
 import { test, assert, assertEqual } from './runner.js';
 import { raceState, raceCard, unlockText, unlocksText, approxLength } from '../src/gameplay/race-board.js';
-import { prizeFor, entryFee } from '../src/gameplay/economy.js';
+import { prizeFor } from '../src/gameplay/economy.js';
 import { rivalCount } from '../src/ai/rivals.js';
 
 const races = [
@@ -31,7 +31,7 @@ const races = [
 const ctx = (bestPositions = {}, records = {}) => ({
   bestPositions,
   openTier: Object.values(bestPositions).filter((p) => p <= 3).length >= 2 ? 2 : 1,
-  fee: entryFee, prize: prizeFor, best: (id) => records[id] || null,
+  prize: prizeFor, best: (id) => records[id] || null,
 });
 
 test('race board: states from the best positions, locked above the open tier', () => {
@@ -59,17 +59,20 @@ test('race board: card with length, prizes, rivals, best', () => {
   assert(card.allowedCars.includes('Aphra Strada'));
   assert(card.allowedMakers.includes('Elaia'));
   assertEqual(card.eligible, null);
-  const endurance = { ...races[2], category: 'endurance', enduranceClass: '4x4' };
-  const specialist = raceCard(endurance, [...races, endurance], { ...ctx(), playerModel: 'karavi-petra' });
-  assertEqual(specialist.category, 'Endurance · 4x4');
-  assert(specialist.allowedCars.includes('Karavi Petra'));
-  assertEqual(specialist.eligible, true);
   assertEqual(card.prizes.join(), [1, 2, 3].map((p) => prizeFor(races[1], p)).join());
   assertEqual(card.rivals.length, 3);
   assertEqual(card.bestTime, 95);
   assert(card.lengthM > 2 * 2000, `two laps of a ~2.5 km loop: ${card.lengthM}`);
   assertEqual(approxLength(races[3]), null, 'a tour stores only its start');
   assertEqual(raceCard(races[2], races, ctx()).locked, 'Podium 2 tier-1 races to unlock (0/2)');
+});
+
+test('race board: category and allowed models are shown for endurance class', () => {
+  const race = { ...races[2], category: 'endurance', enduranceClass: '4x4' };
+  const card = raceCard(race, [race], { ...ctx(), playerModel: 'karavi-petra' });
+  assertEqual(card.category, 'Endurance · 4x4');
+  assert(card.allowedCars.includes('Karavi Petra'));
+  assertEqual(card.eligible, true);
 });
 
 test('race board: more rivals in later tiers, unless the race sets its own count', () => {

@@ -30,6 +30,8 @@ const FILTERS = [
   ['race', 'Races', ['race', 'tour']],
   ['dealer', 'Dealers', ['dealer']],
   ['workshop', 'Workshops', ['workshop']],
+  ['police', 'Police', ['police']],
+  ['unknown', 'Places left', ['unknown']],
 ];
 
 /**
@@ -48,7 +50,7 @@ export function createMapList({ onPick, onFilter = () => {} }) {
 
   const shown = () => {
     const kinds = FILTERS[filter][2];
-    return all.filter((p) => (kinds ? kinds.includes(p.kind) : ['garage', 'race', 'tour', 'dealer', 'workshop'].includes(p.kind)));
+    return all.filter((p) => (kinds ? kinds.includes(p.kind) : ['garage', 'race', 'tour', 'dealer', 'workshop', 'police', 'unknown'].includes(p.kind)));
   };
 
   function render() {

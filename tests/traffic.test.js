@@ -23,6 +23,10 @@ import { buildRoadGraph } from '../src/osm/roadgraph.js';
 import { createSegmentGrid } from '../src/world/spatial-hash.js';
 import { createRng } from '../src/core/rng.js';
 import { resolveAllPairs } from '../src/world/vehicle-contacts.js';
+import { createFleet } from '../src/ai/fleet.js';
+import { createStreetLife } from '../src/gameplay/street-life.js';
+import { createVehicle } from '../src/entities/vehicle-physics.js';
+import { stepDriving } from '../src/gameplay/drive-step.js';
 
 /** 5 x 5 street grid, 200 m blocks; node id = row * 10 + col. */
 function gridRoads(props = {}) {
@@ -142,4 +146,32 @@ test('traffic: heavy vehicles keep to the main road at a junction', () => {
   let side = 0;
   for (let i = 0; i < 300; i++) if (g.ids[chooseEdge(g, at, from, 1, 0, rng.next, TRAFFIC_CONFIG, true).to] !== 23) side++;
   assert(side < 15, `${side}/300 turns into side streets`);
+});
+
+test('traffic: closed-road race suspends civilian traffic and pedestrians', () => {
+  const roads = gridRoads();
+  const grid = createSegmentGrid();
+  const fleet = createFleet({ region: 'fixture:paris-small', traffic: true });
+  const life = createStreetLife({ side: 1 });
+  const car = createVehicle('compact', 400, 400, 0);
+  for (let i = 0; i < 60 * 30; i++) {
+    fleet.traffic.update(1 / 60, { roads, grid, player: car, others: [car, ...fleet.traffic.cars] });
+  }
+  assert(fleet.traffic.cars.length > 0, 'civilian traffic is active before the race');
+  const world = { obstacles: grid, list: (group) => group === 'roads' ? roads : [] };
+  const raceControls = { update() {}, flash() {}, banner() {} };
+  const races = {
+    mode: 'racing', frozen: false, rivalCars: [],
+    active: { mode: 'closed', race: { phase: 'running' }, spectators: [] },
+  };
+  const input = { action: () => false, actionPressed: () => false, endStep() {} };
+  const effects = { update() {} };
+  const audio = { update() {}, siren() {} };
+  for (let i = 0; i < 120; i++) {
+    stepDriving({ input, car, dt: 1 / 60, races, fleet, life, raceControls, world, effects, audio, locked: true });
+  }
+  assert(fleet.traffic.suspended);
+  assertEqual(fleet.traffic.cars.length, 0, 'civilian traffic cleared');
+  assertEqual(life.pedestrians.peds.length, 0, 'ambient pedestrians do not spawn');
+  assert(life.wanted.frozen, 'wanted level stays frozen');
 });

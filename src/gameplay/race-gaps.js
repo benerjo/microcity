@@ -73,12 +73,14 @@ export function trackProgress(a, x, y) {
   if (r.phase === 'finished') {
     a.lapDist = len;
     a.dist = len * r.laps;
+    a.distanceFromRoute = 0;
     return;
   }
   const cps = a.checkpoints;
   const from = r.next > 0 ? cps[r.next - 1].dist : 0;
   let to = cps[r.next].dist;
   if (to <= from) to = len;
-  a.lapDist = nearestOnRoute(a.route, x, y, from, to);
+  a.lapDist = nearestOnRoute(a.route, x, y, from, to, a);
+  a.distanceFromRoute = a.distance;
   a.dist = (r.lap - 1) * len + a.lapDist;
 }

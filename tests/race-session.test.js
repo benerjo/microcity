@@ -24,6 +24,9 @@ import { chunksAround } from '../src/geo/chunks.js';
 import { createProjection } from '../src/geo/projection.js';
 import { RACES, racesFor, raceTitle, raceKind, addGeneratedRaces } from '../src/gameplay/race-catalog.js';
 import { createSegmentGrid } from '../src/world/spatial-hash.js';
+import { createCareer } from '../src/gameplay/career.js';
+import { createArrest, ARREST_CONFIG } from '../src/gameplay/arrest.js';
+import { createStreetLife } from '../src/gameplay/street-life.js';
 
 const ORIGIN = { lat: 35, lon: 33 };
 
@@ -115,12 +118,71 @@ test('race session: an unroutable race reports an error and stays free', async (
   assertEqual(pinned.length, 0);
 });
 
+test('race session: warns after leaving the route and re-arms after returning', async () => {
+  const { session } = setup(defAt([[0, 0], [800, 0], [800, 800]]));
+  await session.enter(session.markers[0].def);
+  const player = { prevX: 0, prevY: 0, x: 200, y: 50 };
+  assertEqual(session.step(player, 3), 'go');
+  let event = null;
+  for (let i = 0; i < 60 && !event; i++) event = session.step(player, 1 / 60);
+  assertEqual(event, 'off-course');
+  assert(session.active.distanceFromRoute >= SESSION_CONFIG.offRouteM);
+  player.y = 0;
+  session.step(player, 1 / 60);
+  player.y = 50;
+  event = null;
+  for (let i = 0; i < 60 && !event; i++) event = session.step(player, 1 / 60);
+  assertEqual(event, 'off-course', 'warns again after returning to the route');
+});
+
+test('race cycle: recovery, arrest, lost race, fine, saved station and release', async () => {
+  const { session, placed, projection } = setup(defAt([[0, 0], [800, 0], [800, 800]]));
+  const def = session.markers[0].def;
+  await session.enter(def);
+  const player = { prevX: 0, prevY: 0, x: 200, y: 40 };
+  assertEqual(session.step(player, 3), 'go');
+  const timeBeforeRecovery = session.active.race.time;
+  assertEqual(session.recover(player), 'route');
+  assertEqual(session.active.race.time, timeBeforeRecovery + SESSION_CONFIG.recoverPenaltyS);
+  assert(session.bust(), 'police bust ends the race');
+  assert(session.active.result.busted);
+  assertEqual(session.bestOf(def.id), null, 'a lost race does not create a record');
+
+  const saved = new Map();
+  const career = createCareer({ getItem: (key) => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) });
+  const fine = career.busted(2, def);
+  assert(fine > 0);
+  assertEqual(career.finishRace(def, null), 0, 'a busted race pays no prize');
+  career.damage(20);
+
+  const arrest = createArrest({ ...ARREST_CONFIG, bustedS: 0.1, fadeS: 0.1, minCardS: 0.1, towTimeoutS: 1 });
+  arrest.start({ fine, raceLost: true });
+  arrest.step(0.11);
+  assertEqual(arrest.step(0.11), 'tow');
+  arrest.towDone('Police station');
+  career.setLastPlace('fixture:paris-small', 48.8585, 2.3632, placed[0].angle, 'here');
+  career.flush();
+  arrest.step(0.11);
+  assertEqual(arrest.step(0.11), 'released');
+
+  const life = createStreetLife({ side: 1 });
+  life.wanted.atLeast(2);
+  life.release(10);
+  assertEqual(life.wanted.stars, 0, 'released with a clean wanted level');
+  const resumed = createCareer({ getItem: (key) => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) });
+  assertEqual(resumed.lastPlace.resume, 'here', 'Continue resumes at the station');
+  assertEqual(resumed.money, career.money);
+  assert(resumed.current.damage > 0, 'vehicle damage survives the arrest save');
+  assert(projection, 'the race recovery used the map projection');
+});
+
 test('race catalog: every race has an id, waypoints and a known type', () => {
   const ids = new Set();
   for (const r of RACES) {
     assert(!ids.has(r.id), `duplicate ${r.id}`);
     ids.add(r.id);
     assert(r.type === 'sprint' || r.type === 'circuit', r.id);
+    if (r.region === 'cyprus') assert(r.category, `${r.id} has a car category`);
     // A tour stores only its start: its route is pre-computed (tools/region_tours.py).
     assert(r.waypoints.length >= (r.tour ? 1 : r.type === 'circuit' ? 3 : 2), r.id);
   }
@@ -152,9 +214,9 @@ test('race catalog: menu titles and kinds', () => {
   const byId = (id) => RACES.find((r) => r.id === id);
   assertEqual(raceTitle(byId('limassol-old-town')), 'Limassol · Old town');
   assertEqual(raceTitle(byId('cyprus-tour')), 'Tour of Cyprus');
-  assertEqual(raceKind(byId('limassol-old-town')), 'Closed roads · circuit, 2 laps');
-  assertEqual(raceKind(byId('limassol-seafront')), 'Street race · sprint');
-  assertEqual(raceKind(byId('cyprus-tour')), 'Street race · island tour, progress saved');
+  assertEqual(raceKind(byId('limassol-old-town')), 'City cars · Closed roads · circuit, 2 laps');
+  assertEqual(raceKind(byId('limassol-seafront')), 'City cars · Street race · sprint');
+  assertEqual(raceKind(byId('cyprus-tour')), 'Endurance · Grand tourers · Street race · island tour, progress saved');
   assertEqual(new Set(RACES.map(raceTitle)).size, RACES.length, 'titles are unique');
 });
 
@@ -165,10 +227,10 @@ test('race catalog: town races generated at build time join the list after their
     { id: 'tour', region: 'r', town: 'R', type: 'circuit', mode: 'street', tour: true, waypoints: [[1, 1]] },
   ];
   const doc = { races: [
-    { id: 'a-circuit-1', region: 'r', town: 'A', name: 'A · Main street', type: 'circuit', tier: 2, mode: 'closed', laps: 2, lengthM: 3600, waypoints: [[1, 1], [1, 2], [2, 2]] },
-    { id: 'c-sprint-1', region: 'r', town: 'C', type: 'sprint', tier: 1, mode: 'street', waypoints: [[1, 1], [1, 2]] },
+    { id: 'a-circuit-1', region: 'r', town: 'A', name: 'A · Main street', type: 'circuit', category: 'city-cars', tier: 2, mode: 'closed', laps: 2, lengthM: 3600, waypoints: [[1, 1], [1, 2], [2, 2]] },
+    { id: 'c-sprint-1', region: 'r', town: 'C', type: 'sprint', category: 'city-cars', tier: 1, mode: 'street', waypoints: [[1, 1], [1, 2]] },
     { id: 'a-1', region: 'r', town: 'A', type: 'sprint', mode: 'street', waypoints: [[1, 1], [1, 2]] },
-    { id: 'bad', region: 'r', town: 'A', type: 'drift', mode: 'street', waypoints: [[1, 1], [1, 2]] },
+    { id: 'bad', region: 'r', town: 'A', type: 'drift', category: 'unknown', mode: 'street', waypoints: [[1, 1], [1, 2]] },
     { id: 'other', region: 'elsewhere', town: 'A', type: 'sprint', mode: 'street', waypoints: [[1, 1], [1, 2]] },
   ] };
   assertEqual(addGeneratedRaces(list, doc, 'r'), 2);

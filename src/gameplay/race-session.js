@@ -140,7 +140,7 @@ export function createRaceSession({
         def, name: def.town, mode: def.mode || 'street', route: null, checkpoints: [], race: null, start: null,
         best: records.get(def.id), result: null, rivals: null, standings: [], position: 1, barriers: [], spectators: [],
         /** Turns of the route (route-turns.js); the player's distance along it (race-gaps.js). */
-        turns: [], lapDist: 0, dist: 0,
+        turns: [], lapDist: 0, dist: 0, distanceFromRoute: 0, offRouteTime: 0, offRouteWarned: false,
       };
       const a = this.active;
       let graph = null;
@@ -205,6 +205,8 @@ export function createRaceSession({
       const a = this.active;
       if (this.mode !== 'racing' || !a) return;
       if (a.def.tour) tourSaves?.clear(a.def.id);
+      a.offRouteTime = 0;
+      a.offRouteWarned = false;
       const laps = a.def.type === 'circuit' ? a.def.laps || 1 : 1;
       a.race = createRace({ checkpoints: a.checkpoints, laps });
       a.result = null;
@@ -230,6 +232,8 @@ export function createRaceSession({
      */
     resume(save) {
       const a = this.active;
+      a.offRouteTime = 0;
+      a.offRouteWarned = false;
       const laps = a.def.type === 'circuit' ? a.def.laps || 1 : 1;
       a.race = restoreRace(createRace({ checkpoints: a.checkpoints, laps }), save.player.race);
       a.result = null;
@@ -336,7 +340,7 @@ export function createRaceSession({
      * @param {{ prevX: number, prevY: number, x: number, y: number }} car player
      * @param {number} dt
      * @param {any[]} [others] every car on the map (rivals avoid them)
-     * @returns {null | 'go' | 'checkpoint' | 'lap' | 'finish' | 'missed'}
+     * @returns {null | 'go' | 'checkpoint' | 'lap' | 'finish' | 'missed' | 'off-course'}
      */
     step(car, dt, others = []) {
       if (this.mode !== 'racing') return null;
@@ -345,6 +349,20 @@ export function createRaceSession({
       playerCar = car;
       const ev = stepRace(a.race, car.prevX, car.prevY, car.x, car.y, dt);
       trackProgress(a, car.x, car.y);
+      let offCourse = false;
+      if (ev === 'go') {
+        a.offRouteTime = 0;
+        a.offRouteWarned = false;
+      } else if (a.race.phase === 'running' && a.distanceFromRoute > config.offRouteM) {
+        a.offRouteTime += dt;
+        if (!a.offRouteWarned && a.offRouteTime >= config.offRouteWarnS && !ev) {
+          a.offRouteWarned = true;
+          offCourse = true;
+        }
+      } else if (a.distanceFromRoute < config.offRouteClearM) {
+        a.offRouteTime = 0;
+        a.offRouteWarned = false;
+      }
       if (a.rivals) {
         stepRivals(a.rivals, {
           dt, frozen, grid: world.obstacles, others, player: car,
@@ -374,7 +392,7 @@ export function createRaceSession({
         a.result = { time: r.time, lapTimes: r.lapTimes.slice(), isBest, previous, position: a.position };
         a.best = records.get(a.def.id);
       }
-      return ev;
+      return ev || (offCourse ? 'off-course' : null);
     },
 
 

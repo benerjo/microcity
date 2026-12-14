@@ -15,19 +15,6 @@ are assigned to the milestones below. One director decision is still outstanding
 M27 must reveal one dealer per city at the start of a new career, not just the Aphra
 dealer nearest the Limassol starter home.
 
-## M24 — Race feel (from the audit)
-- [ ] Race guidance: the route in its own colour with chevrons (yellow reads as the
-      Cypriot road marking), a warning when leaving the course, a marker on the
-      player's car on the grid
-- [ ] Rewards for escaping the police; properties as bases that pay a rent
-- [ ] Remove race entry fees completely: no charge, fee-based eligibility, discounts or
-      fee prompts; keep race prizes, tier unlocks and police fines
-- [ ] Give the first free drive a brief keyboard-controls hint, including how to enter a
-      race at its flag
-- [ ] Add Police and Places left to discover to the map's keyboard place list and filters
-- [ ] Add integration tests for a complete arrest/lost-race/save/recovery cycle and for
-      civil traffic being absent from closed-road races
-
 ## M25 — Sound (from the audit: the furthest from the target quality)
 - [ ] An engine voice per handling type, start beeps, checkpoint and finish sounds,
       audible traffic, ambience (town, coast, night)

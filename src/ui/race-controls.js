@@ -25,7 +25,7 @@
  * race R puts the car back at the last checkpoint, and after being busted Enter
  * continues from the last save.
  */
-import { drawMarkers, drawRaceWorld, drawDirectionArrow } from '../render/race-render.js';
+import { drawMarkers, drawRaceWorld, drawDirectionArrow, drawGridPlayerMarker } from '../render/race-render.js';
 import { SESSION_CONFIG } from '../gameplay/race-session.js';
 
 /**
@@ -59,6 +59,7 @@ export function createRaceControls({ input, hud, canEnter = () => '', onFinish =
     const race = s.active.race;
     if (ev === 'go') hud.flash('GO!', 0.8, 'go');
     else if (ev === 'missed') hud.flash('Missed checkpoint — go back', 2, 'warn');
+    else if (ev === 'off-course') { hud.flash('Off course — return to the route', 2, 'warn'); return; }
     else if (ev === 'dnf') hud.flash('Did not finish', 2.5, 'warn');
     if (ev === 'finish' || ev === 'dnf') onFinish?.(s.active);
     if (ev === 'go' || ev === 'missed' || ev === 'dnf') return;
@@ -82,8 +83,8 @@ export function createRaceControls({ input, hud, canEnter = () => '', onFinish =
     update(s, car, dt, others) {
       if (!s || !car) return;
       if (pending) {
-        // A race asked for in the URL (?race=): same rules as at its marker (locked tier,
-        // entry fee); refused, the player waits on the marker with the reason.
+        // A race asked for in the URL (?race=): same rules as at its marker (tier and
+        // eligible car); refused, the player waits on the marker with the reason.
         const def = pending;
         pending = null;
         const why = canEnter(def);
@@ -135,6 +136,11 @@ export function createRaceControls({ input, hud, canEnter = () => '', onFinish =
     drawWorld(ctx, s, rect, now) {
       if (s?.mode === 'free') drawMarkers(ctx, s.markers, rect, now);
       else if (s?.active?.race) drawRaceWorld(ctx, s.active);
+    },
+
+    /** Mark the player's car on the grid during the countdown. */
+    drawGridMarker(ctx, s, pose, zoom) {
+      if (s?.mode === 'racing' && s.active?.race?.phase === 'countdown') drawGridPlayerMarker(ctx, pose, zoom);
     },
 
     /** Screen layer (CSS pixels): arrow to the next gate, centred at `y`. */

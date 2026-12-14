@@ -42,6 +42,8 @@ garages → unlock harder races elsewhere on the island.
   and test URLs.
 - The first chunks load in ~0.1 s; later chunks stream invisibly.
 - Between races the player drives freely: a race starts at its start flag.
+- On the first drive, a brief keyboard hint explains steering, acceleration, and Enter
+  at a race flag.
 
 ### Discovery
 - The island's places are found by driving within 80 m of them (150 m when driving
@@ -57,7 +59,8 @@ garages → unlock harder races elsewhere on the island.
   too, at the first drive); a home is bought only once its board was found.
 - The map screen is the discovery log: only what was found is drawn, a faint "?" over
   a town with something left to find, and a list of the places (`L`) filtered by kind
-  with counts ("Dealers 1/7"); Enter sets the marker on one.
+  with counts ("Dealers 1/7"), including police stations and places left to discover;
+  Enter sets the marker on one.
 - Workshops: stop on the forecourt, Enter opens the workshop: the repair (10 % of the
   car's price × the damage, at least $150; partly when the money is short; broke with
   one car, half the damage for free once a session), and the upgrades at the tuning
@@ -151,7 +154,9 @@ garages → unlock harder races elsewhere on the island.
     pure driving against the rivals and the clock. No police, no wanted level, no civilian
     traffic on the route; pedestrians stand as spectators behind barriers. Side streets
     leaving the route are blocked by barriers, so no shortcuts.
-- Checkpoint gates on the road, a direction arrow and the route drawn on the minimap.
+- Checkpoint gates on the road, a direction arrow and a yellow route with directional
+  chevrons; the player is marked on the grid, and a warning appears after leaving the
+  course.
 - Countdown start, race timer, lap and split times, finishing position.
 - Missing a checkpoint means driving back to it. In street races the route is never
   closed, so shortcuts through the real street network are allowed between checkpoints.
@@ -192,7 +197,7 @@ garages → unlock harder races elsewhere on the island.
   the police cannot bust the player in the 5 s after crossing the line.
 
 ### Career and economy
-- Prize money by finishing position; entry fees for harder races (none in tier 1).
+- Race entry is free. Prize money by finishing position; police fines remain.
   Races come in three tiers: a tier opens after podiums in the tier below. Tier-1 prizes
   $2,000 / $1,300 / $900 / $600 / $400: five tier-1 races at mixed positions, repairs
   paid, always leave the player richer. Gold medal times are about the best rival's.
@@ -213,8 +218,9 @@ garages → unlock harder races elsewhere on the island.
 - **Upgrades**: engine, gearbox, tyres (grip), brakes, weight reduction, visuals.
 - **Properties**: buy properties in towns around the island; each property is a garage
   that stores a number of cars and acts as a home base (start there, fast travel there,
-  switch to a car parked there, repaint the car free: the garage screen). More properties means a bigger
-  collection and more starting points.
+  switch to a car parked there, repaint the car free: the garage screen). Each owned
+  property pays $50 rent after every 10 minutes of active play, with a maximum of $350
+  per payout across the island.
 - Damage costs money to repair, at a workshop (see Discovery); fines when busted. A full wreck slows the car by 30 %. Every career owns a free two-car
   home in Limassol: no career can get stuck with a wrecked car and no garage.
 - Stuck or lost: B puts the car back on the road (in a race: on the route, +3 s). A race
@@ -235,8 +241,8 @@ garages → unlock harder races elsewhere on the island.
   countdown while searching); road line (speed-limit sign, street name, "Wrong way",
   loose surface; no street name while racing) and speed, with a damage bar once the
   car is damaged, bottom left; prompts bottom centre; small notices under the minimap.
-  Money only where it can be spent: prompts to buy or pay an entry fee ("you have
-  $X"), garage, repair, race results, start menu; earning or spending shows "+$X" /
+  Money only where it can be spent: prompts to buy ("you have $X"), garage, repair,
+  race results, start menu; earning or spending shows "+$X" /
   "−$X" for a moment. Pause menu (`Esc` / `P`): Resume, Restart / Leave (racing),
   Map, Settings (sound, camera, scenery, controls, credits), Quit; arrows to
   move, ← → to change a setting; `M` opens the map from it. The controls screen lists

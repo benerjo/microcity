@@ -32,7 +32,7 @@ import { hasRaceCategory, raceCategoryName } from './race-categories.js';
  *   enduranceClass?: string }} RaceDef
  * lengthM: length of a generated race (all laps), known at build time
  * mode: street race (police, traffic, wanted level) or closed roads (barriers, spectators)
- * tier: 1 (default), 2 or 3: prize money and entry fee; a tier is unlocked by podiums
+ * tier: 1 (default), 2 or 3: prize money; a tier is unlocked by podiums
  *   in the tier below (economy.js)
  * tour: a long race whose route is pre-computed (data/regions/<region>/tours/<id>.json);
  *   its progress is saved, so it can be continued later

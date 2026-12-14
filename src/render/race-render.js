@@ -26,8 +26,8 @@ import { pointAt } from '../gameplay/race-route.js';
 export const RACE_STYLE = {
   markerRadius: 9,
   marker: '#ff9a1f',
-  route: 'rgba(255, 214, 64, 0.55)',
-  routeWidth: 1.6,
+  route: 'rgba(255, 214, 64, 0.8)',
+  routeWidth: 2,
   gate: '#ffd640',
   gateNext: 'rgba(255, 214, 64, 0.35)',
   post: '#f4f4f4',
@@ -90,6 +90,24 @@ export function drawRouteSection(ctx, route, from, to) {
   ctx.lineTo(pa.x, pa.y);
   ctx.stroke();
   ctx.setLineDash([]);
+
+  ctx.lineWidth = 1.4;
+  for (let d = from + 16; d < to - 4; d += 34) {
+    pointAt(route, d, pa);
+    const nx = -pa.dirY, ny = pa.dirX;
+    const tipX = pa.x + pa.dirX * 2.2, tipY = pa.y + pa.dirY * 2.2;
+    const backX = pa.x - pa.dirX * 2, backY = pa.y - pa.dirY * 2;
+    ctx.beginPath();
+    ctx.moveTo(backX + nx * 1.5, backY + ny * 1.5);
+    ctx.lineTo(tipX, tipY);
+    ctx.lineTo(backX - nx * 1.5, backY - ny * 1.5);
+    ctx.strokeStyle = 'rgba(22, 24, 28, 0.9)';
+    ctx.stroke();
+    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = 'rgba(255, 226, 112, 0.98)';
+    ctx.stroke();
+    ctx.lineWidth = 1.4;
+  }
 }
 
 /**
@@ -202,5 +220,29 @@ export function drawDirectionArrow(ctx, cx, cy, angle, distM) {
   const label = distM >= 1000 ? `${(distM / 1000).toFixed(1)} km` : `${Math.round(distM / 10) * 10} m`;
   ctx.strokeText(label, 0, 38);
   ctx.fillText(label, 0, 38);
+  ctx.restore();
+}
+
+/** A fixed-size label identifying the player's car during the starting countdown. */
+export function drawGridPlayerMarker(ctx, pose, zoom) {
+  const scale = 1 / Math.max(0.01, zoom);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(10, 12, 16, 0.9)';
+  ctx.lineWidth = 2.5 * scale;
+  ctx.beginPath();
+  ctx.arc(pose.x, pose.y, 3.8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#ffd640';
+  ctx.lineWidth = 1.4 * scale;
+  ctx.beginPath();
+  ctx.arc(pose.x, pose.y, 3.8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.font = `bold ${11 * scale}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3 * scale;
+  ctx.strokeStyle = 'rgba(10, 12, 16, 0.95)';
+  ctx.strokeText('YOU', pose.x, pose.y - 12 * scale);
+  ctx.fillStyle = '#fff';
+  ctx.fillText('YOU', pose.x, pose.y - 12 * scale);
   ctx.restore();
 }

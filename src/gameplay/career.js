@@ -28,7 +28,7 @@
  */
 import { CAR_MODELS, UPGRADES, CARS_CONFIG, modelOf, noUpgrades, upgradeCost, sellPrice, repairCost, impactDamage, tuningOf, migrateCar } from './cars.js';
 import { SPECIAL_PAINTS } from './makers.js';
-import { ECONOMY, prizeFor, entryFee, fineFor, openTier, raceTier, winBonus, unlockNeed } from './economy.js';
+import { ECONOMY, prizeFor, fineFor, openTier, raceTier, winBonus, unlockNeed } from './economy.js';
 import { raceAllowsModel, raceAllowedMakers, raceCategoryName } from './race-categories.js';
 import { propertyOf, PROPERTIES, starterProperties } from './properties.js';
 import { medalFor, medalReward } from './medals.js';
@@ -49,12 +49,16 @@ export function newCareer() {
     /** race id -> best finishing position */
     bestPositions: {},
     earned: 0,
+    /** Seconds of active play toward the next property rent payout. */
+    rentTimeS: 0,
     /** The last stop (the menu's "Continue"): { region, lat, lon, heading, resume }, or
      * null. resume 'home': the session ended racing or wanted, Continue starts at the
      * nearest home instead. */
     lastPlace: null,
     /** The arrival card was shown (a new career shows it before the first drive). */
     introSeen: false,
+    /** Whether the first-drive controls hint was shown. */
+    driveHintSeen: false,
     /** race id -> best medal (1 gold, 2 silver, 3 bronze); race id -> medal target times */
     medals: {},
     targets: {},
@@ -92,9 +96,11 @@ export function createCareer(storage = globalThis.localStorage || null, properti
         d.targets ??= {};
         d.explored ??= {};
         d.introSeen ??= true;
+        d.driveHintSeen ??= true;
         d.found ??= {};
         d.exploreSteps ??= {};
         d.paints ??= [];
+        d.rentTimeS ??= 0;
         for (const c of d.cars) migrateCar(c);
         return d;
       }
@@ -174,12 +180,41 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       if (explore) data.exploreSteps[explore.region] = Math.max(this.exploreStepsOf(explore.region), explore.step);
       save();
     },
+    /**
+     * Accrue rent while driving on a map. Income is paid in fixed intervals and bounded
+     * by the island's property count.
+     * @param {number} dt @param {number} propertyCount @returns {number} rent paid
+     */
+    accrueRent(dt, propertyCount) {
+      if (propertyCount <= 0 || dt <= 0) return 0;
+      data.rentTimeS += dt;
+      if (data.rentTimeS < ECONOMY.rentIntervalS) return 0;
+      data.rentTimeS %= ECONOMY.rentIntervalS;
+      const amount = Math.min(propertyCount, ECONOMY.maxRentProperties) * ECONOMY.rentPerProperty;
+      data.money += amount;
+      data.earned += amount;
+      save();
+      return amount;
+    },
+    /** Pay for a service (a tow): never a debt. @param {number} amount @returns {string} */
+    pay(amount) {
+      if (amount > data.money) return `Not enough money (${amount} needed)`;
+      data.money -= amount;
+      save();
+      return '';
+    },
     /** Special paints earned. */
     get paints() { return data.paints; },
     /** Has the arrival card been shown? */
     get introSeen() { return !!data.introSeen; },
     seeIntro() {
       data.introSeen = true;
+      save();
+    },
+    /** Has the first-drive controls hint been shown? */
+    get driveHintSeen() { return !!data.driveHintSeen; },
+    seeDriveHint() {
+      data.driveHintSeen = true;
       save();
     },
     /** Explored chunks of a map (gameplay/explored.js text), '' when none. */
@@ -324,17 +359,12 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       return openTier(races, data.bestPositions);
     },
 
-    /** Does the player own a property in the race's town (lower entry fee)? */
+    /** Does the player own a property in the race's town (higher prize money)? */
     homeTown(def) {
       return properties.some((p) => p.town === def.town && p.region === def.region && owned(p.id));
     },
 
-    /** Entry fee of a race for this player (lower in the town of an owned property). */
-    feeFor(def) {
-      return entryFee(def, this.homeTown(def));
-    },
-
-    /** '' or why the race cannot start (locked tier, entry fee). */
+    /** '' or why the race cannot start (locked tier or unsuitable car). */
     canRace(def, races) {
       if (raceTier(def) > this.openTier(races)) {
         return `Locked: podium ${unlockNeed(races, raceTier(def))} tier-${raceTier(def) - 1} races first`;
@@ -342,27 +372,7 @@ export function createCareer(storage = globalThis.localStorage || null, properti
       if (!raceAllowsModel(def, this.current.model)) {
         return `Requires ${raceCategoryName(def)}. Eligible cars are sold by ${raceAllowedMakers(def).join(', ')} dealers`;
       }
-      const fee = this.feeFor(def);
-      return fee > data.money ? `Entry fee $${fee}: not enough money` : '';
-    },
-
-    /** Pay the entry fee of a race being started. */
-    /**
-     * Pay for a service (a tow): never a debt.
-     * @param {number} amount @returns {string} '' when paid, else why not
-     */
-    pay(amount) {
-      if (amount > data.money) return `Not enough money (${amount} needed)`;
-      data.money -= amount;
-      save();
       return '';
-    },
-
-    payEntry(def) {
-      const fee = this.feeFor(def);
-      data.money -= fee;
-      save();
-      return fee;
     },
 
     /** Prize for finishing `def` at `position` (more in a town where the player owns a property). */

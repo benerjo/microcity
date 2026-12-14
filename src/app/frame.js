@@ -122,7 +122,7 @@ export function createFrame(deps) {
         state.player.surface = surface.factors;
         const impact = stepDriving({ input, car: state.player, dt, races: state.races, fleet: state.fleet, life: state.life,
           props: state.props, birds: settings.scenery.birds ? state.birds : null, scenery: settings.scenery, raceControls, world: state.world, effects, audio,
-          locked: arrestControls.locked, onBusted });
+          locked: arrestControls.locked, onBusted, onEscaped: (stars) => careerControls.escaped(stars) });
         if (impact > 0) state.lastImpact = impact;
         careerControls.update(state.races, state.player, dt, impact, (state.life?.wanted.stars || 0) > 0);
         if (!arrestControls.locked) careerWorld.update(state.player, dt); // discovery, workshops, tow (M21)
@@ -202,6 +202,7 @@ export function createFrame(deps) {
         drawVehicle(ctx, pose, car, playerLook);
       }
     }
+    if (car) raceControls.drawGridMarker(ctx, races, pose, camera.zoom);
     if (state.props?.moving.length) drawProps(ctx, state.props.moving, alpha, rect, true);
     // Lamp posts and traffic lights stand taller than the cars.
     // Street lamps lit at night only (always off when the day-night cycle is switched off).

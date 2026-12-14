@@ -108,7 +108,7 @@ town button / address ──Nominatim (bounded to the island)──▶ lat/lon (
   `<kbd>`. The start menu's Options opens the same Settings (`showSettings`).
 - HUD by context: money is not on the HUD; a change shows as a toast under the minimap
   (`ui/toasts.js`, shared with "Traffic off", "Arrived", "Tour saved"; at most 3),
-  the balance only where it can be spent (property and race-fee prompts, garage,
+  the balance only where it can be spent (property prompts, garage,
   repair, results card, start menu). The centre banner is kept for the countdown, GO,
   laps, missed checkpoints and busted. While racing: no street name, no waypoint arrow.
   The damage bar shows from 5 %; "Loading map" only after 2 s of pending chunks.
@@ -413,8 +413,8 @@ including default road widths per `highway` value.
   than 30°, close ones merged, angle = all the heading change around them (two close
   corners make a hairpin); `nextTurn`, `turnKind`. `gameplay/race-gaps.js` (pure):
   `splitGap` at the latest checkpoint both cars passed, `playerGaps`, `raceShare`, and
-  `trackProgress` (the player's `lapDist` / `dist` on the route each step, searched
-  between the last and the next checkpoint with `nearestOnRoute`).
+  `trackProgress` (the player's `lapDist` / `dist` and distance from the active route
+  segment each step, searched between the last and next checkpoints).
 - `ui/race-controls.js` (keys, events → HUD, drawing calls, result buttons and the pause
   menu's restart / leave; "Next race" calls `onMenu`: the last stop saved, back to the
   start screen), `ui/race-hud.js` (banner
@@ -423,8 +423,9 @@ including default road widths per `highway` value.
   [Race again] [Free drive] buttons that never take the focus),
   `ui/race-panel.js` (the short race title, position, time, split gaps, progress bar with checkpoint ticks and
   rivals, lap and best), `ui/turn-cue.js` (SVG arrow bent by the turn's angle, shown from
-  250 m), `render/race-render.js` (markers, dashed route from the last
-  gate to the one after next, gates, arrow to the next gate), minimap overlay (route,
+  250 m), `render/race-render.js` (markers, yellow route and directional chevrons from
+  the last gate to the one after next, gates, player marker on the countdown grid, arrow
+  to the next gate), minimap overlay (route,
   next gate, start markers with rim indicators within 3 km).
 
 ## Career (`src/gameplay/`, `src/ui/`)
@@ -453,8 +454,9 @@ including default road widths per `highway` value.
   tier (×2.4, ×5), again for tours (×6) and ×1.25 in a town where the player owns a
   property (`prizeFor(def, position, homeTown)`); a podium pays at least `typicalRepair`
   (40 % damage on the tier's car: hatchback, saloon, coupé); the first win of a race
-  pays ×1.5 once (`winBonus`); entry fees per tier, half in a home town
-  (`entryFee(def, homeTown)`); fine per wanted star; `openTier(races, bestPositions)`:
+  pays ×1.5 once (`winBonus`); no race entry fees; police fine per wanted star; escape
+  reward per cleared star; property rent of $50 per owned property every 10 minutes of
+  active play, capped at $350 per interval; `openTier(races, bestPositions)`:
   tier 2 opens after podiums on 3 tier-1 races, tier 3 after 4 tier-2 races
   (`unlockPodiums`, `unlockNeed`: at most the races of the tier).
 - `medals.js` (pure): gold, silver, bronze target times of a race: the ideal time of
@@ -477,15 +479,14 @@ including default road widths per `highway` value.
   the damage, at least $150, partial when the money is short; `charityRepair`: broke
   with one car, half the damage for free), discovery rewards (`reward`: money, a special
   paint, exploration steps paid per map), places found per map (`foundOf`, `setFound`),
-  race fee (`feeFor`, `homeTown`) and prize
+  interval property rent (`accrueRent`) and prize
   (`finishRace` pays the first-win bonus, `winBonus` tells it beforehand), fine (at most half the race's
   first prize, never more than the money: no debt) return ''
   or the reason they are refused, and save. Impact damage is saved by `flush()` (every
   5 s while damaged, on `pagehide`). Fixtures use a throw-away career (no storage).
 - `ui/career-controls.js`: the game side. Property markers (blue: for sale, green:
   owned; stopped within 10 m: Enter buys or opens the garage), the race prompt and menu
-  texts (fee, first prize, locked tier), the fee when a race object starts at time 0
-  (start or restart; a resumed tour pays nothing), the prize when a result appears
+  texts (category, first prize, locked tier), the prize when a result appears
   (`result.prize`), the fine on busted (`result.fine`, through `stepDriving`'s
   `onBusted`), damage from the step's impact, the money toasts and the new balance on
   the results (`result.balance`), the explored places. The player's
@@ -598,8 +599,10 @@ including default road widths per `highway` value.
 - Frame step (`gameplay/drive-step.js`): player physics (`entities/player.js`: keys →
   controls, held during a countdown) → race (rivals) → pedestrians, police, wanted →
   traffic (suspended in closed-road races) → all car pairs → crash heat, busted /
-  escaped → effects and sound with the strongest hit (wall or car), siren. Measured:
-  0.1–0.3 ms per step with 3 rivals, 14 traffic cars, 36 pedestrians, 5 police.
+  escaped (escape reward scaled by stars) → effects and sound with the strongest hit
+  (wall or car), siren. The first free drive shows a brief keyboard hint; active race steps
+  warn after a sustained departure from the route. Measured: 0.1–0.3 ms per step with
+  3 rivals, 14 traffic cars, 36 pedestrians, 5 police.
 
 ## Rendering (`src/render/`)
 

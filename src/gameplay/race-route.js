@@ -279,9 +279,10 @@ export function routeName(route, fallback) {
  * `to` (the stretch the car is racing on: a route can pass the same street twice).
  * @param {any} route @param {number} x @param {number} y
  * @param {number} [from] @param {number} [to]
+ * @param {{ distance?: number } | null} [out] optional cross-track distance result
  * @returns {number}
  */
-export function nearestOnRoute(route, x, y, from = 0, to = route.length) {
+export function nearestOnRoute(route, x, y, from = 0, to = route.length, out = null) {
   const { points: p, cum } = route;
   let best = Infinity, dist = from;
   // First segment of the stretch (binary search: a tour has thousands of segments).
@@ -302,5 +303,6 @@ export function nearestOnRoute(route, x, y, from = 0, to = route.length) {
       dist = Math.max(from, Math.min(to, cum[i] + u * (cum[i + 1] - cum[i])));
     }
   }
+  if (out) out.distance = best;
   return dist;
 }

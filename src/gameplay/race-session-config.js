@@ -36,6 +36,11 @@ export const SESSION_CONFIG = {
    * this time penalty (s). */
   recoverBackM: 4,
   recoverPenaltyS: 3,
+  /** Warn after this long farther than offRouteM from the current route segment. */
+  offRouteWarnS: 0.75,
+  offRouteM: 18,
+  /** Clear the warning only after coming this close to the route (hysteresis). */
+  offRouteClearM: 10,
   /** Every rival finished this long ago (s of race time): the player did not finish. */
   dnfAfterS: 45,
 };

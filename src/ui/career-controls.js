@@ -19,14 +19,14 @@
  */
 /**
  * Glue between the career and the running game: property markers on the map (stop on
- * one: Enter buys it or opens its garage), entry fees and prize money of races, police
- * fines, car damage from impacts, medals, the money line of the HUD and the texts that
+ * one: Enter buys it or opens its garage), race prizes and police fines, property rent,
+ * car damage from impacts, medals, the money line of the HUD and the texts that
  * tell the player what a race pays or why it is locked.
  */
 import { paintHex } from '../gameplay/makers.js';
 import { modelOf } from '../gameplay/cars.js';
 import { createExplored, EXPLORED_CONFIG } from '../gameplay/explored.js';
-import { formatMoney, raceTier } from '../gameplay/economy.js';
+import { escapeReward, formatMoney, raceTier } from '../gameplay/economy.js';
 import { createGarage } from './garage.js';
 import { medalTargets } from '../gameplay/medals.js';
 import { unlocksText } from '../gameplay/race-board.js';
@@ -72,6 +72,7 @@ export function createCareerControls({ career, properties, races, input, flash, 
   let explored = createExplored(career.exploredOf(region));
   let markIn = 0;
   const garage = createGarage({ shop, career, onCarChanged });
+  const localProperties = properties.filter((p) => p.region === region);
   window.addEventListener('pagehide', () => { controls.saveStop(); career.flush(); });
 
   function markerAt(car) {
@@ -82,16 +83,13 @@ export function createCareerControls({ career, properties, races, input, flash, 
     return null;
   }
 
-  /** Entry fee when a race starts from scratch, prize when it is finished. */
+  /** A race starts from scratch, prize when it is finished. */
   function settleRace(s) {
     const a = s?.mode === 'racing' ? s.active : null;
     if (!a || !a.race) return;
     if (a.race !== lastRace) {
       lastRace = a.race;
       // A new race object at time 0: started or restarted (a resumed tour keeps its time).
-      if (a.race.time === 0) {
-        career.payEntry(a.def); // the money toast shows the fee paid
-      }
       career.setTargets(a.def.id, medalTargets(a.def, a.route, a.race.laps));
     }
     if (a.result && a.result !== lastResult) {
@@ -213,7 +211,14 @@ export function createCareerControls({ career, properties, races, input, flash, 
      * @param {boolean} [wanted] the police want the player (Continue then starts at a home)
      */
     update(session, car, dt, impact, wanted = false) {
+      if (!career.driveHintSeen) {
+        flash('↑ accelerate · ← → steer · Enter at a race flag to race', 9, 'good');
+        career.seeDriveHint();
+      }
       settleRace(session);
+      let rentProperties = 0;
+      for (const p of localProperties) if (career.owns(p.id)) rentProperties++;
+      career.accrueRent(dt, rentProperties);
       stop.car = car;
       stop.session = session;
       stop.wanted = wanted;
@@ -250,23 +255,30 @@ export function createCareerControls({ career, properties, races, input, flash, 
       return fine;
     },
 
-    /** '' or why a race cannot start (locked, fee). */
+    /** A successful escape reward, capped by the wanted level. */
+    escaped(stars) {
+      const amount = escapeReward(stars);
+      if (!amount) return 0;
+      career.reward(amount);
+      flash(`Escaped the police · +${formatMoney(amount)}`, 3, 'good');
+      return amount;
+    },
+
+    /** '' or why a race cannot start (locked or unsuitable car). */
     canRace(def) {
       return career.canRace(def, races);
     },
 
-    /** Prompt text at a race start marker: category, allowed cars, entry fee or first prize. */
+    /** Prompt text at a race start marker: category, allowed cars, first prize or locked. */
     raceInfo(def) {
       const why = career.canRace(def, races);
       const cars = raceAllowedCars(def).map((car) => car.short).join(', ');
       const category = ` · ${raceCategoryName(def)} · cars: ${cars}`;
       if (why.startsWith('Locked')) return `${category} · <b>locked</b> (tier ${raceTier(def)})`;
       if (why.startsWith('Requires')) return `${category} · ${why}`;
-      const fee = career.feeFor(def);
       const bonus = career.winBonus(def, 1);
-      return `${category}${fee ? ` · fee ${formatMoney(fee)}` : ''} · win ${formatMoney(career.prizeFor(def, 1) + bonus)}`
-        + (bonus ? ' (first win)' : '')
-        + (fee ? ` <span class="${career.money < fee ? 'cash short' : 'cash'}">you have ${formatMoney(career.money)}</span>` : '');
+      return `${category} · win ${formatMoney(career.prizeFor(def, 1) + bonus)}`
+        + (bonus ? ' (first win)' : '');
     },
 
     /** One line for the start menu's race list. */

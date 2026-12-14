@@ -20,6 +20,7 @@
 import { test, assert, assertEqual } from './runner.js';
 import { rosterFor, driverLabel, ROSTER, STYLES } from '../src/ai/rival-roster.js';
 import { modelOf } from '../src/gameplay/cars.js';
+import { raceModelIds } from '../src/gameplay/race-categories.js';
 
 test('rival roster: a race always gets the same distinct drivers of its tier, fastest first', () => {
   const def = { id: 'limassol-seafront', tier: 1 };
@@ -46,4 +47,13 @@ test('rival roster: drivers carry their car and skill; more asked than the tier 
   }
   assertEqual(driverLabel({ name: 'Andreas', modelName: 'Meridian Corsa', style: 'aggressive' }), 'Andreas (Meridian Corsa, aggressive)');
   assertEqual(rosterFor({ id: 'y' }, 2).length, 2, 'no tier: tier 1');
+});
+
+test('rival roster: category races use models from their allowed car class', () => {
+  for (const category of ['city-cars', 'light-sports', '4x4', 'muscle', 'grand-tourers', 'supercars']) {
+    const ids = raceModelIds({ category });
+    const drivers = rosterFor({ id: `race-${category}`, category, tier: 3 }, 4);
+    assert(drivers.length > 0);
+    assert(drivers.every((driver) => ids.includes(driver.model)), category);
+  }
 });
