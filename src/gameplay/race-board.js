@@ -26,6 +26,7 @@
 import { ECONOMY, raceTier, unlockNeed } from './economy.js';
 import { rosterFor, driverLabel } from '../ai/rival-roster.js';
 import { rivalCount } from '../ai/rivals.js';
+import { raceAllowedCars, raceAllowedMakers, raceAllowsModel, raceCategoryName } from './race-categories.js';
 
 export const BOARD_CONFIG = {
   /** Roads wind: a route is about this much longer than its waypoints in straight lines. */
@@ -60,7 +61,7 @@ export function approxLength(def, config = BOARD_CONFIG) {
  *   fee: (def: any) => number, prize: (def: any, position: number) => number,
  *   best: (id: string) => ({ time: number } | null), halfFee?: (def: any) => boolean,
  *   bonus?: (def: any) => number, home?: (def: any) => boolean, medal?: (def: any) => number,
- *   targets?: (def: any) => (number[] | null) }} BoardContext
+ *   targets?: (def: any) => (number[] | null), playerModel?: string }} BoardContext
  *   fee: entry fee for this player (discounts included); halfFee: the fee is lowered (an
  *   owned property in the race's town); bonus: what a first win would add; home: the
  *   player owns a property in its town; medal: best medal (1 gold .. 3 bronze, 0 none);
@@ -122,6 +123,10 @@ export function raceCard(def, races, ctx) {
   return {
     state,
     tier: raceTier(def),
+    category: raceCategoryName(def),
+    allowedCars: raceAllowedCars(def).map((car) => car.name),
+    allowedMakers: raceAllowedMakers(def),
+    eligible: ctx.playerModel ? raceAllowsModel(def, ctx.playerModel) : null,
     lengthM: approxLength(def),
     mode: def.mode === 'closed' ? 'Closed roads' : 'Street race',
     type: def.tour ? 'island tour, progress saved' : def.type,

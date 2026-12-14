@@ -22,13 +22,12 @@
 Defaults: region "cyprus", out dir data/regions/<region>. The .osm.pbf is kept in
 _data/geofabrik/ and downloaded again only when older than --max-age-h (default 20 h:
 Geofabrik rebuilds extracts daily), checked against Geofabrik's .md5 file. Then
-tools/region_extract.py converts it, and tools/region_tours.py pre-computes the long
-routes of tools/tours.json (tours/<id>.json), tools/region_races.py the town races of
-tools/town_races.json (races.json), tools/region_overview.py the map screen's
-overview.json, tools/region_stations.py the police stations (stations.json) and
-tools/region_garages.py the dealers, workshops and towns (garages.json, towns.json); last,
-tools/region_pack.py packs the chunks 4 x 4 for the site (p/; --drop-chunks then removes
-the c/ chunk files, as the deploy does). Used locally and by the deploy workflow.
+tools/region_extract.py converts it, tools/region_tours.py pre-computes long routes from
+tools/tours.json, tools/region_garages.py extracts dealers, workshops and towns, and
+tools/region_races.py generates the island-wide catalog from towns.json and
+tools/town_races.json. The build also creates the map overview and police stations; last,
+region_pack.py packs the chunks 4 x 4 for the site (p/; --drop-chunks then removes c/,
+as the deploy does). Used locally and by the deploy workflow.
 """
 import hashlib
 import json
@@ -141,7 +140,11 @@ def main(argv):
     code = region_tours.main(["region_tours.py", out_dir, name])
     if code:
         return code
-    # More races in each town, generated on its streets (tools/town_races.json).
+    # Dealer, workshop and town nodes are inputs to the island-wide race plan.
+    code = region_garages.main(["region_garages.py", out_dir])
+    if code:
+        return code
+    # Races generated at build time on legal regional streets (tools/town_races.json).
     code = region_races.main(["region_races.py", out_dir, name])
     if code:
         return code
@@ -151,10 +154,6 @@ def main(argv):
         return code
     # Police stations: where a busted driver is taken (M18).
     code = region_stations.main(["region_stations.py", out_dir])
-    if code:
-        return code
-    # Car dealers, workshops and towns: the discovery career (M21).
-    code = region_garages.main(["region_garages.py", out_dir])
     if code:
         return code
     # Last: the chunks packed 4 x 4 for the site (the tools above read the chunk files).

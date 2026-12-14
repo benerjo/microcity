@@ -15,38 +15,6 @@ are assigned to the milestones below. One director decision is still outstanding
 M27 must reveal one dealer per city at the start of a new career, not just the Aphra
 dealer nearest the Limassol starter home.
 
-## M23 — Races across the island  ← next
-- [ ] A race generator in the deploy-time tools only (world-designer, Python stdlib,
-      like `tools/region_races.py`): it proposes races for the whole island, the studio
-      checks and keeps them, and they are written to the region data. The game never
-      generates a race: every player finds the same fixed set of races, no random race
-- [ ] **80 races** in all, the existing ones included like any other, spread over the
-      whole island (the north too, capped), every one in a **category**. A category
-      fixes the kind of car the rivals drive (similar cars, so the race is fair) and
-      the cars the player may enter with. First split, to tune with the game designer:
-
-      | Category | Rivals' cars (docs/CARS.md) | Roads | Races |
-      |---|---|---|---|
-      | City cars | Aphra Pulce, Elaia Kokki and the like | town centres, 3-5 km | 14 |
-      | Light sports | Strada Sprint, Zefiro, Brisa, Lumo | towns, coast roads | 14 |
-      | 4x4 | Karavi Petra, Mulo, Atlas, Skiron | dirt tracks (`highway=track`), Troodos, Akamas | 12 |
-      | Muscle | Talos range | long straights, industrial zones, drift sections | 8 |
-      | Grand tourers | Meridian range, Elaia Aura | town to town, motorway | 10 |
-      | Supercars | Aetos, Elaia Astrapi, Ostro | coast and mountain passes, motorway | 10 |
-      | Endurance | by class (one race per category at least) | 30 km to the 467 km island tour | 12 |
-
-- [ ] Endurance races: long races from about 30 km up to the island tour (467 km, one
-      of the biggest), damage carried all the way; several of them, not only the tour
-- [ ] A race card and the race board show the category and the cars allowed; a player
-      without a suitable car sees which maker sells one
-- [ ] Every race start discovered by driving past its flag (about 60 m); stop on it and
-      press Enter for the race card; the race board lists only discovered races
-- [ ] Route only on roads legal for motor vehicles: handle `access=private`,
-      `vehicle=no` and `motorcar=no` consistently in game classification and deploy-time
-      race/tour generation
-- [ ] Keep generated circuit closure paths inside the town's configured radius, and
-      reconcile the island-tour distance in the catalog, architecture docs and generator
-
 ## M24 — Race feel (from the audit)
 - [ ] Race guidance: the route in its own colour with chevrons (yellow reads as the
       Cypriot road marking), a warning when leaving the course, a marker on the

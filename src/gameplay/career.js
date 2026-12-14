@@ -29,6 +29,7 @@
 import { CAR_MODELS, UPGRADES, CARS_CONFIG, modelOf, noUpgrades, upgradeCost, sellPrice, repairCost, impactDamage, tuningOf, migrateCar } from './cars.js';
 import { SPECIAL_PAINTS } from './makers.js';
 import { ECONOMY, prizeFor, entryFee, fineFor, openTier, raceTier, winBonus, unlockNeed } from './economy.js';
+import { raceAllowsModel, raceAllowedMakers, raceCategoryName } from './race-categories.js';
 import { propertyOf, PROPERTIES, starterProperties } from './properties.js';
 import { medalFor, medalReward } from './medals.js';
 
@@ -337,6 +338,9 @@ export function createCareer(storage = globalThis.localStorage || null, properti
     canRace(def, races) {
       if (raceTier(def) > this.openTier(races)) {
         return `Locked: podium ${unlockNeed(races, raceTier(def))} tier-${raceTier(def) - 1} races first`;
+      }
+      if (!raceAllowsModel(def, this.current.model)) {
+        return `Requires ${raceCategoryName(def)}. Eligible cars are sold by ${raceAllowedMakers(def).join(', ')} dealers`;
       }
       const fee = this.feeFor(def);
       return fee > data.money ? `Entry fee $${fee}: not enough money` : '';

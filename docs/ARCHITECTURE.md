@@ -297,21 +297,26 @@ including default road widths per `highway` value.
   with the region by `app/loader.js`, before any race session or menu) to the map's
   shared race list, in place, each after the last race of its town; `?race=<id>` of a
   generated race waits for them.
-- Town races (`tools/region_races.py`, run by `fetch_region.py` after the tours): for each
-  town of `tools/town_races.json` (center, radius, races wanted: type, tier, mode, laps,
-  lap length), the streets within the radius (`region_tours.tour_road`: no service lanes,
-  tracks or pedestrian streets) and 600 seeded tries per race: a sprint is a walk from a
-  straight bit of road near the center (wide roads and going straight preferred, no
-  junction twice, ending at least 45 % of its length from its start); a circuit is a walk
-  of half a lap and the shortest way back avoiding it. Scored on length, turns (3 per km
-  wanted) and road width; starts 350 m from the town's other starts. Written as
-  waypoints every 160 m (and 100 m before the line of a circuit, so the game's last leg
-  arrives the same way): `races.json` (format 1) `{ races: [{ id, region, town, name
-  (town and the longest Latin-named street), type, tier, mode, laps, lengthM,
-  waypoints }] }`. 12 on Cyprus (2 per town: 4 per big town, 3 in Famagusta and
-  Kyrenia); each routed in the browser on the real chunks to within 10 m of its length.
-  Deterministic for the same map data (files read sorted, string seeds); a new extract
-  can move a race a little (ids are kept).
+- Town races (`tools/region_race_plan.py`, `tools/region_races.py`, run by
+  `fetch_region.py` after garages and tours): the deterministic build-time plan fills the
+  category targets in `tools/town_races.json` to 80 races total (the 11 hand-picked
+  Cyprus races count toward those targets). Six car classes and endurance races define
+  which models may enter; `gameplay/race-categories.js` supplies the class names, allowed
+  models and makers, and `ai/rival-roster.js` draws rivals from the matching class.
+  Roads use the same motor-vehicle access precedence as `classify.js` and
+  `region_tours.py`; 4x4 races can use legal `highway=track` ways, while other categories
+  use drivable streets. The generator samples 600 seeded routes per normal race and up to
+  3,000 for 4x4 races. Sprints start on a straight near the town centre, avoid reusing
+  road segments and end at least 45% of their length from the start; long sprints may use
+  roads beyond the town radius. Circuits stay inside that radius and close by the shortest
+  path without revisiting their route. Their waypoints are written every 160 m (and 100 m
+  before a circuit's line). `races.json` format 2 is
+  `{ v: 2, races: [{ id, region, town, name, type, tier, mode, laps, lengthM, category,
+  enduranceClass?, waypoints }] }`. The 12 endurance races include routes of at least
+  30 km and the precomputed 466.7 km Tour of Cyprus. Race starts are discovered within
+  60 m; only discovered starts appear in the map's place list. Deterministic for the same
+  map data (files read sorted, string seeds); a new extract can move a race a little
+  (ids are kept).
 - Overview (`tools/region_overview.py`, run by `fetch_region.py` after the tours): the
   map screen's `overview.json` (format 1, ~670 KB for Cyprus, loaded on the first opening
   of the map): motorway / trunk / primary / secondary ways (links with their class),

@@ -18,7 +18,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 import { test, assert, assertEqual, assertClose } from './runner.js';
-import { classify, roadWidth, parseOneway, parseMaxspeed, buildingHeight, parseMeters, TUNING } from '../src/osm/classify.js';
+import { classify, roadWidth, parseOneway, parseMaxspeed, buildingHeight, parseMeters, motorVehicleAllowed, TUNING } from '../src/osm/classify.js';
 
 test('classify: residential road', () => {
   const c = classify({ highway: 'residential', name: 'Rue X' }, 'way');
@@ -38,6 +38,15 @@ test('classify: footway is a road but not drivable', () => {
 
 test('classify: access=no road is not drivable', () => {
   assertEqual(classify({ highway: 'service', access: 'no' }, 'way').drivable, false);
+});
+
+test('classify: motor-vehicle access restrictions respect tag specificity', () => {
+  assertEqual(classify({ highway: 'residential', access: 'private' }, 'way').drivable, false);
+  assertEqual(classify({ highway: 'residential', vehicle: 'no' }, 'way').drivable, false);
+  assertEqual(classify({ highway: 'residential', motorcar: 'no' }, 'way').drivable, false);
+  assertEqual(motorVehicleAllowed({ access: 'private', motorcar: 'yes' }), true);
+  assertEqual(motorVehicleAllowed({ vehicle: 'no', motor_vehicle: 'yes' }), true);
+  assertEqual(classify({ highway: 'track', surface: 'gravel' }, 'way').drivable, true);
 });
 
 test('classify: ignored highways', () => {

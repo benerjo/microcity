@@ -228,6 +228,14 @@ test('career: the last place driven is saved for "Continue"', () => {
   assertClose(again.lat, 34.675123, 1e-9);
 });
 
+test('career: an unsuitable car cannot enter a category race', () => {
+  const c = createCareer(memStorage());
+  const race = { id: 'offroad', category: '4x4', tier: 1, town: 'Nicosia', region: 'cyprus' };
+  assertEqual(c.canRace(race, [race]), 'Requires 4x4. Eligible cars are sold by Karavi dealers');
+  c.current.model = 'karavi-petra';
+  assertEqual(c.canRace(race, [race]), '');
+});
+
 test('economy: first win bonus once, podium pays a typical repair, half fee in a home town', () => {
   const t1 = { id: 'x', tier: 1 };
   const bonus = Math.round((prizeFor(t1, 1) * (ECONOMY.firstWinFactor - 1)) / 50) * 50;

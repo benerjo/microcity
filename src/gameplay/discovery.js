@@ -27,6 +27,8 @@
 export const DISCOVERY = {
   /** A place is found within this distance of the car (m)... */
   reachM: 80,
+  /** Race flags are deliberately discovered closer than shops or homes. */
+  raceReachM: 60,
   /** ...or this one on open roads (trunk, primary, motorway: driven fast). */
   openRoadReachM: 150,
   /** Entering a town (within this distance of its node, m) is its first visit. */
@@ -68,7 +70,8 @@ export function createDiscovery(places, saved = '', config = DISCOVERY) {
   let dirty = false;
   const reach = (p, open) => (p.kind === 'town'
     ? (p.city ? config.townReachM.city : config.townReachM.town)
-    : open ? config.openRoadReachM : config.reachM);
+    : p.kind === 'race' ? config.raceReachM
+      : open ? config.openRoadReachM : config.reachM);
 
   return {
     places,

@@ -25,6 +25,7 @@
  */
 import { makerOf } from '../gameplay/makers.js';
 import { modelOf, tuningOf, noUpgrades } from '../gameplay/cars.js';
+import { raceModelIds } from '../gameplay/race-categories.js';
 
 /** Driving styles: skill before the tier factor (ai/rivals.js RIVAL_CONFIG.tierSkill). */
 export const STYLES = {
@@ -83,6 +84,7 @@ function hash(s) {
 export function rosterFor(def, count, roster = ROSTER) {
   const tier = Math.max(1, Math.min(3, def.tier || 1));
   const pool = roster[tier] || roster[1];
+  const classModels = def.category ? raceModelIds(def) : null;
   const n = Math.min(count, pool.length);
   const start = hash(def.id) % pool.length;
   const stride = pool.length > 1 ? 1 + (hash(`${def.id}#`) % (pool.length - 1)) : 1;
@@ -93,13 +95,14 @@ export function rosterFor(def, count, roster = ROSTER) {
   }
   for (const d of pool) if (picked.length < n && !picked.includes(d)) picked.push(d);
   return picked
-    .map((d) => {
-      const m = modelOf(d.model);
+    .map((d, i) => {
+      const model = classModels ? classModels[hash(`${def.id}:${i}`) % classModels.length] : d.model;
+      const m = modelOf(model);
       const skill = STYLES[d.style].skill;
-      const pace = skill * tuningOf({ model: d.model, upgrades: noUpgrades(), damage: 0 }).maxSpeed;
+      const pace = skill * tuningOf({ model, upgrades: noUpgrades(), damage: 0 }).maxSpeed;
       // A colour of the car's maker, the same for a driver in every race.
       const color = makerOf(m.maker).palette[hash(d.name) % 6];
-      return { name: d.name, model: d.model, modelName: m.name, type: m.type, look: m.look, color, style: d.style, skill, pace };
+      return { name: d.name, model, modelName: m.name, type: m.type, look: m.look, color, style: d.style, skill, pace };
     })
     .sort((a, b) => b.pace - a.pace);
 }

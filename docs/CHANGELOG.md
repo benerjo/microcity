@@ -3,6 +3,19 @@
 Finished milestones, newest first. Each milestone is one git commit. What is left to do
 lives in `ROADMAP.md`; when a milestone is done and verified, its items move here.
 
+## M23 — Races across the island (2026-12-14)
+
+- Added deterministic build-time planning and generation for a fixed 80-race Cyprus
+  catalogue, with the category quotas shared between generated and hand-picked races.
+  The latest full generation produced 69 new races plus the 11 fixed races; every
+  category met its target, including 12 endurance events.
+- Categories now constrain player entries and rival rosters; the race card and start
+  prompt show eligible cars and makers. Race discovery is triggered within 60 m.
+- Route generation and OSM classification consistently reject roads closed to motor
+  vehicles; 4x4 routes may use legal tracks. Endurance generation enforces a 30 km
+  minimum per race while preserving the 466.7 km Tour of Cyprus.
+- Updated architecture and design documentation. Full automated suite: 313 passed.
+
 ## M22b — Map filter, headlight beams, flyovers (2026-12-13)
 
 - Map screen filter (`gameplay/map-filter.js`): `F` cycles one kind of place at a time,

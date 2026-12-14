@@ -57,7 +57,7 @@ TOUR_COST = {
 ROAD_WIDTHS = {
     "motorway": 14, "trunk": 12, "primary": 11, "secondary": 10, "tertiary": 9,
     "motorway_link": 7, "trunk_link": 7, "primary_link": 7, "secondary_link": 7, "tertiary_link": 7,
-    "unclassified": 7, "residential": 7, "road": 7,
+    "unclassified": 7, "residential": 7, "road": 7, "track": 4.5,
 }
 LANE_WIDTH = 3.2
 SNAP_M = 1000
@@ -109,6 +109,15 @@ def parse_oneway(tags):
     return 0
 
 
+def motor_vehicle_allowed(tags):
+    """Apply the most specific OSM motor-vehicle access tag first."""
+    for key in ("motorcar", "motor_vehicle", "vehicle", "access"):
+        value = tags.get(key, "").strip().lower()
+        if value:
+            return value not in ("no", "private")
+    return True
+
+
 def tour_road(tags):
     """Tags -> (cost factor, width, oneway, name) or None (classify.js + routable())."""
     if not tags:
@@ -116,7 +125,7 @@ def tour_road(tags):
     hw = tags.get("highway")
     if hw not in TOUR_COST or tags.get("area") == "yes":
         return None
-    if tags.get("access") == "no" or tags.get("motor_vehicle") == "no":
+    if not motor_vehicle_allowed(tags):
         return None
     # Real tunnels run under buildings that stay solid; a building passage (the roof of a
     # border checkpoint) is opened by the game (classify.js `passage`).

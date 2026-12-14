@@ -102,6 +102,15 @@ export function parseOneway(tags) {
   return 0;
 }
 
+/** Whether the most specific OSM motor-vehicle access tag allows this car. */
+export function motorVehicleAllowed(tags) {
+  for (const key of ['motorcar', 'motor_vehicle', 'vehicle', 'access']) {
+    const value = tags[key]?.toLowerCase();
+    if (value) return value !== 'no' && value !== 'private';
+  }
+  return true;
+}
+
 /** Implicit limits of `maxspeed=<country>:<zone>` (km/h). */
 const ZONE_LIMITS = { urban: 50, rural: 80, motorway: 100, trunk: 80, living_street: 20, walk: 6 };
 
@@ -304,7 +313,7 @@ export function classify(tags, type) {
       group: 'road',
       cls: hw,
       width: roadWidth(tags),
-      drivable: DRIVABLE.has(hw) && tags.access !== 'no' && tags.motor_vehicle !== 'no',
+      drivable: DRIVABLE.has(hw) && motorVehicleAllowed(tags),
       oneway: parseOneway(tags),
       /** Part of a roundabout ring (`junction=roundabout|circular`). */
       roundabout: tags.junction === 'roundabout' || tags.junction === 'circular',

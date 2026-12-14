@@ -30,6 +30,7 @@ import { formatMoney, raceTier } from '../gameplay/economy.js';
 import { createGarage } from './garage.js';
 import { medalTargets } from '../gameplay/medals.js';
 import { unlocksText } from '../gameplay/race-board.js';
+import { raceAllowedCars, raceCategoryName } from '../gameplay/race-categories.js';
 
 export const CAREER_UI = {
   /** Stop within this distance of a property marker, below this speed (m/s). */
@@ -254,13 +255,16 @@ export function createCareerControls({ career, properties, races, input, flash, 
       return career.canRace(def, races);
     },
 
-    /** Prompt text at a race start marker: entry fee, first prize or locked. */
+    /** Prompt text at a race start marker: category, allowed cars, entry fee or first prize. */
     raceInfo(def) {
       const why = career.canRace(def, races);
-      if (why.startsWith('Locked')) return ` · <b>locked</b> (tier ${raceTier(def)})`;
+      const cars = raceAllowedCars(def).map((car) => car.short).join(', ');
+      const category = ` · ${raceCategoryName(def)} · cars: ${cars}`;
+      if (why.startsWith('Locked')) return `${category} · <b>locked</b> (tier ${raceTier(def)})`;
+      if (why.startsWith('Requires')) return `${category} · ${why}`;
       const fee = career.feeFor(def);
       const bonus = career.winBonus(def, 1);
-      return `${fee ? ` · fee ${formatMoney(fee)}` : ''} · win ${formatMoney(career.prizeFor(def, 1) + bonus)}`
+      return `${category}${fee ? ` · fee ${formatMoney(fee)}` : ''} · win ${formatMoney(career.prizeFor(def, 1) + bonus)}`
         + (bonus ? ' (first win)' : '')
         + (fee ? ` <span class="${career.money < fee ? 'cash short' : 'cash'}">you have ${formatMoney(career.money)}</span>` : '');
     },

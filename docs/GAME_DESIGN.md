@@ -131,6 +131,14 @@ garages → unlock harder races elsewhere on the island.
 ### Races
 - Routes are generated on the OSM road graph (A* between waypoints), so every race follows
   real, drivable streets and respects the road network.
+- Cyprus has a fixed, build-time catalogue of 80 races; every player finds the same races.
+  Categories set the rival car class and the models the player may enter with: city cars
+  (14), light sports (14), 4x4 (12), muscle (8), grand tourers (10), supercars (10), and
+  endurance (12). The race card names the category, eligible cars and their makers.
+- 4x4 races use legal OSM dirt tracks as well as roads. Endurance includes several races
+  of at least 30 km and the 467 km island tour; damage carries through the whole race.
+- Race flags are discovered by driving within 60 m. Only discovered races appear in the
+  map's place list; stop at a flag and press Enter to see its race card.
 - Race types:
   - **Sprint**: point to point through checkpoints (e.g. Limassol marina to the old port).
   - **Circuit**: several laps of a closed loop through a town.

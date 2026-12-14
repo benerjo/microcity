@@ -23,11 +23,13 @@
  * time, and the name comes from the OSM roads it uses (race-route.js routeName).
  * `region` matches the map: a static region name, or "fixture:<name>" for test fixtures.
  */
+import { hasRaceCategory, raceCategoryName } from './race-categories.js';
 
 /**
  * @typedef {{ id: string, region: string, town: string, type: 'sprint'|'circuit',
  *   mode: 'street'|'closed', laps?: number, rivals?: number, waypoints: [number, number][],
- *   tour?: boolean, name?: string, tier?: number, lengthM?: number }} RaceDef
+ *   tour?: boolean, name?: string, tier?: number, lengthM?: number, category?: string,
+ *   enduranceClass?: string }} RaceDef
  * lengthM: length of a generated race (all laps), known at build time
  * mode: street race (police, traffic, wanted level) or closed roads (barriers, spectators)
  * tier: 1 (default), 2 or 3: prize money and entry fee; a tier is unlocked by podiums
@@ -39,40 +41,40 @@
 /** @type {RaceDef[]} */
 export const RACES = [
   // Limassol
-  { id: 'limassol-seafront', mode: 'street', region: 'cyprus', town: 'Limassol', type: 'sprint',
+  { id: 'limassol-seafront', category: 'city-cars', mode: 'street', region: 'cyprus', town: 'Limassol', type: 'sprint',
     waypoints: [[34.67165, 33.04227], [34.67798, 33.05053], [34.68443, 33.06009], [34.68736, 33.06591]] },
-  { id: 'limassol-old-town', tier: 2, mode: 'closed', region: 'cyprus', town: 'Limassol', type: 'circuit', laps: 2,
+  { id: 'limassol-old-town', category: 'city-cars', tier: 2, mode: 'closed', region: 'cyprus', town: 'Limassol', type: 'circuit', laps: 2,
     waypoints: [[34.67900, 33.04105], [34.68674, 33.03747], [34.68505, 33.04413], [34.68115, 33.04340]] },
   // Nicosia
-  { id: 'nicosia-walls', mode: 'street', region: 'cyprus', town: 'Nicosia', type: 'sprint',
+  { id: 'nicosia-walls', category: 'city-cars', mode: 'street', region: 'cyprus', town: 'Nicosia', type: 'sprint',
     waypoints: [[35.17319, 33.35208], [35.16341, 33.35567], [35.16538, 33.36791]] },
-  { id: 'nicosia-centre', tier: 2, mode: 'closed', region: 'cyprus', town: 'Nicosia', type: 'circuit', laps: 1,
+  { id: 'nicosia-centre', category: 'light-sports', tier: 2, mode: 'closed', region: 'cyprus', town: 'Nicosia', type: 'circuit', laps: 1,
     waypoints: [[35.16869, 33.36075], [35.16538, 33.36791], [35.16258, 33.37398], [35.17183, 33.37395]] },
   // Larnaca
-  { id: 'larnaca-coast', mode: 'closed', region: 'cyprus', town: 'Larnaca', type: 'sprint',
+  { id: 'larnaca-coast', category: 'light-sports', mode: 'closed', region: 'cyprus', town: 'Larnaca', type: 'sprint',
     waypoints: [[34.92825, 33.63693], [34.91764, 33.63784], [34.90924, 33.62942]] },
-  { id: 'larnaca-centre', tier: 2, mode: 'street', region: 'cyprus', town: 'Larnaca', type: 'circuit', laps: 1,
+  { id: 'larnaca-centre', category: 'city-cars', tier: 2, mode: 'street', region: 'cyprus', town: 'Larnaca', type: 'circuit', laps: 1,
     waypoints: [[34.91700, 33.62788], [34.91128, 33.61867], [34.91108, 33.63158]] },
   // Paphos
-  { id: 'paphos-europis', mode: 'street', region: 'cyprus', town: 'Paphos', type: 'sprint',
+  { id: 'paphos-europis', category: 'city-cars', mode: 'street', region: 'cyprus', town: 'Paphos', type: 'sprint',
     waypoints: [[34.76080, 32.43613], [34.75606, 32.42479], [34.75548, 32.41875], [34.75606, 32.41564]] },
-  { id: 'paphos-tombs', tier: 2, mode: 'closed', region: 'cyprus', town: 'Paphos', type: 'circuit', laps: 1,
+  { id: 'paphos-tombs', category: 'light-sports', tier: 2, mode: 'closed', region: 'cyprus', town: 'Paphos', type: 'circuit', laps: 1,
     waypoints: [[34.76896, 32.41052], [34.76712, 32.42039], [34.76432, 32.41304]] },
   // Famagusta
-  { id: 'famagusta-boulevards', tier: 3, mode: 'closed', region: 'cyprus', town: 'Famagusta', type: 'sprint',
+  { id: 'famagusta-boulevards', category: 'muscle', tier: 3, mode: 'closed', region: 'cyprus', town: 'Famagusta', type: 'sprint',
     waypoints: [[35.12234, 33.94856], [35.12053, 33.94082], [35.12108, 33.93513], [35.13003, 33.92798]] },
   // Kyrenia
-  { id: 'kyrenia-harbour', tier: 3, mode: 'street', region: 'cyprus', town: 'Kyrenia', type: 'sprint',
+  { id: 'kyrenia-harbour', category: 'light-sports', tier: 3, mode: 'street', region: 'cyprus', town: 'Kyrenia', type: 'sprint',
     waypoints: [[35.33914, 33.32042], [35.33279, 33.31973], [35.33031, 33.32431], [35.33289, 33.33457]] },
   // Tour of the island: ~470 km, routed at build time (tools/tours.json, region_tours.py).
   // Only the start is stored here; it must match the tour's first waypoint.
-  { id: 'cyprus-tour', tier: 3, mode: 'street', region: 'cyprus', town: 'Cyprus', type: 'circuit', laps: 1,
+  { id: 'cyprus-tour', category: 'endurance', enduranceClass: 'grand-tourers', tier: 3, mode: 'street', region: 'cyprus', town: 'Cyprus', type: 'circuit', laps: 1,
     tour: true, name: 'Tour of Cyprus', waypoints: [[34.68919, 33.07119]] },
   // Test fixture (Paris, Marais)
-  { id: 'fixture-marais', mode: 'street', region: 'fixture:paris-small', town: 'Marais', type: 'sprint',
+  { id: 'fixture-marais', category: 'city-cars', mode: 'street', region: 'fixture:paris-small', town: 'Marais', type: 'sprint',
     waypoints: [[48.85815, 2.36448], [48.85550, 2.36364], [48.85583, 2.36850], [48.85939, 2.36763]] },
   // Same streets the other way, closed roads (tests barriers and spectators offline).
-  { id: 'fixture-marais-closed', mode: 'closed', region: 'fixture:paris-small', town: 'Marais', type: 'sprint',
+  { id: 'fixture-marais-closed', category: 'city-cars', mode: 'closed', region: 'fixture:paris-small', town: 'Marais', type: 'sprint',
     waypoints: [[48.85939, 2.36763], [48.85583, 2.36850], [48.85550, 2.36364], [48.85815, 2.36448]] },
 ];
 
@@ -99,11 +101,13 @@ export function addGeneratedRaces(races, doc, region) {
   for (const r of doc?.races || []) {
     const ok = r && typeof r.id === 'string' && r.region === region && typeof r.town === 'string'
       && (r.type === 'sprint' || r.type === 'circuit') && (r.mode === 'street' || r.mode === 'closed')
+      && hasRaceCategory(r)
       && Array.isArray(r.waypoints) && r.waypoints.length >= (r.type === 'circuit' ? 3 : 2)
       && r.waypoints.every((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
     if (!ok || races.some((x) => x.id === r.id)) continue;
     const def = {
       id: r.id, region, town: r.town, type: r.type, mode: r.mode, tier: Math.max(1, Math.min(3, r.tier | 0 || 1)),
+      category: r.category, ...(r.category === 'endurance' ? { enduranceClass: r.enduranceClass } : {}),
       laps: Math.max(1, r.laps | 0 || 1), waypoints: r.waypoints,
       ...(typeof r.name === 'string' ? { name: r.name } : {}),
       ...(Number.isFinite(r.lengthM) ? { lengthM: r.lengthM } : {}),
@@ -140,5 +144,5 @@ export function raceTitle(def) {
 export function raceKind(def) {
   const mode = def.mode === 'closed' ? 'Closed roads' : 'Street race';
   const laps = def.type === 'circuit' && (def.laps || 1) > 1 ? `, ${def.laps} laps` : '';
-  return `${mode} · ${def.tour ? 'island tour, progress saved' : def.type + laps}`;
+  return `${raceCategoryName(def)} · ${mode} · ${def.tour ? 'island tour, progress saved' : def.type + laps}`;
 }

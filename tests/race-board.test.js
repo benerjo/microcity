@@ -55,6 +55,15 @@ test('race board: unlock progress and what a podium counts toward', () => {
 test('race board: card with length, prizes, rivals, best', () => {
   const card = raceCard(races[1], races, ctx({}, { b: { time: 95 } }));
   assertEqual(card.laps, 2);
+  assertEqual(card.category, 'City cars');
+  assert(card.allowedCars.includes('Aphra Strada'));
+  assert(card.allowedMakers.includes('Elaia'));
+  assertEqual(card.eligible, null);
+  const endurance = { ...races[2], category: 'endurance', enduranceClass: '4x4' };
+  const specialist = raceCard(endurance, [...races, endurance], { ...ctx(), playerModel: 'karavi-petra' });
+  assertEqual(specialist.category, 'Endurance · 4x4');
+  assert(specialist.allowedCars.includes('Karavi Petra'));
+  assertEqual(specialist.eligible, true);
   assertEqual(card.prizes.join(), [1, 2, 3].map((p) => prizeFor(races[1], p)).join());
   assertEqual(card.rivals.length, 3);
   assertEqual(card.bestTime, 95);

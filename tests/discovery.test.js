@@ -44,6 +44,12 @@ test('discovery: places found within reach, farther on open roads, saved as text
   assertEqual(encodeFound(decodeFound('b|a')), 'a|b');
 });
 
+test('discovery: race flags are found within 60 m, even on open roads', () => {
+  const race = { id: 'race:r1', kind: 'race', x: 0, y: 0, label: 'Race' };
+  assertEqual(createDiscovery([race]).near(0, 60).map((p) => p.id).join(), 'race:r1');
+  assertEqual(createDiscovery([race]).near(0, 60.1, true).length, 0);
+});
+
 test('discovery: a bought home reveals around it, not the towns nor a hidden dealer', () => {
   const d = createDiscovery([...PLACES, { id: 'g:ostro', kind: 'dealer', x: 1100, y: 0, label: 'Ostro dealer', hidden: true }]);
   const found = d.reveal(1000, 0, DISCOVERY.revealM).map((p) => p.id).sort();
