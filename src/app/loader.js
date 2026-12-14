@@ -31,6 +31,7 @@ import { createWorld } from '../world/world.js';
 import { createStreamer, STREAM_CONFIG } from '../world/streamer.js';
 import { boxHitsGrid } from '../world/collision.js';
 import { findRoadSpawn } from '../world/spawn.js';
+import { roadLevel } from '../world/levels.js';
 import { createVehicle, resetVehicle, VEHICLE_TUNING } from '../entities/vehicle-physics.js';
 import { createFleet } from '../ai/fleet.js';
 import { createStreetLife } from '../gameplay/street-life.js';
@@ -278,12 +279,12 @@ export function createLoader({ state, config, map, careerControls, camera, groun
    * loaded and kept while the car lands on the nearest free road, facing along it.
    * The session (traffic, police, races) stays; the cars around are cleared.
    * @param {number} lat @param {number} lon
-   * @param {{ maxRoadM?: number, groundOnly?: boolean, face?: { x: number, y: number },
+   * @param {{ maxRoadM?: number, groundOnly?: boolean, includeRestricted?: boolean, face?: { x: number, y: number },
    *   cancelled?: () => boolean, status?: string }} [opts] face: turn the car towards this
    *   world point when the road is two-way; cancelled: checked once the area is in (no move)
    * @returns {Promise<string>} '' when done, else why not
    */
-  async function travel(lat, lon, { maxRoadM = TRAVEL.maxRoadM, groundOnly = false, face = null, cancelled = null, status = 'Travelling…' } = {}) {
+  async function travel(lat, lon, { maxRoadM = TRAVEL.maxRoadM, groundOnly = false, includeRestricted = false, face = null, cancelled = null, status = 'Travelling…' } = {}) {
     const s = state.streamer;
     const car = state.player;
     if (!s || !car) return 'No game running';
@@ -301,12 +302,13 @@ export function createLoader({ state, config, map, careerControls, camera, groun
       const clearOfProps = (x, y) => !props.some((q) => q.cls === 'parked' && Math.hypot(q.x - x, q.y - y) < t.length / 2 + q.halfLength + 0.5);
       const spot = findRoadSpawn(state.world.list('roads'), p.x, p.y,
         (x, y, a) => Math.hypot(x - p.x, y - p.y) <= maxRoadM && clearOfProps(x, y)
-          && !boxHitsGrid(obstacles, x, y, a, t.length / 2 + 0.3, t.width / 2 + 0.3), { groundOnly });
+          && !boxHitsGrid(obstacles, x, y, a, t.length / 2 + 0.3, t.width / 2 + 0.3), { groundOnly, includeRestricted });
       if (!spot) return 'No road to land on there';
       let angle = spot.angle;
       if (face && !spot.oneway && Math.cos(Math.atan2(face.y - spot.y, face.x - spot.x) - angle) < 0) angle += Math.PI;
       resetVehicle(car, spot.x, spot.y, angle);
-      car.level = 0;
+      car.level = roadLevel(spot.road);
+      car.levelRoad = spot.road;
       state.fleet.clearAround(spot.x, spot.y);
       camera.snapTo(spot.x, spot.y, ui.viewH());
       state.streamTimer = 0; // load around the new place at the next step

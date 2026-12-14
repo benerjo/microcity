@@ -150,6 +150,15 @@ test('spawn: picks the nearest free drivable road, aligned with it', () => {
   assertEqual(findRoadSpawn([], 0, 0, () => true), null);
 });
 
+test('spawn: debug travel can select private vehicle roads but not footways', () => {
+  const footway = { cls: 'footway', drivable: false, layer: 0, points: new Float32Array([0, 0, 10, 0]) };
+  const bridge = { cls: 'service', drivable: false, bridge: true, layer: 1, points: new Float32Array([0, 1, 10, 1]) };
+  const street = { cls: 'residential', drivable: true, layer: 0, points: new Float32Array([0, 10, 10, 10]) };
+  const roads = [footway, bridge, street];
+  assertEqual(findRoadSpawn(roads, 5, 0, () => true).road, street, 'ordinary spawn skips private roads');
+  assertEqual(findRoadSpawn(roads, 5, 0, () => true, { includeRestricted: true }).road, bridge, 'debug selects the bridge');
+});
+
 test('spawn: Paris fixture gives a free spot near the origin', async () => {
   const fx = await (await fetch('fixtures/paris-small.json')).json();
   const proj = createProjection(fx.center);

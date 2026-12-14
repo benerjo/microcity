@@ -21,6 +21,10 @@ import { test, assert, assertEqual } from './runner.js';
 import { createLevels, roadLevel, sameLevel } from '../src/world/levels.js';
 import { resolveAllPairs } from '../src/world/vehicle-contacts.js';
 import { createVehicle } from '../src/entities/vehicle-physics.js';
+import { createWaterMap } from '../src/world/water.js';
+import { bboxOf } from '../src/osm/parser.js';
+import { buildRoadGraph } from '../src/osm/roadgraph.js';
+import { bridgeHeight, bridgeProfiles, BRIDGE_PROFILE } from '../src/world/bridge-profile.js';
 
 const way = (points, props = {}) => ({ drivable: true, width: 8, layer: 0, bridge: false, tunnel: false, points: new Float32Array(points), ...props });
 
@@ -70,6 +74,94 @@ test('levels: over a ramp and a bridge up then down at the deck ends', () => {
   levels.update(overpass());
   assertChanges(walk(levels, 0, -100, 0, 100), [[0, 1, -12], [1, 0, 12]]);
   assertChanges(walk(levels, 0, 100, 0, -100), [[0, 1, 12], [1, 0, -12]], 'the other way');
+});
+
+test('bridge profiles: a short bridge has a smooth ascent, flat section and descent in both directions', () => {
+  const bridge = way([0, 0, 7, 0, 14, 0], { layer: 1, bridge: true, nodes: [1, 2, 3] });
+  const profile = bridgeProfiles([bridge]).get(bridge);
+  const height = (x) => bridgeHeight(profile, x);
+  assertEqual(height(0), 0);
+  assert(height(1) > 0 && height(2) > height(1) && height(2) < 1);
+  assertEqual(height(5), 1);
+  assertEqual(height(9), 1);
+  assert(height(12) > height(13) && height(13) > 0);
+  assertEqual(height(14), 0);
+  assert(Math.abs(height(1) - height(13)) < 1e-6, 'same profile in reverse');
+});
+
+test('bridge profiles: split elevated ways remain level at their shared node', () => {
+  const a = way([0, 0, 10, 0], { layer: 1, nodes: [1, 2] });
+  const b = way([10, 0, 30, 0], { layer: 1, nodes: [2, 3] });
+  const profiles = bridgeProfiles([a, b]);
+  assertEqual(bridgeHeight(profiles.get(a), 10), 1);
+  assertEqual(bridgeHeight(profiles.get(b), 0), 1);
+  assertEqual(bridgeHeight(profiles.get(a), 0), 0);
+  assertEqual(bridgeHeight(profiles.get(b), 20), 0);
+});
+
+test('bridge profiles: connected different layers meet at the lower deck height', () => {
+  const low = way([0, 0, 10, 0], { layer: 1, nodes: [1, 2] });
+  const high = way([10, 0, 30, 0], { layer: 2, nodes: [2, 3] });
+  const profiles = bridgeProfiles([low, high]);
+  assertEqual(bridgeHeight(profiles.get(low), 10), 1);
+  assertEqual(2 * bridgeHeight(profiles.get(high), 0), 1);
+  assertEqual(2 * bridgeHeight(profiles.get(high), 10), 2);
+});
+
+test('levels: continuous height follows the selected bridge, not the road underneath', () => {
+  const roads = overpass();
+  const levels = createLevels();
+  levels.update(roads);
+  const car = { x: 0, y: -11, angle: Math.PI / 2 };
+  const at = (y) => { car.y = y; levels.assign([car]); return car.elevation; };
+  const start = at(-11), middle = at(0), end = at(11);
+  assert(start > 0 && start < middle && end > 0 && end < middle);
+  assertEqual(middle, BRIDGE_PROFILE.heightM);
+  car.angle = 0; car.level = 0; car.levelRoad = roads[0];
+  assertEqual(at(0), 0, 'crossing traffic remains at ground height');
+  assertEqual(car.level, 0);
+  car.x = 100;
+  assertEqual(at(100), 0, 'height is cleared away from a bridge');
+});
+
+test('levels: a private service bridge carries a car without becoming an AI route', () => {
+  const approach = way([1.5, -12, 1.5, 5.7], { cls: 'service', drivable: false, nodes: [1, 2] });
+  const bridge = way([1.5, 5.7, 5.3, 26], { cls: 'service', drivable: false, bridge: true, layer: 1, nodes: [2, 3] });
+  const exit = way([5.3, 26, 7.9, 38], { cls: 'service', drivable: false, nodes: [3, 4] });
+  const roads = [approach, bridge, exit];
+  const levels = createLevels();
+  levels.update(roads);
+  const riverPoints = new Float32Array([-1, 16, 8, 16]);
+  const water = createWaterMap();
+  water.update([], [{ cls: 'waterway', width: 8, points: riverPoints, bbox: bboxOf(riverPoints) }],
+    roads.map((r) => ({ ...r, bbox: bboxOf(r.points) })));
+  const angle = Math.atan2(20.3, 3.8);
+  for (let t = 0.3; t < 0.8; t += 0.1) {
+    const x = 1.5 + 3.8 * t, y = 5.7 + 20.3 * t;
+    const level = levels.levelAt(x, y, 0, false, angle);
+    assertEqual(level, 1, 'car is on the bridge');
+    assert(!water.contains(x, y, false, level), 'car is not recovered from water');
+  }
+  assertEqual(buildRoadGraph(roads).ids.length, 0, 'restricted roads stay out of the traffic graph');
+  levels.update([...roads, way([-30, 16, 30, 16], { cls: 'residential' })]);
+  assertEqual(levels.levelAt(3.4, 16, 0, false, 0), 0, 'a car on the crossing road stays below');
+  levels.update([way([0, -10, 0, 10], { cls: 'footway', drivable: false, bridge: true, layer: 1 })]);
+  assertEqual(levels.levelAt(0, 0, 0, false, Math.PI / 2), 0, 'footbridges do not lift cars');
+});
+
+test('water: a connected ground approach tolerates a river extending past the bridge end', () => {
+  const bridge = way([0, 0, 10, 0], { layer: 1, bridge: true, nodes: [1, 2] });
+  const exit = way([10, 0, 20, 0], { nodes: [2, 3] });
+  const below = way([11, -10, 11, 10], { nodes: [4, 5] });
+  const river = new Float32Array([11, -20, 11, 20]);
+  const water = createWaterMap();
+  water.update([], [{ cls: 'waterway', width: 12, points: river, bbox: bboxOf(river) }],
+    [bridge, exit, below].map((r) => Object.assign(r, { bbox: bboxOf(r.points) })));
+  assert(!water.contains(11, 0, false, 0, exit), 'connected exit is safe');
+  assert(!water.contains(11, 5, true, 0, exit), 'the connected sidewalk is safe too');
+  assert(water.contains(11, 0, false, 0, below), 'unconnected road below is not exempt');
+  assert(water.contains(11, 0, false, 0), 'ground without a selected approach is not exempt');
+  assert(water.contains(14, 0, false, 0, exit), 'the exemption ends near the shared node');
 });
 
 test('levels: the road below stays below, both ways', () => {

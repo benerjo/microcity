@@ -36,6 +36,12 @@ test('classify: footway is a road but not drivable', () => {
   assertEqual(c.drivable, false);
 });
 
+test('classify: bridges without a layer are drawn on their raised deck', () => {
+  assertEqual(classify({ highway: 'residential', bridge: 'yes' }, 'way').layer, 1);
+  assertEqual(classify({ highway: 'residential', bridge: 'yes', layer: '2' }, 'way').layer, 2);
+  assertEqual(classify({ highway: 'residential', bridge: 'no' }, 'way').layer, 0);
+});
+
 test('classify: access=no road is not drivable', () => {
   assertEqual(classify({ highway: 'service', access: 'no' }, 'way').drivable, false);
 });

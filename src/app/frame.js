@@ -109,7 +109,7 @@ export function createFrame(deps) {
   function recoverWater() {
     const car = state.player;
     if (dryCar !== car) { dryCar = car; hasDry = false; }
-    if (!water.contains(car.x, car.y, false, car.level || 0)) {
+    if (!water.contains(car.x, car.y, false, car.level || 0, car.levelRoad)) {
       if (!(car.level || 0) && dryBox(car, car.x, car.y, car.angle)) {
         lastDry.x = car.x; lastDry.y = car.y; lastDry.angle = car.angle; hasDry = true;
       }

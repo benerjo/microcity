@@ -17,6 +17,8 @@ remaining review findings are assigned to the milestones below.
       audible traffic, ambience (town, coast, night)
 
 ## M15b — Release tuning (needs human playtests)
+- [ ] Confirm the parking-lot fix at 34.70060° N, 33.03005° E addresses the reported
+      visual anomaly; if not, capture the remaining issue in a screenshot.
 - [ ] Rival skill and medal times tuned against human laps (race log); traffic lights or
       stop signs if junction priority feels too polite
 - [ ] Performance on real hardware: steady 60 FPS in central Limassol and Nicosia (every

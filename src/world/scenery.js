@@ -35,6 +35,7 @@ import { hashId } from './props.js';
 import { marketStalls } from './market.js';
 import { kerbParked } from './kerb-parking.js';
 import { beachedBoats } from './boats.js';
+import { boxSegmentPenetration } from './collision.js';
 
 export const SCENERY_CONFIG = {
   terraceKinds: ['cafe', 'restaurant', 'bar', 'pub', 'fast_food', 'ice_cream'],
@@ -283,10 +284,17 @@ export function policeCars(buildings, roads, config = SCENERY_CONFIG, points = [
   return out;
 }
 
+const bayContact = { nx: 0, ny: 0, depth: 0 };
+
 function bayFits(rings, x, y, ux, uy, vx, vy, config) {
-  const hu = config.bayW / 2 - 0.2, hv = config.bayD / 2 - 0.2;
+  const hu = config.bayW / 2, hv = config.bayD / 2;
   for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     if (!insideRings(rings, x + ux * hu * su + vx * hv * sv, y + uy * hu * su + vy * hv * sv)) return false;
+  }
+  for (const ring of rings) {
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+      if (boxSegmentPenetration(x, y, ux, uy, hu, hv, ring[j], ring[j + 1], ring[i], ring[i + 1], bayContact)) return false;
+    }
   }
   return true;
 }

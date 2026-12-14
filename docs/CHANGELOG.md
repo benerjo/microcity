@@ -33,6 +33,15 @@ lives in `ROADMAP.md`; when a milestone is done and verified, its items move her
 - Browser suite: 360 passed; offline fixture driving and steering checked. The embedded
   browser reported about 14 FPS, not a representative performance measurement.
 
+## M33 — Parking and bridge fixes (2026-12-14)
+
+- Vehicle-capable private ways now support bridge-level detection without becoming
+  accessible to AI routing; the reported private bridge no longer triggers recovery
+  over its waterway in local OSM checks.
+- Parking bays must fit completely within the lot, without crossing its boundary or
+  enclosing a hole. At the reported lot, four out-of-bounds bays were removed.
+  Human confirmation of the original visual report remains in M15b.
+
 ## M32 — World readability (2026-12-14)
 
 - Fallen lamps draw below cars at their road level; standing furniture remains above.

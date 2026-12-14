@@ -68,6 +68,21 @@ test('scenery: parked cars fill the bays of a surface car park, off its lane', (
   assertEqual(JSON.stringify(parkedCars([lot], [lane])), JSON.stringify(cars), 'seeded');
 });
 
+test('scenery: a bay cannot straddle the lot boundary or enclose a hole', () => {
+  const outer = [0, 0, 60, 0, 60, 40, 0, 40, 0, 0];
+  const lot = { id: 'lot-hole', cls: 'parking', parking: 'surface', layer: 0, rings: [outer], bbox: bbox(outer) };
+  const before = [];
+  parkedCars([lot], [], SCENERY_CONFIG, before);
+  const target = before[0];
+  assert(target, 'the lot has bays');
+  const { x, y } = target;
+  const hole = [x - 0.3, y - 0.3, x + 0.3, y - 0.3, x + 0.3, y + 0.3, x - 0.3, y + 0.3, x - 0.3, y - 0.3];
+  const after = [];
+  parkedCars([{ ...lot, rings: [outer, hole] }], [], SCENERY_CONFIG, after);
+  assert(after.length > 0, 'unaffected bays remain');
+  assert(!after.some((b) => b.x === x && b.y === y), 'a bay enclosing the hole is rejected');
+});
+
 test('scenery: station cars leave enough road width for passing traffic', () => {
   const station = [{ id: 'station', cls: 'poi', kind: 'police', x: 0, y: -10 }];
   const street = road('street', [-50, 0, 50, 0], { width: 7, oneway: 0 });

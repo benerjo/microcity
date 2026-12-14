@@ -34,6 +34,7 @@ import { drawBodyDetails, drawOpenCabin, drawRoofDetails } from './car-details.j
 import { brandLooks } from './brand-looks.js';
 import { drawBrandAero, drawBrandBody, drawBrandTop, drawCanopy, traceProfile } from './car-brand-details.js';
 import { drawBrandLamps } from './car-lamps.js';
+import { roofScale } from './buildings.js';
 
 /** Body colors by name (rivals and traffic pick a name; the player is red). */
 export const CAR_PAINT = {
@@ -135,6 +136,21 @@ function mix(hex, to, k) {
  * @param {{ braking?: boolean, damage?: number }} [state] damage in [0, 1]
  */
 export function drawVehicle(ctx, pose, vehicle, state = {}) {
+  const elevation = vehicle.elevation || 0;
+  if (elevation > 0) {
+    const scale = roofScale(elevation);
+    ctx.save();
+    ctx.translate(pose.x, pose.y);
+    ctx.scale(scale, scale);
+    ctx.translate(-pose.x, -pose.y);
+    drawVehicleBody(ctx, pose, vehicle, state);
+    ctx.restore();
+    return;
+  }
+  drawVehicleBody(ctx, pose, vehicle, state);
+}
+
+function drawVehicleBody(ctx, pose, vehicle, state) {
   if (vehicle.type === 'bus' || vehicle.type === 'truck') {
     drawHeavy(ctx, pose, vehicle, state);
     return;

@@ -20,10 +20,13 @@
 /** Water containment and safe road recovery, independent of rendering and the DOM. */
 import { pointInRing } from '../osm/parser.js';
 import { roadLevel } from './levels.js';
+import { motorRoadClass } from '../osm/classify.js';
 
 export const WATER_CONFIG = {
   /** Sidewalks extend this far beyond a drivable bridge's edge. */
   sidewalkM: 2,
+  /** Allow for water geometry extending past a bridge's mapped end (m). */
+  bridgeApproachM: 3,
   /** Bound the extent of a mapped at-grade waterway crossing (m). */
   fordMaxM: 15,
   fordMarginM: 3,
@@ -50,6 +53,7 @@ function nearBox(b, x, y, pad = 0) {
 export function createWaterMap() {
   let oldAreas = null, oldLines = null, oldRoads = null;
   let areas = [], lines = [], bridges = [];
+  let approaches = new Map();
   let crossings = new Map();
   return {
     /** @param {any[]} nextAreas @param {any[]} nextLines @param {any[]} roads */
@@ -57,12 +61,38 @@ export function createWaterMap() {
       const crossingsChanged = nextLines !== oldLines || roads !== oldRoads;
       if (nextAreas !== oldAreas) { oldAreas = nextAreas; areas = nextAreas.filter((a) => a.cls === 'water' || a.cls === 'sea'); }
       if (nextLines !== oldLines) { oldLines = nextLines; lines = nextLines.filter((l) => l.cls === 'waterway'); }
-      if (roads !== oldRoads) { oldRoads = roads; bridges = roads.filter((r) => r.bridge && !r.tunnel); }
+      if (roads !== oldRoads) {
+        oldRoads = roads;
+        bridges = roads.filter((r) => r.bridge && !r.tunnel);
+        approaches = new Map();
+        const ends = new Set();
+        for (const bridge of bridges) {
+          if (!bridge.nodes?.length) continue;
+          for (const i of [0, bridge.nodes.length - 1]) {
+            ends.add(bridge.nodes[i]);
+          }
+        }
+        for (const road of roads) {
+          if (roadLevel(road) !== 0 || !road.nodes) continue;
+          for (let i = 0; i < road.nodes.length; i++) {
+            if (!ends.has(road.nodes[i])) continue;
+            let joined = approaches.get(road);
+            if (!joined) approaches.set(road, (joined = []));
+            const x = road.points[2 * i], y = road.points[2 * i + 1];
+            for (const j of [i - 1, i + 1]) {
+              if (j < 0 || j >= road.nodes.length) continue;
+              const dx = road.points[2 * j] - x, dy = road.points[2 * j + 1] - y;
+              const length = Math.hypot(dx, dy);
+              if (length) joined.push({ x, y, dx: dx / length, dy: dy / length });
+            }
+          }
+        }
+      }
       if (crossingsChanged) {
         crossings = new Map();
         const byNode = new Map();
         for (const road of roads) {
-          if (roadLevel(road) !== 0 || road.tunnel || !road.drivable || !road.nodes) continue;
+          if (roadLevel(road) !== 0 || road.tunnel || (!road.drivable && !motorRoadClass(road.cls)) || !road.nodes) continue;
           for (let i = 0; i < road.nodes.length; i++) {
             const node = road.nodes[i];
             let list = byNode.get(node);
@@ -88,8 +118,9 @@ export function createWaterMap() {
     /** True on water except on a mapped bridge.
      * @param {number} x @param {number} y @param {boolean} [walking] include bridge sidewalks
      * @param {number | null} [level] only count a bridge at this level, when known
+     * @param {any} [road] selected way, for its connected bridge approach
      * @returns {boolean} */
-    contains(x, y, walking = false, level = null) {
+    contains(x, y, walking = false, level = null, road = null) {
       let wet = false;
       for (const a of areas) {
         if (!nearBox(a.bbox, x, y)) continue;
@@ -114,6 +145,15 @@ export function createWaterMap() {
         }
       }
       if (!wet) return false;
+      const joined = level === 0 && road && approaches.get(road);
+      const reach = road && (road.width || 6) / 2 + (walking && road.drivable ? WATER_CONFIG.sidewalkM : 0);
+      if (joined && nearLine(road.points, x, y, reach)) {
+        for (const end of joined) {
+          const dx = x - end.x, dy = y - end.y;
+          const along = dx * end.dx + dy * end.dy;
+          if (along >= 0 && along <= WATER_CONFIG.bridgeApproachM && Math.abs(dx * end.dy - dy * end.dx) <= reach) return false;
+        }
+      }
       for (const road of bridges) {
         if (level !== null && roadLevel(road) !== level) continue;
         const r = (road.width || 6) / 2 + (walking && road.drivable ? WATER_CONFIG.sidewalkM : 0);

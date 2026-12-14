@@ -28,6 +28,8 @@ import { cachedRoadJoins, taperOutline, capped } from '../world/road-joins.js';
 import { drawIslands } from './islands-render.js';
 import { STYLE } from './ground.js';
 import { linePath, visible } from './ground-paths.js';
+import { bridgeHeight, bridgeProfiles } from '../world/bridge-profile.js';
+import { subPolyline } from '../world/street-geometry.js';
 
 const CASING = 1.2; // meters added around drivable roads
 const SIDEWALK = 2;     // meters of sidewalk on each side
@@ -35,6 +37,33 @@ const BRIDGE_EDGE = 0.8; // meters of parapet on each side
 const MARK_WIDTH = 0.15;
 const DASH = [3, 5];    // lane dashes, meters
 const TUNNEL_DASH = [2, 2];
+const RAMP_BANDS = 10;
+
+/** Cached height bands for deck shading. */
+const profileBands = new WeakMap();
+function bandsFor(road, profile) {
+  let bands = profileBands.get(profile);
+  if (bands) return bands;
+  bands = [];
+  function add(a, b) {
+    if (b <= a) return;
+    const points = subPolyline(road.points, profile.arcs, a, b);
+    const path = new Path2D();
+    path.moveTo(points[0], points[1]);
+    for (let i = 2; i < points.length; i += 2) path.lineTo(points[i], points[i + 1]);
+    bands.push({ path, height: bridgeHeight(profile, (a + b) / 2) });
+  }
+  for (let i = 0; i < RAMP_BANDS && profile.start; i++) {
+    add(profile.start * i / RAMP_BANDS, profile.start * (i + 1) / RAMP_BANDS);
+  }
+  add(profile.start, profile.length - profile.end);
+  for (let i = 0; i < RAMP_BANDS && profile.end; i++) {
+    add(profile.length - profile.end + profile.end * i / RAMP_BANDS,
+      profile.length - profile.end + profile.end * (i + 1) / RAMP_BANDS);
+  }
+  profileBands.set(profile, bands);
+  return bands;
+}
 
 /** @type {WeakMap<object, Path2D>} lane markings per road (offset polylines) */
 const markings = new WeakMap();
@@ -132,7 +161,9 @@ function edgesPath(f) {
 export function drawRoadLayer(ctx, roads, i0, i1, rect) {
   let drawn = 0;
   const layer = roads[i0].layer;
+  const elevated = layer > 0;
   const joins = cachedRoadJoins(roads);
+  const profiles = elevated ? bridgeProfiles(roads) : null;
   const pad = 2 * SIDEWALK + BRIDGE_EDGE;
   const vis = (f) => visible(f.bbox, rect, f.width + pad);
 
@@ -183,6 +214,21 @@ export function drawRoadLayer(ctx, roads, i0, i1, rect) {
   ctx.globalAlpha = 1;
   ctx.fillStyle = STYLE.road;
   fillJoins(ctx, joins, layer, 0, rect, false);
+  if (elevated) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    ctx.lineCap = 'butt';
+    for (let i = i0; i < i1; i++) {
+      const f = roads[i], profile = profiles.get(f);
+      if (!profile || !vis(f)) continue;
+      ctx.lineWidth = f.width;
+      for (const band of bandsFor(f, profile)) {
+        ctx.globalAlpha = band.height;
+        ctx.stroke(band.path);
+      }
+    }
+    ctx.restore();
+  }
   if (layer === 0) drawIslands(ctx, joins.islands, rect, STYLE.areas.grass);
 
   ctx.lineCap = 'butt';

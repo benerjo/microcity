@@ -17,6 +17,7 @@
  *
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+import { roofScale } from './buildings.js';
 /**
  * Pedestrians seen from above, drawn procedurally in world units (camera transform
  * applied): shadow, legs swinging with the walk phase, arms, shirt, head. Knocked-down
@@ -51,7 +52,8 @@ export function drawPedestrians(ctx, peds, alpha, rect, high = false, style = PE
     ctx.ellipse(0.12, 0.16, p.state === 'down' ? 0.55 : 0.3, 0.3, p.angle, 0, Math.PI * 2);
     ctx.fill();
     ctx.rotate(p.angle);
-    ctx.scale(style.scale, style.scale);
+    const scale = style.scale * roofScale(p.elevation || 0);
+    ctx.scale(scale, scale);
     if (p.state === 'down') drawLying(ctx, p, style);
     else drawStanding(ctx, p, style);
     ctx.restore();

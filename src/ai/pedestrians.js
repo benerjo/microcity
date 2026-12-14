@@ -176,7 +176,7 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
     ped.i = 1;
     if (Math.hypot(ped.x - px, ped.y - py) < config.spawnMinM) return;
     if (boxHitsGrid(grid, ped.x, ped.y, 0, config.radius, config.radius)) return;
-    if (water?.contains(ped.x, ped.y, true, ped.level)) return;
+    if (water?.contains(ped.x, ped.y, true, ped.level, e.road)) return;
     if (!extend(ped)) return;
     peds.push(ped);
   }
@@ -197,7 +197,7 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
   /** Move by (dx, dy) unless that walks into a wall. */
   function moveBy(ped, dx, dy, grid, water) {
     const nx = ped.x + dx, ny = ped.y + dy;
-    if (!water?.contains(nx, ny, true, ped.level || 0) && !boxHitsGrid(grid, nx, ny, 0, config.radius * 0.8, config.radius * 0.8)) { ped.x = nx; ped.y = ny; return true; }
+    if (!water?.contains(nx, ny, true, ped.level || 0, ped.levelRoad) && !boxHitsGrid(grid, nx, ny, 0, config.radius * 0.8, config.radius * 0.8)) { ped.x = nx; ped.y = ny; return true; }
     return false;
   }
 
@@ -379,12 +379,12 @@ export function createPedestrians({ rng, config = PEDESTRIAN_CONFIG }) {
       for (let k = peds.length - 1; k >= 0; k--) {
         const ped = peds[k];
         const far = Math.hypot(ped.x - player.x, ped.y - player.y);
-        if (ped.gone || water?.contains(ped.x, ped.y, true, ped.level || 0) || far > config.despawnM || (!ambient && far > 60)) { peds.splice(k, 1); continue; }
+        if (ped.gone || water?.contains(ped.x, ped.y, true, ped.level || 0, ped.levelRoad) || far > config.despawnM || (!ambient && far > 60)) { peds.splice(k, 1); continue; }
         stepPed(ped, dt, cars, grid, water);
       }
       for (let k = spectators.length - 1; k >= 0; k--) {
         const ped = spectators[k];
-        if (water?.contains(ped.x, ped.y, true, ped.level || 0)) spectators.splice(k, 1);
+        if (water?.contains(ped.x, ped.y, true, ped.level || 0, ped.levelRoad)) spectators.splice(k, 1);
         else stepPed(ped, dt, cars, grid, water);
       }
       return events;

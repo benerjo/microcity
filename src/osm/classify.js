@@ -44,6 +44,11 @@ const DRIVABLE = new Set([
   'unclassified', 'residential', 'road', 'living_street', 'service', 'pedestrian', 'track',
 ]);
 
+/** Whether a highway class physically accommodates vehicles, irrespective of access.
+ * @param {string} cls @returns {boolean}
+ */
+export const motorRoadClass = (cls) => DRIVABLE.has(cls);
+
 /** Higher rank draws on top and is preferred by AI routing. */
 export const ROAD_RANK = {
   motorway: 9, trunk: 8, primary: 7, secondary: 6, tertiary: 5, motorway_link: 5,
@@ -309,6 +314,7 @@ export function classify(tags, type) {
   const hw = tags.highway;
   if (hw && type === 'way' && ROAD_WIDTHS[hw] !== undefined) {
     if (tags.area === 'yes') return { group: 'area', cls: 'pedestrian', layer: layerOf(tags), surface: tags.surface || '' };
+    const bridge = !!tags.bridge && tags.bridge !== 'no';
     return {
       group: 'road',
       cls: hw,
@@ -317,8 +323,8 @@ export function classify(tags, type) {
       oneway: parseOneway(tags),
       /** Part of a roundabout ring (`junction=roundabout|circular`). */
       roundabout: tags.junction === 'roundabout' || tags.junction === 'circular',
-      layer: layerOf(tags),
-      bridge: !!tags.bridge && tags.bridge !== 'no',
+      layer: layerOf(tags) || (bridge ? 1 : 0),
+      bridge,
       tunnel: !!tags.tunnel && tags.tunnel !== 'no',
       /** Goes through a building at ground level: opens the building's walls. */
       passage: tags.tunnel === 'building_passage' || tags.covered === 'yes',

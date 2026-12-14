@@ -30,6 +30,8 @@
  * bridge stays below, a car on the bridge stays on it, even a flyover right above a
  * parallel road. Without the way it was on, its own level gets the bonus.
  */
+import { motorRoadClass } from '../osm/classify.js';
+import { BRIDGE_PROFILE, bridgeHeight, bridgeProfiles } from './bridge-profile.js';
 
 export const LEVELS_CONFIG = {
   cellM: 32,
@@ -61,6 +63,7 @@ export function createLevels(config = LEVELS_CONFIG) {
   let builtFrom = null;
   /** Is there any way not at level 0? (Nothing to do otherwise.) */
   let anyRaised = false;
+  let profiles = new Map();
 
   const key = (cx, cy) => cx * 65536 + cy;
 
@@ -80,6 +83,7 @@ export function createLevels(config = LEVELS_CONFIG) {
   function build(roads) {
     builtFrom = roads;
     cells = new Map();
+    profiles = bridgeProfiles(roads);
     const C = config.cellM;
     const each = (road, fn) => {
       const p = road.points, r = (road.width || 6) / 2 + config.marginM + config.sidewalkM;
@@ -128,14 +132,15 @@ export function createLevels(config = LEVELS_CONFIG) {
      */
     levelAt(x, y, current = 0, walking = false, angle = 0, prev = null) {
       this.lastRoad = null;
+      this.lastElevation = 0;
       if (!anyRaised) return 0;
       const list = cells.get(key(Math.floor(x / config.cellM), Math.floor(y / config.cellM)));
       if (!list) return 0;
       const hx = Math.cos(angle), hy = Math.sin(angle);
-      let best = 0, bestScore = -1, bestRoad = null, raisedUnder = false;
+      let best = 0, bestScore = -1, bestRoad = null, bestIndex = 0, bestAlong = 0, raisedUnder = false;
       for (let k = 0; k < list.length; k += 2) {
         const road = list[k], i = list[k + 1];
-        if (!walking && !road.drivable) continue;
+        if (!walking && !road.drivable && !motorRoadClass(road.cls)) continue;
         const p = road.points;
         const ax = p[i], ay = p[i + 1], dx = p[i + 2] - ax, dy = p[i + 3] - ay;
         const len = Math.hypot(dx, dy) || 1;
@@ -150,15 +155,24 @@ export function createLevels(config = LEVELS_CONFIG) {
         if (lv !== 0) raisedUnder = true;
         let score = Math.abs(dx * hx + dy * hy) / len;
         if (prev ? road === prev || joined(road, prev, x, y) : lv === current) score += config.keepAlign;
-        if (score > bestScore) { bestScore = score; best = lv; bestRoad = road; }
+        if (score > bestScore) {
+          bestScore = score; best = lv; bestRoad = road; bestIndex = i; bestAlong = t;
+        }
       }
       // Off the decks: ground (the way is kept). Else the best scored way.
       this.lastRoad = bestRoad;
+      const profile = profiles.get(bestRoad);
+      if (raisedUnder && best > 0 && profile) {
+        this.lastElevation = BRIDGE_PROFILE.heightM * best *
+          bridgeHeight(profile, profile.arcs[bestIndex / 2] + bestAlong);
+      }
       return raisedUnder ? best : 0;
     },
 
     /** The way chosen by the last levelAt (null: far from any deck, or off every way). */
     lastRoad: null,
+    /** Estimated visual height in meters, from the last levelAt. */
+    lastElevation: 0,
 
     /**
      * Set `level` on every entity of the lists (cars, or pedestrians with walking).
@@ -168,6 +182,7 @@ export function createLevels(config = LEVELS_CONFIG) {
       for (const e of list) {
         e.level = this.levelAt(e.x, e.y, e.level || 0, walking, e.angle || 0, e.levelRoad || null);
         e.levelRoad = this.lastRoad;
+        e.elevation = this.lastElevation;
       }
     },
   };
